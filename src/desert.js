@@ -16,12 +16,13 @@
 // and the map painting. The two Alioramus live in entities.js and only ask
 // this module where the desert is.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=90";
-import { cityFlatten, cityLakeDip } from "./eternius.js?v=90";   // update 39
-import { STR } from "../strings.js?v=90";
+import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=91";   /* update 91: the bone bridge */
+import { CFG } from "./config.js?v=91";
+import { cityFlatten, cityLakeDip } from "./eternius.js?v=91";   // update 39
+import { STR } from "../strings.js?v=91";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { ClipAnimator } from "./skeletal.js?v=90";
+import { ClipAnimator } from "./skeletal.js?v=91";
 
 const D = () => CFG.desert;
 
@@ -224,7 +225,7 @@ export class Desert {
     const C = D(), W = CFG.world;
     const w = this.world;
     // --- the sand: a heightfield over the south-west, hidden where the forest is
-    const X0 = -W.square - (C.edgePad || 4), X1 = C.bounds.x1, Z0 = C.bounds.z0, Z1 = W.square + (C.edgePad || 4);   // update 38: 260 m past the edge
+    const X0 = -W.square - (C.edgePad || 4), X1 = C.padX1 || C.bounds.x1, Z0 = C.bounds.z0, Z1 = W.square + (C.edgePad || 4);   /* update 91: east past the gorge */   // update 38: 260 m past the edge
     const nx = Math.ceil((X1 - X0) / 4), nz = Math.ceil((Z1 - Z0) / 4);
     const geo = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, nx, nz);
     geo.rotateX(-Math.PI / 2);
@@ -236,7 +237,7 @@ export class Desert {
       let y;
       if (R.side > 0 && R.d >= C.river.halfW) y = this.duneH(x, z);
       else if (R.side > 0) y = C.dune.base - 0.1 - (C.river.halfW - R.d) * 0.12;   // the bank slopes into the water
-      else y = -3;                                                                 // the forest side: under the grass
+      else y = C.eastDunesZ && z > C.eastDunesZ ? (R.d >= C.river.halfW ? this.duneH(x, z) : C.dune.base - 0.1 - (C.river.halfW - R.d) * 0.12) : -3;   // the forest side: under the grass; update 91: south of the range it is dunes on both banks
       // update 40: under the mountain the sand drops away — the cavern floor is its own ground (no sand layer through the city)
       if (Math.hypot(x - CFG.eternius.cx, z - CFG.eternius.cz) < CFG.eternius.mountainR - 2) y = -40;
       pos.setY(i, y);
@@ -318,8 +319,30 @@ export class Desert {
       const g = new THREE.Group();
       const deckW = b.hw * 2, N = 16, L = b.half * 2 + 2;
       const plankMat = b.bone ? boneMat : plankMat0, railMat = b.bone ? boneRail : railMat0, railPlank = b.bone ? boneMat : railPlank0;
-      if (b.bone) for (let k = -2; k <= 2; k++) { const pz = k * (L / 5.5), y = this.deckY(pz, b); const rib = new THREE.Mesh(new THREE.TorusGeometry(b.hw + 0.5, 0.17, 7, 18, Math.PI), boneRail); rib.position.set(0, y - 0.1, pz); rib.rotation.y = 0; g.add(rib); }
-      for (let i = 0; i < N; i++) {
+      if (b.bone) {   // update 91: a bridge MADE of bones (the user: "a wooden bridge shape with bone texture... make a bridge actually made of bones")
+        // the walk is the same arch (deckY), so the physics and the rails' colliders are untouched. What is drawn: a keel of
+        // vertebrae under it, thigh bones laid side by side across it for a deck, bone posts and a bone rail either side,
+        // ribs arching over the way, crossed femurs for piers, skulls at the four corners.
+        const items = [], M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1); let sd = 17; const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
+        const put = (geo, x, y, z, rx, ry, rz) => { e.set(rx, ry, rz); q.setFromEuler(e); items.push([geo, M4.clone().compose(new THREE.Vector3(x, y, z), q, one)]); };
+        const dY = (z) => this.deckY(z, b), hw = b.hw;
+        const plank = [boneGeo(deckW + 0.5, 0.125, 5), boneGeo(deckW + 0.2, 0.14, 5), boneGeo(deckW + 0.7, 0.115, 5)];
+        for (let z = -L / 2 + 0.15, k = 0; z < L / 2; z += 0.255, k++) put(plank[k % 3], (rnd() - 0.5) * 0.18, dY(z) - 0.15, z, 0, (rnd() - 0.5) * 0.07, Math.PI / 2);
+        const post = boneGeo(1.5, 0.085, 5);
+        for (const sgn of [-1, 1]) {
+          for (let z = -L / 2 + 0.4; z < L / 2; z += 1.15) put(post, sgn * (hw - 0.06), dY(z) + 0.6, z, (rnd() - 0.5) * 0.12, 0, (rnd() - 0.5) * 0.12);
+          for (let z0 = -L / 2 + 0.2; z0 < L / 2 - 0.5; z0 += 2.3) { const z1 = Math.min(L / 2 - 0.2, z0 + 2.3), y0 = dY(z0), y1 = dY(z1), len = Math.hypot(z1 - z0, y1 - y0); for (const [h, r] of [[1.22, 0.09], [0.68, 0.07]]) put(boneGeo(len + 0.35, r, 5), sgn * (hw - 0.06), (y0 + y1) / 2 + h, (z0 + z1) / 2, Math.atan2(z1 - z0, y1 - y0), 0, 0); }
+        }
+        const hoop = ribGeo(deckW + 1.1, 3.4, 0.13, 12);
+        for (let z = -L / 2 + 1.4; z < L / 2 - 0.8; z += 3.1) { const m = new THREE.Matrix4().makeTranslation(-(deckW + 1.1) / 2, dY(z) - 0.35, z); items.push([hoop, m]); }
+        for (const k of [-1, 0, 1]) { const pz = k * (L / 3.2), top = dY(pz) - 1.1, H = top - C.river.bedY + 0.5, pier = boneGeo(H + 0.5, 0.26, 7); for (const sgn of [-1, 1]) put(pier, sgn * 0.75, (top + C.river.bedY) / 2 - 0.1, pz + sgn * 0.2, 0, 0, sgn * 0.2); }
+        const kp = []; for (let z = -L / 2 + 0.3; z <= L / 2 - 0.2; z += 2.5) kp.push([0, dY(z) - 1.7, z]);
+        items.push([spineChain(kp, 0.42, 0.42), new THREE.Matrix4()]);
+        const mesh = new THREE.Mesh(mergeAt(items), boneMat); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh);
+        /* two tall ribs crossed over each end, like tusks, mark the way on */
+        { const tusk = ribGeo(deckW + 2.6, 5.2, 0.2, 12); for (const szn of [-1, 1]) { const m = new THREE.Mesh(tusk, boneMat); m.position.set(-(deckW + 2.6) / 2, dY(szn * (L / 2 - 0.2)) - 0.5, szn * (L / 2 - 0.1)); g.add(m); } }
+      }
+      for (let i = 0; i < N && !b.bone; i++) {
         const z0 = -L / 2 + (L / N) * i, z1 = z0 + L / N;
         const y0 = this.deckY(z0, b) - 0.11, y1 = this.deckY(z1, b) - 0.11;
         const len = Math.hypot(z1 - z0, y1 - y0);
@@ -338,7 +361,7 @@ export class Desert {
           }
         }
       }
-      for (const k of [-1, 0, 1]) {
+      for (const k of b.bone ? [] : [-1, 0, 1]) {
         const pz = k * (L / 3.2), top = this.deckY(pz, b) - 0.1;
         const pier = new THREE.Mesh(new THREE.BoxGeometry(0.6, top - C.river.bedY + 0.2, 0.6), railMat);
         pier.position.set(0, (top + C.river.bedY) / 2 - 0.1, pz);

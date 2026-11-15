@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=90";
-import { inFarm, inPasture } from "./farm.js?v=90";
-import { STR } from "../strings.js?v=90";
-import { icons } from "./items.js?v=90";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=90";
+import { CFG } from "./config.js?v=91";
+import { inFarm, inPasture } from "./farm.js?v=91";
+import { STR } from "../strings.js?v=91";
+import { icons } from "./items.js?v=91";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=91";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,7 +16,7 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside } from "./skull_shape.js?v=90";   // update 81
+import { skullInside, skullH } from "./skull_shape.js?v=91";   // update 81
 const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri"]);
 export class Creature {
   constructor(type, asset, x, z, ctx, opts = {}) {
@@ -38,7 +38,7 @@ export class Creature {
     this.roarRate = this.imperator ? CFG.imperator.roarRate : 1;
     // update 81: the Majungasaurus - a T-Rex in every rule, on its own model, held to Skull Valley, with a horn
     this.majunga = !!opts.majunga;
-    if (this.majunga) this.cfg = { ...CFG.trex, height: CFG.majunga.height };
+    if (this.majunga) this.cfg = { ...CFG.trex, height: CFG.majunga.height, sightR: CFG.majunga.sightR || CFG.trex.sightR };   /* update 91 */
     this.herd = opts.herd || null; this.herdIdx = opts.idx || 0; this.home = opts.home || null;   // update 81: the dome-heads
     this.den = opts.den || null;   // update 81: the Therizinosaurus keeps to its den
     this.recoverT = 0; this.angryT = 0; this.secondT = 0;
@@ -146,6 +146,7 @@ export class Creature {
     if (CFG.skull) {
       const valleyBeast = this.majunga || this.type === "pachy" || this.type === "theri";
       if (valleyBeast && !skullInside(x, z) && skullInside(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };
+      if (valleyBeast) { const hr = skullH(x, z); if (hr > 1.6 && hr > skullH(this.pos.x, this.pos.z) + 0.02) return { x: this.pos.x, z: this.pos.z }; }   /* update 91: rock is solid - no beast walks up into a mountain (downhill is always allowed) */
       if (this.type === "trex" && !this.majunga && !this.chain && skullInside(x, z) && !skullInside(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };
       if (HOSTILE.has(this.type) && w.skullZone && (w.skullZone.inTent(x, z) || w.skullZone.inNarrow(x, z))) return { x: this.pos.x, z: this.pos.z };
       if (HOSTILE.has(this.type) && w.boneTunnel && w.boneTunnel.inside(x, z, 3) && !w.boneTunnel.inside(this.pos.x, this.pos.z, 3)) return { x: this.pos.x, z: this.pos.z };   // update 82: the tunnel is the Mentor's
@@ -703,6 +704,8 @@ export class Creature {
       const dx = this.pos.x - this.chain.x, dz = this.pos.z - this.chain.z, d = Math.hypot(dx, dz);
       if (d > this.chain.r) { this.pos.x = this.chain.x + dx / d * this.chain.r; this.pos.z = this.chain.z + dz / d * this.chain.r; }
     }
+    /* update 91: rock is solid. Whatever moved a valley beast this frame (a step, a charge, a shove out of a bone's collider), if it ended further up a mountain than it began it is put back - it had climbed 4 m into a hillside while chasing */
+    if (CFG.skull && (this.majunga || this.type === "pachy" || this.type === "theri")) { if (this._px !== undefined) { const hr = skullH(this.pos.x, this.pos.z); if (hr > 1.6 && hr > skullH(this._px, this._pz) + 0.02) { this.pos.x = this._px; this.pos.z = this._pz; } } this._px = this.pos.x; this._pz = this.pos.z; }
     // place + orient — probe from the CURRENT height, not sea level, or every
     // creature on the mountain sinks inside it (the swimming-in-rock bug)
     const groundY = this.ctx.world.groundHeight(this.pos.x, this.pos.z, this.group.position.y + 1.6);

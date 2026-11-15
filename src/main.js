@@ -1,28 +1,28 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=90";
-import { STR } from "../strings.js?v=90";
+import { CFG, ASSET_V } from "./config.js?v=91";
+import { STR } from "../strings.js?v=91";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=90";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=90";
-import { Forest } from "./forest.js?v=90";   // update 69
-import { Potions } from "./potions.js?v=90";   // update 73
-import { Volcano } from "./volcano.js?v=90";   // update 74
-import { HiddenForest } from "./hidden.js?v=90";
-import { SkullValley } from "./skull.js?v=90";   // update 81
-import { BoneTunnel } from "./bonetunnel.js?v=90";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=90";
-import { AudioMan } from "./audio.js?v=90";
-import { UI } from "./ui.js?v=90";
-import { World } from "./world.js?v=90";
-import { Player } from "./player.js?v=90";
-import { Creature, ItemDrop } from "./entities.js?v=90";
-import { GameMap } from "./map.js?v=90";
-import { FarmGame } from "./farmgame.js?v=90";
-import { ElisiaSystem } from "./elisia.js?v=90";   // update 35
-import { DesertSystem } from "./desert.js?v=90";
-import { PortalSystem } from "./portals.js?v=90";
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=90";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=91";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=91";
+import { Forest } from "./forest.js?v=91";   // update 69
+import { Potions } from "./potions.js?v=91";   // update 73
+import { Volcano } from "./volcano.js?v=91";   // update 74
+import { HiddenForest } from "./hidden.js?v=91";
+import { SkullValley } from "./skull.js?v=91";   // update 81
+import { BoneTunnel } from "./bonetunnel.js?v=91";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=91";
+import { AudioMan } from "./audio.js?v=91";
+import { UI } from "./ui.js?v=91";
+import { World } from "./world.js?v=91";
+import { Player } from "./player.js?v=91";
+import { Creature, ItemDrop } from "./entities.js?v=91";
+import { GameMap } from "./map.js?v=91";
+import { FarmGame } from "./farmgame.js?v=91";
+import { ElisiaSystem } from "./elisia.js?v=91";   // update 35
+import { DesertSystem } from "./desert.js?v=91";
+import { PortalSystem } from "./portals.js?v=91";
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=91";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -1264,9 +1264,10 @@ class Game {
     const inDun = this.world.inDungeon(this.player.pos.x, this.player.pos.z);
     // update 42: inside the mountain the night is the cavern's own — warm, a little dimmer (CFG.env.cave)
     const inMt = !!(this.city && this.city.inMountain(this.player.pos.x, this.player.pos.z, this.player.pos.y));
-    const boneK = this.bone ? this.bone.envK(this.player, k) : null;   // update 82: the tunnel is black, then lantern-dim
+    let boneK = this.bone ? this.bone.envK(this.player, k) : null;   // update 82: the tunnel is black, then lantern-dim
+    const dunK = boneK === null && this.skull && this.skull.dungeon ? this.skull.dungeon.envK(this.player, k) : null; if (dunK !== null) boneK = dunK;   /* update 91: the Great Skull's dungeon is lamp-lit rock */
     this.world.updateEnv(nvg ? 0.08 : boneK !== null ? boneK : inDun ? 0.55 : inMt ? k * 0.8 : k, (inMt || boneK !== null) && !nvg);
-    if (boneK !== null && !nvg) this.bone.applyFog(this.scene);   /* update 88: darkness, not mist, inside the tunnel */
+    if (boneK !== null && !nvg) { if (dunK !== null) this.skull.dungeon.applyFog(this.scene, this.player); else this.bone.applyFog(this.scene); }   /* update 88: darkness, not mist, inside the tunnel; update 91: and in the dungeon */
     if (this.elisia) this.elisia.applyMist(dt);   // update 35: her mist sits on top of the day's fog
     this.ui.nightVig(nvg ? 0 : (boneK !== null ? boneK : inDun ? 0.55 : inMt ? k * 0.4 : k) * 0.7);
     this.ui.nvgOverlay(nvg, cloakSee && !((sel && sel.id === "goggles") || (this.potions && this.potions.fx.nightvision > 0)) ? "amber" : "green");

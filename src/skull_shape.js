@@ -2,21 +2,46 @@
 // (who may cross the line), map.js and skull.js (the valley itself). Nothing here imports the world, so nothing cycles.
 // The valley is a wasteland of rock: the cliff ridge along the user's red line, a mountain wall along the map's edge,
 // the drawn ridges, and a seeded field of rocky hills between them, with tunnels bored through the biggest.
-import { CFG } from "./config.js?v=90";
+import { CFG } from "./config.js?v=91";
 
 // update 85: the first 60 m of the Bone Mentor's tunnel lie in the wall's rising foot. Where the rock's surface would cut
 // through the tube (lower than its roof) it is pushed a metre under the tube's floor instead - inside the skull mouth that
 // hollow is never seen; where the rock already clears the roof the tube is buried and nothing changes.
-function boneMouthCut(x, z, h) {
-  const B = CFG.bone; if (!B || !B.path) return h;
-  const P = B.path, hw = (B.halfW || 7) + 2.5, H = B.height || 12; let s0 = 0;
-  for (let i = 0; i + 1 < P.length && s0 < 60; i++) {
+// update 91: where a point lies on the first stretch of the tunnel's way (the polyline; straight where it matters):
+// arc length sl, distance to the way lat, the floor's height fy. The porch is the first faceS metres: open, level sand.
+export function boneAt(x, z) {
+  const B = CFG.bone; if (!B || !B.path) return null;
+  const P = B.path; let s0 = 0, best = null;
+  for (let i = 0; i + 1 < P.length && s0 < 90; i++) {
     const [ax, az, ay] = P[i], [bx, bz, by] = P[i + 1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (L * L)));
-    const px = ax + dx * t, pz = az + dz * t, lat = Math.hypot(x - px, z - pz), sl = s0 + t * L;
-    if (lat < hw && sl > -9 && sl < 60) { const fy = ay + (by - ay) * t; if (h < fy + H + 2) return Math.min(h, fy - 0.12); }   /* update 86: from 9 m before the portal's front, a hand under the floor */
+    const lat = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+    if (!best || lat < best.lat) best = { sl: s0 + t * L, lat, fy: ay + (by - ay) * t };
     s0 += L;
   }
+  return best;
+}
+function boneMouthCut(x, z, h) {
+  const B = CFG.bone; if (!B || !B.path) return h;
+  if (Math.abs(x - B.path[0][0] - 40) > 110 || Math.abs(z - B.path[0][1] - 20) > 110) return h;
+  const q = boneAt(x, z), F = B.faceS || 24, H = B.height || 12;
+  if (q.sl <= F + 5.5 && q.lat < (B.porchW || 30)) return Math.min(h, 0);   /* the porch under the rings and the sand before it: level, the valley's own floor */
+  if (q.sl > F && q.sl < 90 && q.lat < (B.halfW || 7) + 6.5 && h < q.fy + H + 2) return Math.min(h, q.fy - 0.7);   /* the bore: rock that would cut through the tube goes under its floor */
+  return h;
+}
+
+let WL = null;
+function westLens(R) { if (WL) return WL; const lens = []; let L = 0; for (let i = 0; i + 1 < R.pts.length; i++) { const l = Math.hypot(R.pts[i + 1][0] - R.pts[i][0], R.pts[i + 1][1] - R.pts[i][1]); lens.push(l); L += l; } return (WL = { lens, L }); }
+// update 91: skull-local metres (x across, z out of the mouth) <-> world, as skull.js's shelterLocal turns them
+export function skullToLocal(x, z) { const C = CFG.skull.skullCave, c = Math.cos(C.yaw), s = Math.sin(C.yaw), dx = x - C.x, dz = z - C.z; return [dx * c - dz * s, dx * s + dz * c]; }
+export function skullToWorld(lx, lz) { const C = CFG.skull.skullCave, c = Math.cos(C.yaw), s = Math.sin(C.yaw); return [C.x + lx * c + lz * s, C.z - lx * s + lz * c]; }
+// the rock keeps clear of the mouth (level sand between the teeth and the door) and of every room it would cut through
+function dungeonCut(x, z, h) {
+  const C = CFG.skull.skullCave; if (Math.abs(x - C.x) > 75 || Math.abs(z - C.z) > 75) return h;
+  const Dn = CFG.skull.dungeon, [lx, lz] = skullToLocal(x, z), q = Dn.cut;
+  if (lx > q[0] && lx < q[1] && lz > q[2] && lz < q[3]) return 0;
+  { const u = lx / Dn.hull[0], v = (lz - Dn.hull[2]) / Dn.hull[1]; if (u * u + v * v < 1) return 0; }
+  for (const r of Dn.rects) if (r.flat && lx > r.x[0] - 3 && lx < r.x[1] + 3 && lz > r.z[0] - 3 && lz < r.z[1] + 3) return 0;
   return h;
 }
 
@@ -79,7 +104,7 @@ function hillGrid() {
   skullHills().forEach((h) => { const R = h[2] * 1.4; const i0 = Math.max(0, Math.floor((h[0] - R - x0) / C)), i1 = Math.min(nx - 1, Math.floor((h[0] + R - x0) / C)), j0 = Math.max(0, Math.floor((h[1] - R - z0) / C)), j1 = Math.min(nz - 1, Math.floor((h[1] + R - z0) / C)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cells[j * nx + i].push(h); });
   HGRID = { x0, z0, C, nx, nz, cells }; return HGRID;
 }
-function hillsNear(x, z) { const G = hillGrid(); const i = Math.floor((x - G.x0) / G.C), j = Math.floor((z - G.z0) / G.C); if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) return []; return G.cells[j * G.nx + i]; }
+function hillsNear(x, z) { const G = hillGrid(); const i = Math.floor((x - G.x0) / G.C), j = Math.floor((z - G.z0) / G.C); if (!(i >= 0) || !(j >= 0) || i >= G.nx || j >= G.nz) return []; return G.cells[j * G.nx + i] || []; }
 // the tunnels: the drawn four, plus one bored through each of the biggest hills
 export function skullTunnels() {
   if (TUNNELS) return TUNNELS;
@@ -96,7 +121,7 @@ export function tunnelDist(x, z) {
 // the heightfield
 export function skullH(x, z) {
   const S = CFG.skull; if (!S) return 0;
-  const b = skullBounds(); if (x < b.x0 - 80 || x > b.x1 + 80 || z < b.z0 - 80 || z > b.z1 + 80) return 0;
+  const b = skullBounds(); if (x !== x || z !== z || x < b.x0 - (S.westPad || 80) || x > b.x1 + 80 || z < b.z0 - 80 || z > b.z1 + (S.southPad || 80)) return 0;
   let h = 0;
   const jag = 0.82 + 0.18 * Math.sin(x * 0.11 + 1.3) * Math.cos(z * 0.09) + 0.07 * Math.sin((x - z) * 0.2);
   const ridge = (ax, az, bx, bz, H, W) => {
@@ -120,6 +145,11 @@ export function skullH(x, z) {
   if (h > 0) h *= skullFlat(x, z);
   // the mountain wall along the map's edge (the valley's south and east sides), never levelled
   if (S.edgeWall) { for (let i = S.edgeN; i < S.edgeN + 2; i++) { const d = segDist(x, z, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (d < S.edgeWall.w) h = Math.max(h, S.edgeWall.h * (0.85 + 0.15 * jag) * smooth((1 - d / S.edgeWall.w) / 0.6)); } }
+  // update 91: the range runs on west of the river, lower and lower, into the dunes
+  if (S.westRange) { const R = S.westRange, W = westLens(R); let acc = 0; for (let i = 0; i + 1 < R.pts.length; i++) { const [ax, az] = R.pts[i], [bx, bz] = R.pts[i + 1], dx = bx - ax, dz = bz - az, u = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)), d = Math.hypot(x - (ax + dx * u), z - (az + dz * u)), t = (acc + u * W.lens[i]) / W.L, Hh = R.h * Math.pow(1 - t, R.pow), Ww = R.w0 + (R.w1 - R.w0) * t; if (d < Ww && Hh > 0.3) h = Math.max(h, Hh * jag * smooth((1 - d / Ww) / 0.55)); acc += W.lens[i]; } }
+  // update 91: the river's gorge through the range
+  if (S.gorge && h > 0) { let dg = 1e9; const Gp = S.gorge.pts; for (let i = 0; i + 1 < Gp.length; i++) dg = Math.min(dg, segDist(x, z, Gp[i][0], Gp[i][1], Gp[i + 1][0], Gp[i + 1][1])); if (dg < S.gorge.hw) h = 0; else if (dg < S.gorge.hw + S.gorge.notch) h *= smooth((dg - S.gorge.hw) / S.gorge.notch); }
+  if (S.dungeon && h > 0) h = dungeonCut(x, z, h);   /* update 91: the Great Skull's mouth and the rooms behind it */
   if (h > 0) { const td = tunnelDist(x, z); if (td < S.tunnelHw) return 0; if (td < S.tunnelHw + S.tunnelNotch) h *= smooth((td - S.tunnelHw) / S.tunnelNotch); }   // the tunnels are cut through the rock, the cut's sides notched
   h = boneMouthCut(x, z, h);   /* update 85 */
   return h;
@@ -128,7 +158,7 @@ export function skullH(x, z) {
 export function skullCell(ix, iz, G) {
   if (!CFG.skull) return false;
   const cx = (ix + 0.5) * G, cz = (iz + 0.5) * G, b = skullBounds();
-  if (cx < b.x0 - 80 || cx > b.x1 + 80 || cz < b.z0 - 80 || cz > b.z1 + 80) return false;
+  if (cx < b.x0 - (CFG.skull.westPad || 80) || cx > b.x1 + 80 || cz < b.z0 - 80 || cz > b.z1 + (CFG.skull.southPad || 80)) return false;
   if (skullInside(cx, cz)) return true;
   return skullH(cx, cz) > 0 || skullH(ix * G, iz * G) > 0 || skullH((ix + 1) * G, iz * G) > 0 || skullH(ix * G, (iz + 1) * G) > 0 || skullH((ix + 1) * G, (iz + 1) * G) > 0;
 }

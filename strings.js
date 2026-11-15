@@ -573,6 +573,10 @@ export const STR = {
     partnerKnown: "\"Mara... chained? In a tunnel? Alive?\" He sits down hard on the stool. \"Then I am not done here. Not nearly.\"",
     askPartner: "Ask about his partner",
     askDinos: "Ask about the animals", askFossils: "Ask about the fossils",
+    secTrade: "Trade", secRest: "Rest", secAsk: "Ask him about", askDinosShort: "The animals", askFossilsShort: "The fossils", askPartnerShort: "His partner",
+    purse: "%n fossil veins in your pack", leftToday: "%n left today", soldOut: "Sold out until tomorrow", spadeSub: "For the mounds in the sand", free: "Free",
+    boxSub: "Ten slots for ten fossils", boxHave: "You have it - %n of 10 filled", boxFullSub: "The box is full - pick your prize",
+    coffeeTitle: "Coffee", coffeeSub: "A cup from the dented pot, once a day", coffeeGone: "The pot is empty until tomorrow",
     dinoLines: [
       "\"MAJUNGASAURUS. The valley's hunter - there are no T-Rexes past the river, this one took their place. Same bite, same temper. But it has a horn on its brow, and one charge in three it leads with that: the horn throws you off your feet and you lie stunned for two seconds. It needs two or three to turn and come back. That is your window. Use it.\"",
       "\"THERIZINOSAURUS. Tall as a tree, a beak like a bird, claws like scythes. Calm, mostly - it keeps to its den. Walk in without a gift of food and it stands up and growls; that is a warning. Take the thing in its chest without feeding it and it is on you, and every strike is two - both claws. Four hundred health. Feed it an apple, berries, a branch, aloe, and it lets you take the gift AND sleep in the den that night. Never meat. Never belladonna.\"",
@@ -609,6 +613,7 @@ export const STR = {
   // update 82: the Bone Mentor's tunnel
   bone: {
     talk: "Talk to %n", askHow: "Ask how they got here", minePrompt: "Mine the amber (hold F)", mining: "Mining\u2026 %n%", amberGot: "Amber \u00d7%n",
+    takeBread: "Take the giant garlic bread", breadGot: "Giant garlic bread - one lies here each day", noticing: "The Bone Mentor slows. His head is turning your way - get out of his sight!", safe: "The mine. He never passes the bone gate.",
     openChest: "Open the great chest", chestDone: "The great chest is empty until tomorrow", chestGot: "The great chest: %a, %b, and three giant garlic breads",
     seen: "The Bone Mentor STOPS. His head turns to you. The lanterns go green.", lost: "The lanterns fade back to orange. He turns away.",
     rattle: "Bones rattle - he is winding up a throw", cracks: "The ground CRACKS under you - step off it!", held: "Skeleton hands hold your legs!", dodged: "The hands close on empty sand.",

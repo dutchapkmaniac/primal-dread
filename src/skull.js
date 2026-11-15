@@ -11,14 +11,16 @@
 // hundred, one in fifty with the fossil pickaxe); sand mounds are dug with the spade (bones, a Majungasaurus tooth, the
 // same fossil roll).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=90";
-import { STR } from "../strings.js?v=90";
-import { pickWeighted } from "./rng.js?v=90";
-import { iconUrl } from "./items.js?v=90";
-import { Inventory } from "./items.js?v=90";
-import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist } from "./skull_shape.js?v=90";
-import { ClipAnimator } from "./skeletal.js?v=90";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=90";   /* update 85 */
+import { CFG } from "./config.js?v=91";
+import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=91";   /* update 91 */
+import { STR } from "../strings.js?v=91";
+import { pickWeighted } from "./rng.js?v=91";
+import { iconUrl } from "./items.js?v=91";
+import { Inventory } from "./items.js?v=91";
+import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, boneAt } from "./skull_shape.js?v=91";
+import { SkullDungeon } from "./skulldungeon.js?v=91";   /* update 91 */
+import { ClipAnimator } from "./skeletal.js?v=91";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=91";   /* update 85 */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const K = () => CFG.skull;
@@ -48,13 +50,15 @@ export class SkullValley {
     this.buildReach();
     this.buildTunnels();
     this.buildLandmarks();
-    this.buildShelter();
+    this.buildDungeon();
     this.buildCamp();
     this.buildDens();
     this.buildChests();
     this.buildStones();
     this.buildDigs();
+    this.buildSolids();
     this.w.skullFloor = (x, z, y) => this.floorAt(x, z, y);
+    this.mapCache = { mini: this.bakeMap(true, 24), full: this.bakeMap(false, 24) };   /* update 91: baked while the game loads, never in play */
   }
   inside(x, z) { return skullInside(x, z); }
   bounds() { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of K().poly) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); } return { x0, z0, x1, z1 }; }
@@ -63,26 +67,56 @@ export class SkullValley {
   // ---------------- the ground: white sand, dark rock where the cliffs rise ----------------
   buildGround() {
     // the same lattice as the forest's hill ground (world.buildHillGround skips exactly these cells and cuts the grass
-    // plane under them), so the sand meets the grass at the nodes with no seam and no second surface
-    const w = this.w, hill = w.hill, G = hill.G, sq = CFG.world.square, n0 = Math.floor(-sq / G) - 1, n1 = Math.ceil(sq / G) + 1;
-    const B = this.bounds(), x0 = Math.max(n0, Math.floor((B.x0 - 60) / G)), x1 = Math.min(n1, Math.ceil((B.x1 + 60) / G)), z0 = Math.max(n0, Math.floor((B.z0 - 60) / G)), z1 = Math.min(n1, Math.ceil((B.z1 + 60) / G));
+    // plane under them), so the sand meets the grass at the nodes with no seam and no second surface.
+    // update 91: ONE mesh, one material - rock and sand are blended per pixel by a weight that rises with the rock's
+    // height and is broken by noise, so the stone veins into the sand instead of meeting it along cell edges; and the
+    // lattice is drawn past the map's edge and west over the river (the range, its gorge, its slope into the dunes).
+    const w = this.w, hill = w.hill, G = hill.G, S = K();
+    const B = this.bounds(), x0 = Math.floor((B.x0 - (S.westPad || 60)) / G), x1 = Math.ceil((B.x1 + 85) / G), z0 = Math.floor((B.z0 - 60) / G), z1 = Math.ceil((B.z1 + (S.southPad || 85) + 5) / G);
     const NX = x1 - x0 + 1, NZ = z1 - z0 + 1;
-    const pos = new Float32Array(NX * NZ * 3), uv = new Float32Array(NX * NZ * 2), hs = new Float32Array(NX * NZ);
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, ix = x0 + i, iz = z0 + j, x = ix * G, z = iz * G, sh = skullH(x, z), h = skullNode(ix, iz, G, hill.at); pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 14; uv[k * 2 + 1] = -z / 14; hs[k] = sh; }
-    const sand = [], rock = [];
+    const pos = new Float32Array(NX * NZ * 3), uv = new Float32Array(NX * NZ * 2), hs = new Float32Array(NX * NZ), rk = new Float32Array(NX * NZ);
+    const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, ix = x0 + i, iz = z0 + j, x = ix * G, z = iz * G, sh = skullH(x, z), h = skullNode(ix, iz, G, hill.at); pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 14; uv[k * 2 + 1] = -z / 14; hs[k] = sh; rk[k] = this.inside(x, z) ? sm(0.05, 2.6, sh) : 1; }
+    const idx = [];
     for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
       if (!skullCell(x0 + i, z0 + j, G)) continue;
       const a = j * NX + i, b = (j + 1) * NX + i, c = (j + 1) * NX + i + 1, d = j * NX + i + 1;
-      const rocky = Math.max(hs[a], hs[b], hs[c], hs[d]) > 0.6;
-      (rocky ? rock : sand).push(a, b, d, b, c, d);
+      if (S.dungeon && Math.abs((x0 + i) * G - S.skullCave.x) < 80 && Math.abs((z0 + j) * G - S.skullCave.z) < 80) {   // update 91: no rock THROUGH a room
+        const inRoom = (x, y, z) => { const [lx, lz] = skullToLocal(x, z); for (const r of S.dungeon.rects) { if (r.novis || lx < r.x[0] - 0.2 || lx > r.x[1] + 0.2 || lz < r.z[0] - 0.2 || lz > r.z[1] + 0.2) continue; const f = Array.isArray(r.y) ? r.y[0] + (r.y[1] - r.y[0]) * Math.max(0, Math.min(1, (lz - r.z[0]) / (r.z[1] - r.z[0]))) : r.y, top = Math.max(r.ceil !== undefined ? r.ceil : -1e9, r.rel !== undefined ? f + r.rel : -1e9); if (y > f + 0.05 && y < top + 0.3) return true; } return false; };
+        const crosses = (p, q, r2) => { for (let u = 0; u <= 8; u++) for (let v = 0; v <= 8 - u; v++) { const fu = u / 8, fv = v / 8, fw = 1 - fu - fv; if (inRoom(pos[p * 3] * fw + pos[q * 3] * fu + pos[r2 * 3] * fv, pos[p * 3 + 1] * fw + pos[q * 3 + 1] * fu + pos[r2 * 3 + 1] * fv, pos[p * 3 + 2] * fw + pos[q * 3 + 2] * fu + pos[r2 * 3 + 2] * fv)) return true; } return false; };
+        if (!crosses(a, b, d)) idx.push(a, b, d); if (!crosses(b, c, d)) idx.push(b, c, d); continue;
+      }
+      if (CFG.bone && Math.abs((x0 + i) * G - CFG.bone.path[0][0] - 40) < 95 && Math.abs((z0 + j) * G - CFG.bone.path[0][1] - 20) < 95) {   /* update 91: no hillside THROUGH the Bone Mentor's bore (it came down inside the portal like a curtain of sand) */
+        const Bn = CFG.bone, inTube = (x, y, z) => { const q = boneAt(x, z); return q.sl > Bn.faceS - 0.5 && q.sl < 89 && q.lat < Bn.halfW + 0.7 && y > q.fy - 0.3 && y < q.fy + Bn.height + 1; };
+        const crossesT = (p, q, r2) => { for (let u = 0; u <= 8; u++) for (let v = 0; v <= 8 - u; v++) { const fu = u / 8, fv = v / 8, fw = 1 - fu - fv; if (inTube(pos[p * 3] * fw + pos[q * 3] * fu + pos[r2 * 3] * fv, pos[p * 3 + 1] * fw + pos[q * 3 + 1] * fu + pos[r2 * 3 + 1] * fv, pos[p * 3 + 2] * fw + pos[q * 3 + 2] * fu + pos[r2 * 3 + 2] * fv)) return true; } return false; };
+        if (!crossesT(a, b, d)) idx.push(a, b, d); if (!crossesT(b, c, d)) idx.push(b, c, d); continue;
+      }
+      idx.push(a, b, d, b, c, d);
     }
     const sandMat = w.mat("t_bonesand", 1, 1, K().floorColor); sandMat.roughness = 1;
-    for (const [list, mat] of [[sand, sandMat], [rock, this.darkMat]]) {
-      if (!list.length) continue;
-      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(list); geo.computeVertexNormals(); geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; this.g.scene.add(m);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setAttribute("rk", new THREE.BufferAttribute(rk, 1)); geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
+    const rockMap = this.darkMat.map, sandTint = new THREE.Color(K().floorColor), rockTint = this.darkMat.color.clone();
+    if (sandMat.map && rockMap) {
+      sandMat.color.set(0xffffff);
+      sandMat.onBeforeCompile = (sh) => {
+        sh.uniforms.rockMap = { value: rockMap }; sh.uniforms.sandTint = { value: sandTint }; sh.uniforms.rockTint = { value: rockTint };
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float rk;\nvarying float vRk;\nvarying vec3 vWp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRk = rk;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+uniform sampler2D rockMap; uniform vec3 sandTint; uniform vec3 rockTint; varying float vRk; varying vec3 vWp;
+float svH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float svN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(svH(i), svH(i + vec2(1.0, 0.0)), f.x), mix(svH(i + vec2(0.0, 1.0)), svH(i + vec2(1.0, 1.0)), f.x), f.y); }`).replace("#include <map_fragment>", `
+vec4 svSand = texture2D(map, vMapUv); vec4 svRock = texture2D(rockMap, vMapUv);
+float svn = svN(vWp.xz * 0.16) * 0.5 + svN(vWp.xz * 0.55) * 0.3 + svN(vWp.xz * 2.1) * 0.2;
+float svVein = 1.0 - abs(svN(vWp.xz * 0.33 + 17.0) - 0.5) * 2.0;   // thin lines where two noise cells meet: the veins
+float svW = smoothstep(0.34, 0.66, vRk + (svn - 0.5) * 0.85 + (svVein - 0.72) * 0.55 * (1.0 - abs(vRk - 0.45) * 1.6));
+diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0.5, vRk)), svRock.rgb * rockTint, svW);`);
+      };
+      sandMat.customProgramCacheKey = () => "skullblend";
+      const m = new THREE.Mesh(geo, sandMat); m.receiveShadow = true; this.g.scene.add(m);
+    } else {
+      const m = new THREE.Mesh(geo, this.darkMat); m.receiveShadow = true; this.g.scene.add(m);
     }
-    this.groundCells = sand.length / 6 + rock.length / 6;
+    this.groundCells = idx.length / 6;
   }
   // the walkable floor joined to the camp (5 m cells): spawns, chests and targets go only where you can get to
   buildReach() {
@@ -133,14 +167,13 @@ export class SkullValley {
     const S = K();
     this.skullMesh = this.place(this.g.assets.glb.sv_skullcliff ? "sv_skullcliff" : "sv_skull", S.skullCave.x, S.skullCave.z, S.skullCave.yaw);   /* update 86: the Great Skull is the carved skull-face rock (the user's pick), set against a hill; the shelter sits in its left eye socket */
     if (this.skullMesh) { let tex = null; this.skullMesh.traverse((o) => { if (!tex && o.isMesh && o.material && o.material.map) tex = o.material.map; }); if (tex) { const t2 = tex.clone(); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.repeat.set(0.6, 0.6); t2.needsUpdate = true; this.boneMat.map = t2; this.boneMat.color.set(0xffffff); this.boneMat.needsUpdate = true; const bg = this.w.desert && this.w.desert.boneBridge; if (bg) bg.traverse((o) => { if (o.isMesh) o.material = this.boneMat; }); } }   // update 82: the bone bridge is bone too
+    if (this.skullMesh) this.skullMesh.position.y = -(S.skullCave.sink || 0);   /* update 91: on the valley's floor, sunk a little (it floated a hand over the sand) - NOT on the mountain that now rises under its back */
     if (this.skullMesh) {   // its LOCAL box (the fractions of the way to the eye are in the skull's own frame): measured unturned, then turned back
       const m = this.skullMesh, yaw = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m); m.rotation.y = yaw; m.updateMatrixWorld(true);
       this.skullBox = bb; this.skullSize = bb.getSize(new THREE.Vector3());
     }
-    const rib = this.place("sv_ribcage", S.ribcage.x, S.ribcage.z, S.ribcage.yaw); this.ribMesh = rib;
-    this.place("sv_spine", S.spine.x, S.spine.z, S.spine.yaw);
-    this.place("sv_skeleton", S.skeleton.x, S.skeleton.z, S.skeleton.yaw);
     this.bones = []; this.rocks = [];
+    for (const [id, L] of [["sv_ribcage", S.ribcage], ["sv_spine", S.spine], ["sv_skeleton", S.skeleton]]) { const m = this.place(id, L.x, L.z, L.yaw); if (id === "sv_ribcage") this.ribMesh = m; if (m) this.bones.push({ x: L.x, z: L.z, kind: id, h: CFG.modelScale[id], y: m.position.y, mesh: m }); }
     this.buildRibHall();
     this.buildBones();
     this.buildRocks();
@@ -175,33 +208,44 @@ export class SkullValley {
       m.position.y = this.w.groundHeight(x, z, 999) - this.rng() * sinkMax - H * 0.06;
       m.rotation.x = (this.rng() - 0.5) * 0.18; m.rotation.z = (this.rng() - 0.5) * 0.18;
       this.bones.push({ x, z, kind: kind[0], h: H, y: m.position.y, mesh: m });
-      if (kind[0] === "sv_skull" && H > 4) this.w.addTree(x, z, H * 0.45, "bone");   // a skull is solid; ribs you walk between
     };
     for (let i = 0; i < N.giant; i++) { const k = pick(); put(k, k[2][0] + this.rng() * (k[2][1] - k[2][0]), 30, 1.6); }
     for (let i = 0; i < N.medium; i++) { const k = pick(); put(k, (k[2][0] + this.rng() * (k[2][1] - k[2][0])) * 0.22, 9, 0.5); }
   }
-  // ---------------- update 89: the drowned ribs - a giant's cage arching over a still pool, the sun in shafts through the bones ----------------
+  // ---------------- the drowned ribs (update 89; update 91: one animal, laid out as it died) ----------------
+  // The user: "two skeletons inside each other... more realistic" and "the water floats on something black". So: ONE rib
+  // cage over the pool, its neck arching forward to the skull on the bank, its tail running out behind and down onto the
+  // sand, every vertebra made (bones.js) in the cage's own bone. The pool is water and nothing else: no bed under it, its
+  // edge thinning out over the sand.
   buildRibHall() {
     const S = K(), R = S.ribHall; if (!R) return; const A = this.g.assets.glb, scene = this.g.scene, w = this.w;
-    const cage = A.sv_ribcage_lo || A.sv_ribcage, skull = A.sv_skull, spine = A.sv_spine, rubble = A.sv_skull_lo || A.sv_skull; if (!cage) return;   /* the one skull and the tail at full detail: the 4k copies read as blobs at this size */
+    const cage = A.sv_ribcage_lo || A.sv_ribcage, skull = A.sv_skull, rubble = A.sv_skull_lo || A.sv_skull; if (!cage) return;
     const dx = Math.sin(R.yaw), dz = Math.cos(R.yaw), gy = w.groundHeight(R.x, R.z, 999);
-    // the pool: a dark bed and still water a hand above the sand (no digging: the valley's floor is a heightfield)
+    const L2W = (lx, lz) => [R.x + dx * lz + dz * lx, R.z + dz * lz - dx * lx];   // the animal's own frame: z along it (head at +z), x across
+    // the pool
     const pg = new THREE.Group(); pg.position.set(R.x, gy, R.z); pg.rotation.y = R.yaw; scene.add(pg);
-    const bed = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ color: 0x24201c, roughness: 1 })); bed.rotation.x = -Math.PI / 2; bed.scale.set(R.poolR[1], R.poolR[0], 1); bed.position.y = 0.04; pg.add(bed);
-    const wm = new THREE.MeshStandardMaterial({ color: 0x8fb6be, transparent: true, opacity: 0.74, roughness: 0.08, metalness: 0.1, emissive: 0x0a2228 });
-    const tw = this.g.assets.tex && this.g.assets.tex.t_water; if (tw) { const t = tw.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 4); t.needsUpdate = true; wm.map = t; wm.color.setHex(0xd8dede); }
-    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 48), wm); water.rotation.x = -Math.PI / 2; water.scale.set(R.poolR[1] - 1.5, R.poolR[0] - 1.5, 1); water.position.y = 0.34; pg.add(water); this.ribPool = water;
-    // the cage: two of the great rib cages end to end, the spine along the way, the ribs' feet in the water
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256; { const c = cv.getContext("2d"), gr = c.createRadialGradient(128, 128, 8, 128, 128, 128); gr.addColorStop(0, "rgba(22,58,68,0.97)"); gr.addColorStop(0.55, "rgba(40,92,100,0.94)"); gr.addColorStop(0.82, "rgba(92,150,150,0.86)"); gr.addColorStop(0.94, "rgba(150,196,190,0.5)"); gr.addColorStop(1, "rgba(190,220,212,0)"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); }
+    const wt = new THREE.CanvasTexture(cv); wt.colorSpace = THREE.SRGBColorSpace;
+    const wm = new THREE.MeshStandardMaterial({ map: wt, transparent: true, roughness: 0.1, metalness: 0.15, depthWrite: false, emissive: 0x06181c });
+    const tw = this.g.assets.tex && this.g.assets.tex.t_water; if (tw) { const t = tw.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 5); t.needsUpdate = true; wm.bumpMap = t; wm.bumpScale = 0.5; }
+    const water = new THREE.Mesh(new THREE.CircleGeometry(1, 56), wm); water.rotation.x = -Math.PI / 2; water.scale.set(R.poolR[1], R.poolR[0], 1); water.position.y = 0.07; water.renderOrder = 2; pg.add(water); this.ribPool = water;
+    // the cage
     const bb = new THREE.Box3().setFromObject(cage.model), sz = bb.getSize(new THREE.Vector3()), sc = R.w / sz.x, L = sz.z * sc, Hc = sz.y * sc;
-    for (let k = 0; k < R.cages; k++) { const t = (k - (R.cages - 1) / 2) * L * 0.92; const m = cage.model.clone(); m.scale.multiplyScalar(sc); m.position.set(R.x + dx * t, gy - 0.5, R.z + dz * t); m.rotation.y = R.yaw; scene.add(m); this.bones.push({ x: m.position.x, z: m.position.z, kind: "sv_ribcage", h: Hc, y: m.position.y, mesh: m }); }
-    if (skull) { const t = (R.cages / 2) * L * 0.92 + 7, m = skull.model.clone(); m.scale.multiplyScalar(0.5); m.position.set(R.x + dx * t, gy - 0.6, R.z + dz * t); m.rotation.y = R.yaw + 0.25; m.rotation.z = 0.12; scene.add(m); this.bones.push({ x: m.position.x, z: m.position.z, kind: "sv_skull", h: 14, y: m.position.y, mesh: m }); w.addTree(m.position.x, m.position.z, 6, "bone"); }
-    if (spine) { const t = -(R.cages / 2) * L * 0.92 - 10, m = spine.model.clone(); m.scale.multiplyScalar(2.6); m.position.set(R.x + dx * t, gy - 0.3, R.z + dz * t); m.rotation.y = R.yaw + Math.PI + 0.3; scene.add(m); this.bones.push({ x: m.position.x, z: m.position.z, kind: "sv_spine", h: 6, y: m.position.y, mesh: m }); }
-    // bone rubble round the pool's rim
-    if (rubble) for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + 0.2; const lx = Math.cos(a) * (R.poolR[1] + 3), lz = Math.sin(a) * (R.poolR[0] + 3); const m = rubble.model.clone(); m.scale.multiplyScalar(0.09 + (i % 3) * 0.03); const px = R.x + dx * lz - dz * lx, pz = R.z + dz * lz + dx * lx; m.position.set(px, w.groundHeight(px, pz, 999) - 0.3, pz); m.rotation.y = a + 1.2 + i; m.rotation.z = 0.15; scene.add(m); this.bones.push({ x: px, z: pz, kind: "sv_skull", h: 3, y: m.position.y, mesh: m }); }   /* small skulls round the rim */
+    { const m = cage.model.clone(); m.scale.multiplyScalar(sc); m.position.set(R.x, gy - 0.5, R.z); m.rotation.y = R.yaw; scene.add(m); this.bones.push({ x: R.x, z: R.z, kind: "sv_ribcage", h: Hc, y: m.position.y, mesh: m }); }
+    // the neck and the tail: vertebrae in a chain, from the cage's spine (at its crown) forward and down, backward and down
+    const sp = new THREE.Group(); sp.position.set(R.x, gy, R.z); sp.rotation.y = R.yaw; scene.add(sp);
+    const Hs = Hc * (R.spineAt || 0.9), hz = L / 2;
+    const neckEnd = hz + 21, neck = new THREE.Mesh(spineChain([[0, Hs, hz - 2], [0, Hs + 1.5, hz + 5], [0.4, Hs * 0.86, hz + 12], [0.8, Hs * 0.58, hz + 17.5], [1, Hs * 0.36, neckEnd]], 1.5, 1.05), this.boneMat); sp.add(neck);
+    const tail = new THREE.Mesh(spineChain([[0, Hs, -hz + 2], [0, Hs * 0.93, -hz - 6], [0.5, Hs * 0.6, -hz - 15], [2, Hs * 0.2, -hz - 23], [5, 1.1, -hz - 31], [10, 0.7, -hz - 40], [17, 0.45, -hz - 47], [26, 0.3, -hz - 51]], 1.55, 0.3), this.boneMat); sp.add(tail);
+    { const [nx, nz] = L2W(0.5, hz + 12), [tx, tz] = L2W(6, -hz - 34); this.bones.push({ x: nx, z: nz, kind: "chain", h: Hs, y: gy, mesh: neck }, { x: tx, z: tz, kind: "chain", h: Hs, y: gy, mesh: tail }); }
+    // the skull on the bank where the neck comes down
+    if (skull) { const [x, z] = L2W(1, neckEnd + 7.5), m = skull.model.clone(); m.scale.multiplyScalar(0.5); m.position.set(x, gy - 0.9, z); m.rotation.y = R.yaw + 0.22; m.rotation.z = 0.1; scene.add(m); this.bones.push({ x, z, kind: "sv_skull", h: 14, y: m.position.y, mesh: m }); }
+    // a few small skulls on the rim (the tunnel's kind, the size the user liked)
+    if (rubble) for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.5, lx = Math.cos(a) * (R.poolR[1] + 3.5), lz = Math.sin(a) * (R.poolR[0] + 3.5); if (Math.abs(lx) < 9) continue; const m = rubble.model.clone(); m.scale.multiplyScalar(0.09 + (i % 3) * 0.03); const [px, pz] = L2W(lx, lz); m.position.set(px, w.groundHeight(px, pz, 999) - 0.3, pz); m.rotation.y = a + 1.2 + i; m.rotation.z = 0.15; scene.add(m); this.bones.push({ x: px, z: pz, kind: "sv_skull", h: 3, y: m.position.y, mesh: m }); }
     // the sun in shafts: crossed additive planes hanging along the sun's line from the ribs down to the water
     const sun = new THREE.Vector3(40, 70, 20).normalize(), sm = new THREE.MeshBasicMaterial({ color: 0xffe6b0, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), sun); this.shafts = [];
-    for (let i = 0; i < R.shafts; i++) { const t = (i / (R.shafts - 1) - 0.5) * L * 0.92 * R.cages * 0.9, lat = Math.sin(i * 2.3) * 6; for (let c = 0; c < 2; c++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, Hc * 0.8), sm); m.quaternion.copy(q); m.rotateY(c * Math.PI / 2 + R.yaw); m.position.set(R.x + dx * t - dz * lat + sun.x * Hc * 0.12, gy + Hc * 0.36, R.z + dz * t + dx * lat + sun.z * Hc * 0.12); scene.add(m); this.shafts.push(m); } }
+    for (let i = 0; i < R.shafts; i++) { const t = (i / (R.shafts - 1) - 0.5) * L * 0.86, lat = Math.sin(i * 2.3) * 6; for (let c = 0; c < 2; c++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, Hc * 0.8), sm); m.quaternion.copy(q); m.rotateY(c * Math.PI / 2 + R.yaw); m.position.set(R.x + dx * t - dz * lat + sun.x * Hc * 0.12, gy + Hc * 0.36, R.z + dz * t + dx * lat + sun.z * Hc * 0.12); scene.add(m); this.shafts.push(m); } }
     if (!CFG.locations.some((l) => l.id === "ribhall")) CFG.locations.push({ id: "ribhall", x: R.x, z: R.z, r: 40 });
   }
   // ---------------- the boulders ----------------
@@ -212,7 +256,7 @@ export class SkullValley {
       const [x, z] = sp, mul = 0.5 + this.rng() * this.rng() * 2.8, m = b.model.clone();
       m.traverse((o) => { if (o.isMesh) o.material = this.darkMat; }); m.scale.multiplyScalar(mul); m.rotation.y = this.rng() * 6.28; m.rotation.z = (this.rng() - 0.5) * 0.3;
       m.position.set(x, this.w.groundHeight(x, z, 999) - 0.25 * mul, z); this.g.scene.add(m);
-      this.rocks.push({ x, z, r: 0.9 * mul, mesh: m }); if (mul > 0.9) this.w.addTree(x, z, 0.85 * mul);
+      this.rocks.push({ x, z, r: 0.9 * mul, mesh: m }); this.w.addTree(x, z, Math.max(0.4, 0.85 * mul), "rock");   /* update 91: every boulder is solid, the small ones too */
     }
   }
   // a random sand spot on the valley floor, clear of the cliffs, the landmarks and the camp
@@ -237,71 +281,60 @@ export class SkullValley {
     const lx = fx * sz.x, lz = fz * sz.z, c = Math.cos(S.yaw), s = Math.sin(S.yaw);
     return new THREE.Vector3(S.x + lx * c + lz * s, fy * sz.y, S.z - lx * s + lz * c);   // three.js rotation.y: x' = x cos + z sin, z' = -x sin + z cos
   }
-  buildShelter() {
-    const S = K(), E = S.eye, scene = this.g.scene, w = this.w;
-    // update 87: a DUNGEON, not a bone tube - dark rock floors, walls and roof, stone treads on the climbs, warm lamps; the room
-    // behind the eye is inside the skull and looks out through the opened socket (the user: no plateau, everything inside)
-    this.dunMat = w.mat("t_darkcliff", 1, 1, 0x6a6460); this.dunMat.side = THREE.DoubleSide;
-    const P = E.path.map(([fx, fy, fz]) => this.shelterLocal(fx, fy, fz));
-    this.eyePos = P[P.length - 1].clone(); this.mouthPos = P[0].clone();
-    // the floors: ribbons along the path (the last stretch is too narrow for a hunter), with bone walls beside them
-    for (let i = 0; i < P.length - 1; i++) {
-      const a = P[i], b = P[i + 1], hw = i >= P.length - 3 ? E.narrowHw : E.hw, inRoom = i >= P.length - 3;   /* update 88: the last stretches are the room in the eye: no walls, no roof of their own */
-      this.floors.push({ a, b, hw, narrow: i >= P.length - 3 });
-      const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
-      const g = new THREE.BufferGeometry(); const v = [a.x + nx * hw, a.y, a.z + nz * hw, a.x - nx * hw, a.y, a.z - nz * hw, b.x + nx * hw, b.y, b.z + nz * hw, b.x - nx * hw, b.y, b.z - nz * hw];
-      g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, L / 3, 1, L / 3], 2)); g.setIndex([0, 2, 1, 1, 2, 3]); g.computeVertexNormals();
-      scene.add(new THREE.Mesh(g, this.dunMat));
-      if (!inRoom) for (const side of [-1, 1]) {   // walls: a strip from the floor up 4 m
-        const wg = new THREE.BufferGeometry(); const ox = nx * (hw + 0.2) * side, oz = nz * (hw + 0.2) * side;
-        wg.setAttribute("position", new THREE.Float32BufferAttribute([a.x + ox, a.y - 0.2, a.z + oz, a.x + ox, a.y + 4, a.z + oz, b.x + ox, b.y - 0.2, b.z + oz, b.x + ox, b.y + 4, b.z + oz], 3));
-        wg.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 0, 1, L / 4, 0, L / 4, 1], 2)); wg.setIndex([0, 1, 2, 1, 3, 2]); wg.computeVertexNormals(); scene.add(new THREE.Mesh(wg, this.dunMat));
-      }
-      if (!inRoom) { const rg = new THREE.BufferGeometry(); const hh = 3.6;   // the roof
-        rg.setAttribute("position", new THREE.Float32BufferAttribute([a.x + nx * (hw + 0.3), a.y + hh, a.z + nz * (hw + 0.3), a.x - nx * (hw + 0.3), a.y + hh, a.z - nz * (hw + 0.3), b.x + nx * (hw + 0.3), b.y + hh, b.z + nz * (hw + 0.3), b.x - nx * (hw + 0.3), b.y + hh, b.z - nz * (hw + 0.3)], 3));
-        rg.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, L / 3, 1, L / 3], 2)); rg.setIndex([0, 1, 2, 1, 3, 2]); rg.computeVertexNormals(); scene.add(new THREE.Mesh(rg, this.dunMat)); }
-      if (Math.abs(b.y - a.y) / L > 0.12) for (let t = 0.6; t < L - 0.4; t += 0.9) {   // stone treads on the climbs (the ramp underneath is what you walk)
-        const tread = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 0.2, 0.22, 0.9), this.dunMat);
-        tread.position.set(a.x + dx * (t / L), a.y + (b.y - a.y) * (t / L) + 0.02, a.z + dz * (t / L)); tread.rotation.y = Math.atan2(dx, dz); tread.rotation.x = -Math.atan2(b.y - a.y, L); scene.add(tread);
-      }
-      for (const t of [0.3, 0.75]) { const l = new THREE.PointLight(0xffa050, 3.6, 16, 1.6); l.position.set(a.x + dx * t, a.y + (b.y - a.y) * t + 2.4, a.z + dz * t); scene.add(l); }   /* update 87: two warm lamps a stretch, the climb is not black */
-    }
-    // the platform at the eye: a bone disc, the bedroll, a chest, a fire, the drawings on the wall
-    const e = this.eyePos; const disc = new THREE.Mesh(new THREE.CylinderGeometry(E.platR, E.platR, 0.3, 18), this.dunMat); disc.position.set(e.x, e.y - 0.15, e.z); disc.visible = false;   /* update 90: you stand on the socket's own floor; this only carries you */ scene.add(disc);
-    this.floors.push({ disc: true, x: e.x, z: e.z, y: e.y, r: E.platR });
-    const yaw = S.skullCave.yaw;
-    const bed = this.g.assets.glb.bedroll; if (bed) { const m = bed.model.clone(); const [bx, bz] = this.rot(-1.6, -1.2, yaw); m.position.set(e.x + bx, e.y - 0.22, e.z + bz); m.rotation.y = yaw + 0.3; scene.add(m); w.beds.push({ x: e.x + bx, z: e.z + bz, y: e.y + 0.05, label: "eye" }); }   /* update 90: into the scan's floor */
-    const ch = this.g.assets.glb.storagechest; if (ch) { const m = ch.model.clone(); const [cx, cz] = this.rot(1.8, -1.4, yaw); m.position.set(e.x + cx, e.y - 0.22, e.z + cz); m.rotation.y = yaw + Math.PI; m.scale.multiplyScalar(0.75); scene.add(m); this.eyeChest = { x: e.x + cx, z: e.z + cz, y: e.y }; }
-    { const [fx, fz] = this.rot(0.6, 1.2, yaw); this.addFire(e.x + fx, e.z + fz, e.y); }
-    // the drawings: a canvas on the inner wall - new, as if drawn days ago, by nobody
-    { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256; const c = cv.getContext("2d"); c.fillStyle = "rgba(0,0,0,0)"; c.clearRect(0, 0, 512, 256);
-      c.strokeStyle = "#6b4a2e"; c.lineWidth = 4; c.lineCap = "round";
-      const stroke = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); };
-      stroke([[40, 180], [90, 120], [150, 130], [200, 90], [250, 140], [300, 120]]); stroke([[150, 130], [160, 190]]); stroke([[250, 140], [240, 195]]);   // a long-necked beast
-      stroke([[330, 200], [340, 150], [360, 150], [370, 200]]); stroke([[350, 150], [350, 125]]); c.beginPath(); c.arc(350, 115, 10, 0, Math.PI * 2); c.stroke();   // a man
-      c.beginPath(); c.arc(430, 90, 34, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.arc(418, 82, 7, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.arc(444, 82, 7, 0, Math.PI * 2); c.stroke(); stroke([[412, 112], [448, 112]]);   // a skull
-      stroke([[60, 60], [120, 40]]); stroke([[110, 30], [120, 40], [108, 50]]);   // an arrow
-      for (let i = 0; i < 7; i++) stroke([[40 + i * 14, 230], [40 + i * 14, 210]]);   // tally marks
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const [wx, wz] = this.rot(0, -E.platR + 0.4, yaw); const wall = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 1, side: THREE.DoubleSide }));
-      wall.position.set(e.x + wx, e.y + 1.9, e.z + wz); wall.rotation.y = yaw; scene.add(wall);
-      }   /* update 88: no backing plate - the drawing is on the skull's own inner wall */
-    // the fossil veins along the way: three stones that always give a vein
-    for (let i = 1; i < Math.min(4, P.length - 1); i++) { const a = P[i], b = P[i + 1]; const t = 0.5, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t; const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1; const ox = -dz / L * (E.hw - 0.5), oz = dx / L * (E.hw - 0.5); this.addStone(x + ox, z + oz, y, true); }
+  // update 91: the dungeon in the mountain behind the skull (skulldungeon.js) - its rooms, the shelter in the eye
+  buildDungeon() {
+    this.dungeon = new SkullDungeon(this);
+    this.eyePos = this.dungeon.eyePos; this.mouthPos = this.dungeon.mouthPos;
   }
-  // the highest floor you can STEP onto (world.groundHeight takes the highest candidate within 0.7 m above your feet; a
-  // higher stretch crossing above you must not hide the one you stand on)
-  floorAt(x, z, y) {
-    let best = null;
-    for (const f of this.floors) {
-      if (f.disc) { if (Math.hypot(x - f.x, z - f.z) < f.r + 0.3 && f.y <= y + 0.7 && y > f.y - 2.5 && (best === null || f.y > best)) best = f.y; continue; }
-      const a = f.a, b = f.b, dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1; const u = ((x - a.x) * dx + (z - a.z) * dz) / L2; if (u < -0.02 || u > 1.02) continue;
-      const px = a.x + dx * u, pz = a.z + dz * u; if (Math.hypot(x - px, z - pz) > f.hw + 0.35) continue;
-      const fy = a.y + (b.y - a.y) * clamp01(u); if (fy <= y + 0.7 && y > fy - 2.5 && (best === null || fy > best)) best = fy;
-    }
-    return best;
+  floorAt(x, z, y) { return this.dungeon ? this.dungeon.floorAt(x, z, y) : null; }
+  inNarrow(x, z) { return !!this.dungeon && this.dungeon.inside(x, z); }   // no hunter sets foot in the dungeon
+  // update 91: WHATEVER IS DRAWN AT BODY HEIGHT IS SOLID. The triangles of a placed scan that cross the band from a
+  // hand over the ground to head height are sampled onto a grid; every occupied cell becomes a round collider. A rib
+  // cage becomes its ribs' feet (you still walk between them), a skull its outline, a spine its whole length.
+  // o: { cell, r, tag, lo, hi, abs (lo/hi are world heights, else metres over the ground), cy0, cy1, only(x, z) }
+  solidify(obj, o = {}) {
+    // (raw arrays, no vector per vertex, numeric cell keys: 17,000 colliders from 4 million vertices cost 5 s at load with
+    // a Vector3 and a string key per sample; the keys are per cell size and per height band, so two grids never collide)
+    const cell = o.cell || 0.8, r = o.r || cell * 0.62, w = this.w, lo = o.lo !== undefined ? o.lo : 0.3, hi = o.hi !== undefined ? o.hi : 1.85, inv = 1 / cell;
+    const all = this.solidSeen || (this.solidSeen = new Map()), tag = cell + "@" + (o.cy0 !== undefined ? Math.round(o.cy0) : "g"); let seen = all.get(tag); if (!seen) all.set(tag, seen = new Set());
+    const gcache = new Map(); let n = 0;
+    obj.updateMatrixWorld(true);
+    const a = new THREE.Vector3();
+    const bb = new THREE.Box3().setFromObject(obj); let gMin = 1e9, gMax = -1e9;
+    if (!o.abs) for (const [x, z] of [[bb.min.x, bb.min.z], [bb.max.x, bb.min.z], [bb.min.x, bb.max.z], [bb.max.x, bb.max.z], [(bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2]]) { const gy = w.groundHeight(x, z, 999); gMin = Math.min(gMin, gy); gMax = Math.max(gMax, gy); }
+    const yLo = o.abs ? lo : gMin + lo, yHi = o.abs ? hi : gMax + hi;
+    if (bb.max.y < yLo || bb.min.y > yHi) return 0;
+    const mark = (x, y, z) => {
+      const cx = Math.floor(x * inv), cz = Math.floor(z * inv), k = (cx + 32768) * 65536 + (cz + 32768); if (seen.has(k)) return;
+      const px = (cx + 0.5) * cell, pz = (cz + 0.5) * cell;
+      if (!o.abs) { let gy = gcache.get(k); if (gy === undefined) { gy = w.groundHeight(px, pz, 999); gcache.set(k, gy); } if (y < gy + lo || y > gy + hi) return; }
+      if (o.only && !o.only(px, pz)) return;
+      seen.add(k); w.addTree(px, pz, r, o.tag || "bone", o.cy0, o.cy1); n++;
+    };
+    obj.traverse((m) => {
+      if (!m.isMesh || !m.geometry || !m.geometry.attributes.position) return;
+      const P = m.geometry.attributes.position, I = m.geometry.index, e = m.matrixWorld.elements, nv = P.count, nt = (I ? I.count : nv) / 3;
+      const W = new Float32Array(nv * 3);
+      if (!P.isInterleavedBufferAttribute && !P.normalized && P.itemSize === 3) { const src = P.array; for (let i = 0, j = 0; i < nv; i++, j += 3) { const x = src[j], y = src[j + 1], z = src[j + 2]; W[j] = e[0] * x + e[4] * y + e[8] * z + e[12]; W[j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; W[j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } }
+      else for (let i = 0; i < nv; i++) { a.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); W[i * 3] = a.x; W[i * 3 + 1] = a.y; W[i * 3 + 2] = a.z; }
+      const ia = I ? I.array : null, step = cell * 0.6;
+      for (let t = 0; t < nt; t++) {
+        const i0 = (ia ? ia[t * 3] : t * 3) * 3, i1 = (ia ? ia[t * 3 + 1] : t * 3 + 1) * 3, i2 = (ia ? ia[t * 3 + 2] : t * 3 + 2) * 3;
+        const y0 = W[i0 + 1], y1 = W[i1 + 1], y2 = W[i2 + 1]; if ((y0 < yLo && y1 < yLo && y2 < yLo) || (y0 > yHi && y1 > yHi && y2 > yHi)) continue;
+        const ax = W[i0], az = W[i0 + 2], bx = W[i1], bz = W[i1 + 2], cx = W[i2], cz = W[i2 + 2];
+        const el = Math.max(Math.hypot(bx - ax, bz - az, y1 - y0), Math.hypot(cx - ax, cz - az, y2 - y0), Math.hypot(cx - bx, cz - bz, y2 - y1)), ns = Math.max(1, Math.min(14, Math.ceil(el / step)));
+        for (let u = 0; u <= ns; u++) for (let v = 0; v <= ns - u; v++) { const fu = u / ns, fv = v / ns, fw = 1 - fu - fv, y = y0 * fw + y1 * fu + y2 * fv; if (y < yLo || y > yHi) continue; mark(ax * fw + bx * fu + cx * fv, y, az * fw + bz * fu + cz * fv); }
+      }
+    });
+    return n;
   }
-  inNarrow(x, z) { for (const f of this.floors) { if (!f.narrow) continue; const a = f.a, b = f.b; if (segDist(x, z, a.x, a.z, b.x, b.z) < f.hw + 1.5) return true; } return false; }
+  buildSolids() {
+    let n = 0;
+    for (const o of this.bones) if (o.mesh) n += this.solidify(o.mesh, { cell: o.h > 9 ? 0.9 : 0.7 });
+    for (const m of this.denMeshes || []) if (m) n += this.solidify(m, { cell: 0.9, tag: "den" });
+    if (this.skullMesh) n += this.solidify(this.skullMesh, { cell: 0.8, lo: 0.3, hi: 1.85, abs: true, cy0: -1.5, cy1: 3.2, only: (x, z) => { const [lx, lz] = skullToLocal(x, z); return !(lx > 0.15 && lx < 1.85 && lz > 13.5); } });   // the way in between the two front teeth stays open
+    this.solidCount = n;
+  }
   addFire(x, z, y) {
     const w = this.w, scene = this.g.scene, grp = new THREE.Group(); grp.position.set(x, y, z);
     const logMat = w.mat("t_bark", 1.2, 0.5, 0x4a3b28);
@@ -352,7 +385,7 @@ export class SkullValley {
       const [ax, az] = this.rot(0, L * (useCave ? 0.8 : 0.95), D.yaw);    // the den itself: the sand in front of the open mouth
       const chest = this.place("sv_chest", D.x + cx, D.z + cz, D.yaw + Math.PI, 0.9);
       this.dens.push({ x: D.x + ax, z: D.z + az, sx: D.x, sz: D.z, yaw: D.yaw, cave, chest, cx: D.x + cx, cz: D.z + cz, fedDay: -1, giftDay: -99, taken: false, growlT: 0, theri: null });
-      this.w.addTree(D.x, D.z, L * 0.22, "den");   // the rock is solid
+      (this.denMeshes = this.denMeshes || []).push(cave);   /* update 91: solid by its own drawn shape (buildSolids) */
       // the keeper's trees: tall dead trees round the den, where it feeds
       const dt = this.g.assets.glb.deadtree;
       if (dt) for (let k = 0; k < S.denTrees; k++) { const a = D.yaw + Math.PI * 0.55 + (k / S.denTrees) * Math.PI * 0.9, r = L * 0.9 + 4 + this.rng() * 6; const x = D.x + ax * 0 + Math.sin(a) * r + ax, z = D.z + Math.cos(a) * r + az; const m = dt.model.clone(); m.scale.multiplyScalar(1.6 + this.rng() * 0.8); m.rotation.y = this.rng() * 6.28; m.position.set(x, this.w.groundHeight(x, z, 999) - 0.2, z); this.g.scene.add(m); this.w.addTree(x, z, 0.5); }
@@ -384,7 +417,7 @@ export class SkullValley {
   // ---------------- safety ----------------
   isSafe(x, z, y) {
     if (this.inTent(x, z)) return true;
-    if (this.eyePos && Math.hypot(x - this.eyePos.x, z - this.eyePos.z) < K().eye.platR + 0.6 && Math.abs(y - this.eyePos.y) < 3) return true;
+    if (this.eyePos && Math.hypot(x - this.eyePos.x, z - this.eyePos.z) < 7 && Math.abs(y - this.eyePos.y) < 3.5) return true;
     for (const d of this.dens) if (this.denFed(d) && Math.hypot(x - d.x, z - d.z) < K().denSafeR) return true;
     return false;
   }
@@ -469,12 +502,41 @@ export class SkullValley {
     const veins = inv.count("fossil_vein"), full = this.boxFill.every(Boolean), hasBox = inv.has("collector_box") || this.storage.has("collector_box") || g.storage.has("collector_box") || this.eyeStorage.has("collector_box");
     const lines = [g.rng() < 0.3 ? S.partnerLines[0] : S.lines[Math.floor(g.rng() * S.lines.length)], S.veinsHave.replace("%n", veins)];   // update 82: he misses her
     if (page === "partner") { const s2 = g.npcPanel(S.name, g.bonePartnerKnown ? [S.partnerLines[0], S.partnerKnown] : S.partnerLines); g.backToMain(s2, () => this.openHendrik()); return; }   // update 82
-    const btns = [["hkCoffee", STR.billCoffee.replace("Bill", "Hendrik")], ["hkDinos", S.askDinos], ["hkFossils", S.askFossils], ["hkPartner", S.askPartner]];
-    btns.push(["hkPick", S.buyPick.replace("%n", K2.pickTradeVeins).replace("%m", K2.pickPerDay - this.pickSold)]);
-    btns.push(["hkSpade", S.buySpade.replace("%n", K2.spadeVeins)]);
-    if (!hasBox) btns.push(["hkBox", S.getBox]);
-    if (full && inv.has("collector_box")) btns.push(["hkReward", S.claimReward]);
-    const s = g.npcPanel(S.name, lines, btns);
+    // update 91: a trader's counter, not a column of buttons - what he says, what you carry, then cards by kind
+    // (Trade / Rest / Ask), each with its picture, its price in veins and what is left today.
+    const vi = iconUrl("fossil_vein"), filled = this.boxFill.filter(Boolean).length, pickLeft = K2.pickPerDay - this.pickSold, coffeeGone = this.hendrikCoffeeDay === g.dayNum;
+    const cost = (n) => `<span class="hk-cost"><img src="${vi}" alt="">${n}</span>`;
+    const card = (id, pic, title, sub, right, off) => `<button id="${id}" class="hk-card${off ? " off" : ""}">${pic.length < 8 ? `<span class="hk-emo">${pic}</span>` : `<img class="hk-ic" src="${pic}" alt="">`}<span class="hk-t"><b>${title}</b><small>${sub}</small></span>${right || ""}</button>`;
+    const trade = [
+      card("hkPick", iconUrl("pickaxe"), STR.items.pickaxe.name, pickLeft > 0 ? S.leftToday.replace("%n", pickLeft) : S.soldOut, cost(K2.pickTradeVeins), pickLeft <= 0 || veins < K2.pickTradeVeins),
+      card("hkSpade", iconUrl("spade"), STR.items.spade.name, S.spadeSub, cost(K2.spadeVeins), veins < K2.spadeVeins),
+      full && inv.has("collector_box") ? card("hkReward", iconUrl("collector_box"), S.claimReward, S.boxFullSub, `<span class="hk-cost hk-go">&#10148;</span>`, false)
+        : hasBox ? `<div class="hk-card hk-info"><img class="hk-ic" src="${iconUrl("collector_box")}" alt=""><span class="hk-t"><b>${STR.items.collector_box.name}</b><small>${S.boxHave.replace("%n", filled)}</small></span></div>`
+        : card("hkBox", iconUrl("collector_box"), STR.items.collector_box.name, S.boxSub, `<span class="hk-cost">${S.free}</span>`, false),
+    ].join("");
+    const html = `<style>
+.hk-wrap{display:flex;flex-direction:column;gap:13px;text-align:left}
+.hk-quote{font-style:italic;margin:0;padding:10px 14px;border-left:3px solid #c8793a;background:rgba(0,0,0,.28);border-radius:4px;line-height:1.45}
+.hk-purse{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;padding:4px 14px 4px 8px;border-radius:999px;background:rgba(200,121,58,.18);border:1px solid rgba(200,121,58,.55);font-size:14px}
+.hk-purse img{width:26px;height:26px}
+.hk-sec{font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.6;margin:4px 0 -7px}
+.hk-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.hk-card{display:flex;align-items:center;gap:11px;padding:9px 12px;margin:0;text-align:left;font-size:14px;border-radius:10px;min-height:62px;width:100%;box-sizing:border-box;text-transform:none!important;letter-spacing:0!important}
+.hk-card.off{opacity:.45;filter:grayscale(.6)}
+.hk-info{border:1px dashed rgba(255,255,255,.25);background:rgba(0,0,0,.18)}
+.hk-ic{width:42px;height:42px;flex:none}.hk-emo{font-size:28px;width:42px;text-align:center;flex:none}
+.hk-t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.hk-t b{font-size:15px;letter-spacing:.02em}.hk-t small{opacity:.78;font-size:12px;font-weight:400;font-family:system-ui,'Segoe UI',sans-serif;letter-spacing:0;line-height:1.25}
+.hk-cost{display:inline-flex;align-items:center;gap:4px;font-weight:700;white-space:nowrap;font-size:15px}.hk-cost img{width:22px;height:22px}.hk-go{color:#f0b060;font-size:18px}
+.hk-ask{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.hk-ask button{margin:0;padding:9px 6px;font-size:13px!important;text-transform:none!important;letter-spacing:0!important;border-radius:10px}
+@media (max-width:540px){.hk-grid,.hk-ask{grid-template-columns:1fr}}
+</style><div class="hk-wrap">
+<p class="hk-quote">${lines[0]}</p>
+<span class="hk-purse"><img src="${vi}" alt="">${S.purse.replace("%n", veins)}</span>
+<div class="hk-sec">${S.secTrade}</div><div class="hk-grid">${trade}</div>
+<div class="hk-sec">${S.secRest}</div><div class="hk-grid">${card("hkCoffee", "&#9749;", S.coffeeTitle, coffeeGone ? S.coffeeGone : S.coffeeSub, `<span class="hk-cost">${S.free}</span>`, coffeeGone)}</div>
+<div class="hk-sec">${S.secAsk}</div><div class="hk-ask"><button id="hkDinos">&#129430; ${S.askDinosShort}</button><button id="hkFossils">&#129460; ${S.askFossilsShort}</button><button id="hkPartner">&#128100; ${S.askPartnerShort}</button></div>
+</div>`;
+    const s = g.panelShell(S.name, html); g.ui.refreshNav && g.ui.refreshNav();
     const on = (id, fn) => { const b = s.querySelector("#" + id); if (b) b.addEventListener("click", fn); };
     on("hkDinos", () => this.openHendrik("dinos")); on("hkFossils", () => this.openHendrik("fossils")); on("hkPartner", () => this.openHendrik("partner"));
     on("hkCoffee", () => { if (this.hendrikCoffeeDay === g.dayNum) { g.ui.toast(S.coffeeUsed); g.audio.sDeny(); return; } this.hendrikCoffeeDay = g.dayNum; g.coffeeT = CFG.coffee.regenTime; g.ui.closeScreen(); g.resume(); g.ui.toast(S.coffee); g.audio.sDrink(); });
@@ -551,52 +613,48 @@ export class SkullValley {
   // ---------------- the map ----------------
   // the valley's map layer is baked ONCE per kind (mini / full) into an offscreen canvas at 2 m per pixel: painting it live
   // sampled the heightfield thousands of times per minimap frame (300 ms every 120 ms = the whole game at 3 fps)
+  // update 91: the layer is a RELIEF, not a white sheet with grey stripes. The heights are sampled once (4 m cells); each
+  // cell is sand or rock by its height, lit from the north-west by its slope, so the ridges and the hills read as ground
+  // seen from above; it is drawn smoothed, and its edge is feathered so the valley runs into the forest, the river and
+  // the desert round it instead of ending on an ink line.
   paint(c, tx, ty, s, mini) {
-    const S = K(), P = S.poly, B = this.bounds(), key = mini ? "mini" : "full";
+    const B = this.bounds(), key = mini ? "mini" : "full", pad = 24;
     this.mapCache = this.mapCache || {};
-    if (!this.mapCache[key]) {
-      const mpp = 2, cv = document.createElement("canvas"); cv.width = Math.ceil((B.x1 - B.x0) / mpp); cv.height = Math.ceil((B.z1 - B.z0) / mpp);
-      const cc = cv.getContext("2d"); this.paintInto(cc, (x) => (x - B.x0) / mpp, (z) => (z - B.z0) / mpp, 1 / mpp, mini);
-      this.mapCache[key] = cv;
-    }
-    c.save(); c.beginPath(); P.forEach(([x, z], i) => i ? c.lineTo(tx(x), ty(z)) : c.moveTo(tx(x), ty(z))); c.closePath(); c.clip();
-    c.drawImage(this.mapCache[key], tx(B.x0), ty(B.z0), (B.x1 - B.x0) * s, (B.z1 - B.z0) * s);
-    c.restore();
-    c.strokeStyle = mini ? "rgba(40,42,40,.9)" : "#2c2e2b"; c.lineWidth = Math.max(1.5, 3 * s); c.lineJoin = "round";
-    c.beginPath(); for (let i = 0; i <= S.edgeN; i++) { const [x, z] = P[i]; i ? c.lineTo(tx(x), ty(z)) : c.moveTo(tx(x), ty(z)); } c.stroke();
+    if (!this.mapCache[key]) this.mapCache[key] = this.bakeMap(mini, pad);
+    c.drawImage(this.mapCache[key], tx(B.x0 - pad), ty(B.z0 - pad), (B.x1 - B.x0 + 2 * pad) * s, (B.z1 - B.z0 + 2 * pad) * s);
   }
-  paintInto(c, tx, ty, s, mini) {
-    const S = K(), P = S.poly, B = this.bounds();
-    c.save(); c.beginPath(); P.forEach(([x, z], i) => i ? c.lineTo(tx(x), ty(z)) : c.moveTo(tx(x), ty(z))); c.closePath(); c.clip();
-    c.fillStyle = mini ? "rgba(222,216,202,.85)" : "#ded8c8"; c.fillRect(tx(B.x0) - 2, ty(B.z0) - 2, (B.x1 - B.x0) * s + 4, (B.z1 - B.z0) * s + 4);
-    // the rock: every cell with cliff under it, grey, darker the higher; then hatch strokes on the slopes
-    const G = mini ? 6 : 4;
-    for (let z = B.z0; z < B.z1; z += G) for (let x = B.x0; x < B.x1; x += G) {
-      const h = skullH(x + G / 2, z + G / 2); if (h < 1.5) continue;
-      const k = Math.min(1, h / 36); c.fillStyle = "rgb(" + Math.round(158 - 70 * k) + "," + Math.round(158 - 70 * k) + "," + Math.round(152 - 66 * k) + ")";
-      c.fillRect(tx(x), ty(z), G * s + 0.6, G * s + 0.6);
+  bakeMap(mini, pad) {
+    const S = K(), P = S.poly, B = this.bounds(), G = 4, nx = Math.ceil((B.x1 - B.x0 + 2 * pad) / G), nz = Math.ceil((B.z1 - B.z0 + 2 * pad) / G), X0 = B.x0 - pad, Z0 = B.z0 - pad;
+    if (!this.mapH) { const Hh = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) Hh[j * nx + i] = skullH(X0 + (i + 0.5) * G, Z0 + (j + 0.5) * G); this.mapH = Hh; }
+    const Hh = this.mapH, small = document.createElement("canvas"); small.width = nx; small.height = nz;
+    const sc = small.getContext("2d"), img = sc.createImageData(nx, nz), D = img.data;
+    const sm = (a, b2, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b2 - a))); return t * t * (3 - 2 * t); };
+    const hash = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const k = j * nx + i, h = Hh[k], hl = Hh[j * nx + Math.max(0, i - 1)], hr = Hh[j * nx + Math.min(nx - 1, i + 1)], hu = Hh[Math.max(0, j - 1) * nx + i], hd = Hh[Math.min(nz - 1, j + 1) * nx + i];
+      const gx = (hr - hl) / (2 * G), gz = (hd - hu) / (2 * G);
+      const lit = Math.max(-1, Math.min(1, -(gx * 0.7 + gz * 0.7) * 1.25));          // the sun in the north-west: slopes facing it light, the far sides in shade
+      const rock = sm(0.4, 3.2, h), hk = Math.min(1, h / 40), n = hash(i, j) - 0.5;
+      // sand: a warm pale bone-sand; rock: grey-brown, darker with height
+      let r = 214 + n * 9, g2 = 204 + n * 9, b2 = 176 + n * 8;
+      const rr = 126 - 44 * hk, rg = 119 - 42 * hk, rb = 106 - 38 * hk, sh = 1 + lit * 0.42;
+      r = r * (1 - rock) + rr * sh * rock; g2 = g2 * (1 - rock) + rg * sh * rock; b2 = b2 * (1 - rock) + rb * sh * rock;
+      if (rock < 0.5 && h > 0.05) { r *= 0.96; g2 *= 0.96; b2 *= 0.96; }
+      D[k * 4] = r; D[k * 4 + 1] = g2; D[k * 4 + 2] = b2; D[k * 4 + 3] = mini ? 235 : 255;
     }
-    if (!mini) {
-      let seed = 99; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-      c.strokeStyle = "rgba(40,42,38,.75)"; c.lineWidth = 1;
-      for (let k = 0; k < 1400; k++) { const x = B.x0 + rnd() * (B.x1 - B.x0), z = B.z0 + rnd() * (B.z1 - B.z0); const h = skullH(x, z); if (h < 6 || !this.inside(x, z)) continue; const px = tx(x), py = ty(z), l = 2 + rnd() * 3 + h * 0.06; c.beginPath(); c.moveTo(px - l, py + l * 0.55); c.lineTo(px, py - l * 0.65); c.lineTo(px + l, py + l * 0.55); c.stroke(); }
-      c.fillStyle = "rgba(120,110,92,.45)";
-      for (let k = 0; k < 500; k++) { const x = B.x0 + rnd() * (B.x1 - B.x0), z = B.z0 + rnd() * (B.z1 - B.z0); if (!this.inside(x, z) || skullH(x, z) > 0.5) continue; c.fillRect(tx(x), ty(z), 1.2, 1.2); }
-      // the tunnels: dark gaps through the rock
-      c.strokeStyle = "#1c1d1b"; c.lineWidth = Math.max(1.5, S.tunnelHw * 2 * s); c.lineCap = "butt";
-      for (const [a, b] of skullTunnels()) { c.beginPath(); c.moveTo(tx(a[0]), ty(a[1])); c.lineTo(tx(b[0]), ty(b[1])); c.stroke(); }
-      // the bones: pale glyphs, the giants drawn, the small ones as flecks
-      for (const o of this.bones || []) {
-        const px = tx(o.x), py = ty(o.z), r = Math.max(1.2, o.h * 0.5 * s);
-        c.fillStyle = "#f2ede0"; c.strokeStyle = "#5a5448"; c.lineWidth = 0.8;
-        if (o.h < 5) { c.beginPath(); c.arc(px, py, 1.1, 0, 6.28); c.fill(); continue; }
-        if (o.kind === "sv_skull") { c.beginPath(); c.arc(px, py, r, 0, 6.28); c.fill(); c.stroke(); c.fillStyle = "#3a3430"; c.beginPath(); c.arc(px - r * 0.35, py - r * 0.15, r * 0.22, 0, 6.28); c.arc(px + r * 0.35, py - r * 0.15, r * 0.22, 0, 6.28); c.fill(); }
-        else if (o.kind === "sv_ribcage") { c.strokeStyle = "#f2ede0"; c.lineWidth = 1.4; for (let i = -1; i <= 1; i++) { c.beginPath(); c.arc(px + i * r * 0.7, py, r * 0.8, Math.PI, 0); c.stroke(); } }
-        else if (o.kind === "sv_spine") { for (let i = -2; i <= 2; i++) { c.beginPath(); c.arc(px + i * r * 0.55, py + i * r * 0.2, r * 0.26, 0, 6.28); c.fill(); } }
-        else { c.beginPath(); c.ellipse(px, py, r * 1.1, r * 0.4, 0.6, 0, 6.28); c.fill(); c.stroke(); }
-      }
+    sc.putImageData(img, 0, 0);
+    const up = 2, cv = document.createElement("canvas"); cv.width = nx * up; cv.height = nz * up;
+    const c = cv.getContext("2d"), tx = (x) => (x - X0) / G * up, ty = (z) => (z - Z0) / G * up;
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(small, 0, 0, cv.width, cv.height);
+    if (!mini) {   // the giants' bones as pale flecks on the sand
+      for (const o of this.bones || []) { if (!this.inside(o.x, o.z)) continue; const px = tx(o.x), py = ty(o.z); c.fillStyle = "rgba(246,241,226,.9)"; c.strokeStyle = "rgba(70,62,50,.55)"; c.lineWidth = 0.7; c.beginPath(); c.arc(px, py, o.h < 5 ? 0.9 : Math.min(3.2, 1.2 + o.h * 0.06), 0, 6.28); c.fill(); if (o.h >= 5) c.stroke(); }
     }
-    c.restore();
+    // the feathered edge: keep the picture inside the valley's line, fading over a dozen metres
+    c.globalCompositeOperation = "destination-in";
+    if ("filter" in c) c.filter = "blur(" + (mini ? 2.5 : 3.5) + "px)";
+    c.fillStyle = "#000"; c.beginPath(); P.forEach(([x, z], i) => i ? c.lineTo(tx(x), ty(z)) : c.moveTo(tx(x), ty(z))); c.closePath(); c.fill();
+    c.globalCompositeOperation = "source-over"; if ("filter" in c) c.filter = "none";
+    return cv;
   }
   paintGlyphs(c, tx, ty, s, disc) {
     const S = K(), bone = "#efe9da", ink = "#3a3430";

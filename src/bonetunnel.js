@@ -7,12 +7,13 @@
 // mouth; lose him there or behind the arches and the lanterns go back to orange. Past him: the amber mine and the great
 // chest, once a day. Giant garlic bread lies at the mouth (he likes it).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=90";
-import { STR } from "../strings.js?v=90";
-import { pickWeighted } from "./rng.js?v=90";
-import { ClipAnimator } from "./skeletal.js?v=90";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=90";   /* update 85: a living driver for rest-pose Meshy rigs */
+import { CFG } from "./config.js?v=91";
+import { STR } from "../strings.js?v=91";
+import { pickWeighted } from "./rng.js?v=91";
+import { ClipAnimator } from "./skeletal.js?v=91";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=91";   /* update 85: a living driver for rest-pose Meshy rigs */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
+import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=91";   /* update 91 */
 const BLACK = new THREE.Color(0x000000);
 
 const B = () => CFG.bone;
@@ -31,6 +32,7 @@ export class BoneTunnel {
     this.buildTube();
     this.buildLanterns();
     this.buildBoneWalls();
+    this.buildCover();
     this.buildPrisoners();
     this.buildMentor();
     this.buildDeep();
@@ -55,53 +57,69 @@ export class BoneTunnel {
     return { s: bi * this.step + along, lat, y: p.y + (this.tan[bi].y || 0) * along, i: bi };
   }
   inside(x, z, margin = 0) { const q = this.where(x, z); return q.s > -2 && q.s < this.length + 2 && Math.abs(q.lat) < B().halfW + margin; }
-  floorAt(x, z, y) { const q = this.where(x, z); if (q.s < -1 || q.s > this.length + 1 || Math.abs(q.lat) > B().halfW + 0.6) return null; if (y < q.y - 4 || y > q.y + 9) return null; return q.y; }
+  floorAt(x, z, y) { const q = this.where(x, z); if (q.s < (this.faceS || 0) - 0.2 || q.s > this.length + 1 || Math.abs(q.lat) > B().halfW + 0.6) return null; if (y < q.y - 4 || y > q.y + 9) return null; return q.y; }
   darkHere(x, z) { const q = this.where(x, z); return this.inside(x, z, 2) && q.s < B().darkLen; }
   // ---------------- the tube: a floor ribbon, rock walls, a roof of ribs, colliders ----------------
+  // update 91: the bore's cross-section is an ARCH (a squarish one), not a box: half-width a at the floor, height H at the crown
+  archY(lat) { const C = B(), a = C.halfW + 0.4, q = Math.min(1, Math.abs(lat) / a); return C.height * Math.pow(1 - Math.pow(q, 2.6), 1 / 2.6); }
   buildTube() {
-    const C = B(), w = this.w, hw = C.halfW, H = C.height, N = this.pts.length;
-    const bone = w.mat("t_bonesand", 1, 1, 0xb4ac9e); bone.side = THREE.DoubleSide;   /* update 88: a dimmer sand, pale bone walls - no more black walls against a bright floor */
+    const C = B(), w = this.w, hw = C.halfW, H = C.height, N = this.pts.length, A = hw + 0.4, SEG = 14, EX = 2 / 2.6;
+    const i0 = Math.max(1, Math.round(C.faceS / this.step)); this.faceI = i0; this.faceS = i0 * this.step;
+    const bone = w.mat("t_bonesand", 1, 1, 0xb4ac9e); bone.side = THREE.DoubleSide;
     const rock = w.mat("t_darkcliff", 1, 1, 0xb8ae9e); rock.side = THREE.DoubleSide; if (rock.normalScale) rock.normalScale.set(0.6, 0.6);
-    const floorV = [], floorUV = [], floorI = [], wallV = [], wallUV = [], wallI = [];
-    for (let i = 0; i < N; i++) {
-      const p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x, u = i * this.step;
-      floorV.push(p.x + nx * (hw + 0.5), p.y, p.z + nz * (hw + 0.5), p.x - nx * (hw + 0.5), p.y, p.z - nz * (hw + 0.5)); floorUV.push(u / 6, 0, u / 6, hw / 3);
-      for (const side of [1, -1]) {   // the wall: floor to roof, leaning out a little
-        const ox = nx * (hw + 0.3) * side, oz = nz * (hw + 0.3) * side, ox2 = nx * (hw + 2.2) * side, oz2 = nz * (hw + 2.2) * side;
-        wallV.push(p.x + ox, p.y - 0.3, p.z + oz, p.x + ox2, p.y + H, p.z + oz2); wallUV.push(u / 8, 0, u / 8, H / 8);
+    this.rockMat = rock;
+    // the arch's outline: SEG + 1 points [lat, y] from the right foot over the crown to the left foot
+    const ring = []; for (let k = 0; k <= SEG; k++) { const th = Math.PI * k / SEG, c = Math.cos(th), sn = Math.sin(th); ring.push([A * Math.sign(c) * Math.pow(Math.abs(c), EX), H * Math.pow(sn, EX)]); }
+    const floorV = [], floorUV = [], floorI = [], wallV = [], wallUV = [], wallI = [], R = SEG + 1;
+    for (let i = i0; i < N; i++) {
+      const p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x, u = i * this.step, r = i - i0;
+      floorV.push(p.x + nx * (hw + 0.6), p.y, p.z + nz * (hw + 0.6), p.x - nx * (hw + 0.6), p.y, p.z - nz * (hw + 0.6)); floorUV.push(u / 6, 0, u / 6, hw / 3);
+      for (let k = 0; k <= SEG; k++) { const [lat, y] = ring[k]; wallV.push(p.x + nx * lat, p.y + y - (k === 0 || k === SEG ? 0.3 : 0), p.z + nz * lat); wallUV.push(u / 8, k * 3.2 / 8); }
+      if (r) {
+        const a2 = (r - 1) * 2, b2 = a2 + 1, c2 = r * 2, d2 = c2 + 1; floorI.push(a2, c2, b2, b2, c2, d2);
+        for (let k = 0; k < SEG; k++) { const e = (r - 1) * R + k, f = e + 1, g2 = r * R + k, h2 = g2 + 1; wallI.push(e, g2, f, f, g2, h2); }
       }
-      if (i) {
-        const a = (i - 1) * 2, b = a + 1, c = i * 2, d = c + 1; floorI.push(a, c, b, b, c, d);
-        for (let s = 0; s < 2; s++) { const a2 = (i - 1) * 4 + s * 2, b2 = a2 + 1, c2 = i * 4 + s * 2, d2 = c2 + 1; wallI.push(a2, c2, b2, b2, c2, d2); }
-      }
-      // colliders along both walls every sample
-      for (const side of [1, -1]) { const x = p.x + nx * (hw + 0.9) * side, z = p.z + nz * (hw + 0.9) * side; w.addBox(x - 1.2, x + 1.2, p.y - 2, p.y + H + 4, z - 1.2, z + 1.2); }
+      for (const side of [1, -1]) { const x = p.x + nx * (hw + 2.0) * side, z = p.z + nz * (hw + 2.0) * side; w.addBox(x - 1.7, x + 1.7, p.y - 2, p.y + H + 4, z - 1.7, z + 1.7); }   /* solid walls along the bore. update 91: the boxes OVERLAP (3.4 m on a 3 m pitch) - 2.4 m ones left a 0.6 m slit between every pair and you could squeeze out through the wall */
     }
     const mk = (v, uv, idx, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.group.add(m); return m; };
     mk(floorV, floorUV, floorI, bone); mk(wallV, wallUV, wallI, rock);
-    // the roof: a dark lid, and the ribs of the great dead thing vaulting over the way, every few metres
-    const roofV = [], roofUV = [], roofI = [];
-    for (let i = 0; i < N; i++) { const p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x, u = i * this.step; roofV.push(p.x + nx * (hw + 2.4), p.y + H, p.z + nz * (hw + 2.4), p.x - nx * (hw + 2.4), p.y + H, p.z - nz * (hw + 2.4)); roofUV.push(u / 8, 0, u / 8, 1); if (i) { const a = (i - 1) * 2, b = a + 1, c = i * 2, d = c + 1; roofI.push(a, b, c, b, d, c); } }
-    mk(roofV, roofUV, roofI, rock);
-    const rib = this.g.assets.glb.sv_ribcage_lo || this.g.assets.glb.sv_ribcage; this.ribs = [];   /* update 85: the 7k-tri copy, 26 of them */
+    // the rock face the bore is cut into: it closes the porch under the rings, with the arch open in it
+    {
+      const p = this.pts[i0], t = this.tan[i0], nx = -t.z, nz = t.x, W2 = 26.8, HT = 35.8, fv = [], fu = [], fi = [];
+      for (let k = 0; k <= SEG; k++) { const [lat, y] = ring[k]; const sc = 1 / Math.sqrt((lat / W2) * (lat / W2) + (y / HT) * (y / HT));   /* the face is an arch too, inside the rings' own thickness - a square one stood out over the hill */ const ol = k === 0 ? W2 : k === SEG ? -W2 : lat * sc, oy = k === 0 || k === SEG ? -1 : y * sc; for (const [l2, y2] of [[lat, k === 0 || k === SEG ? -1 : y], [ol, oy]]) { fv.push(p.x + nx * l2, p.y + y2, p.z + nz * l2); fu.push(l2 / 8, y2 / 8); } if (k) { const e = (k - 1) * 2; fi.push(e, e + 2, e + 1, e + 1, e + 2, e + 3); } }
+      mk(fv, fu, fi, rock);
+      for (let l = hw + 1.6; l < W2; l += 1.8) for (const side of [1, -1]) { const x = p.x + nx * l * side + t.x * 0.9, z = p.z + nz * l * side + t.z * 0.9; w.addBox(x - 1.0, x + 1.0, -2, 46, z - 1.0, z + 1.0); }
+    }
+    // the ribs of the great dead thing stand INSIDE the bore (update 91: they were wider than it - the rock ran through them)
+    const rib = this.g.assets.glb.sv_ribcage_lo || this.g.assets.glb.sv_ribcage; this.ribs = [];
     if (rib) {
-      const bb = new THREE.Box3().setFromObject(rib.model), sz = bb.getSize(new THREE.Vector3()), mul = (hw * 2 + 5) / sz.x;
-      for (let s = 9; s < this.length - 6; s += C.ribEvery) {
+      const bb = new THREE.Box3().setFromObject(rib.model), sz = bb.getSize(new THREE.Vector3()), mul = (hw * 2 - 1.5) / sz.x, len = sz.z * mul;
+      for (let s = this.faceS + 16; s < this.length - 6; s += Math.max(C.ribEvery, len + 2.5)) {
         const i = Math.min(N - 1, Math.round(s / this.step)), p = this.pts[i], t = this.tan[i];
-        const m = rib.model.clone(); m.scale.multiplyScalar(mul); m.position.set(p.x, p.y - 0.6, p.z); m.rotation.y = Math.atan2(t.x, t.z); this.group.add(m); this.ribs.push({ m, s });   /* update 85: the spine runs ALONG the way, the ribs vault over it (the old +PI/2 stood them across it like a comb) */
+        const m = rib.model.clone(); m.scale.multiplyScalar(mul); m.position.set(p.x, p.y - 0.4, p.z); m.rotation.y = Math.atan2(t.x, t.z); this.group.add(m); this.ribs.push({ m, s });
       }
     }
-    // the mouth: the bone arch (its own scan) and, until you are close, a black veil over the dark beyond it
-    const arch = this.g.assets.glb.sv_bonearch, p0 = this.pts[0], t0 = this.tan[0];
-    if (arch && !this.g.assets.glb.sv_boneportal) { const m = arch.model.clone(); const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()); m.scale.multiplyScalar((hw * 2 + 6) / sz.x); const i8 = Math.min(N - 1, Math.round(8 / this.step)), p8 = this.pts[i8], t8 = this.tan[i8]; m.position.set(p8.x, p8.y - 0.2, p8.z); m.rotation.y = Math.atan2(t8.x, t8.z); this.group.add(m); }   /* update 85: 8 m in, seen through the skull's teeth */
-    // update 86: the mouth is the stacked-vertebrae portal (sv_boneportal, the scan of the user's picture) set in a sheer
-    // hill (CFG.skull.fixedHills) that rises steeply right behind it and swallows its back half; the way inside is cut through its rings.
-    // The skull rock of v85 went to the Great Skull. Inside, past the portal, it is black.
+    // the mouth: the stacked-vertebrae portal (sv_boneportal, the scan of the user's picture) is an open PORCH - the valley's
+    // own sand under its rings, daylight between them - and the rock face with the bore stands faceS metres in.
     const i2 = Math.min(N - 1, Math.round(2 / this.step)), pm = this.pts[i2], tm = this.tan[i2], mouthYaw = Math.atan2(tm.x, tm.z);
     const portal = this.g.assets.glb.sv_boneportal;
-    if (portal) { const m = portal.model.clone(); const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()); const k = C.portalH / sz.y; m.scale.multiplyScalar(k); const depth = sz.z * k, wide = sz.x * k; m.position.set(pm.x + tm.x * (depth / 2 - 8), pm.y - 0.3, pm.z + tm.z * (depth / 2 - 8)); m.rotation.y = mouthYaw + Math.PI; this.group.add(m); this.portal = m;
-      for (const side of [1, -1]) w.addBox(pm.x - 8, pm.x + 24, -2, 46, pm.z + (side > 0 ? hw + 1.5 : -wide / 2), pm.z + (side > 0 ? wide / 2 : -(hw + 1.5))); }   /* its rings are solid beside the way; the first stretch runs along +x; the hill (CFG.skull.fixedHills) swallows its back half */
-    { const i = Math.min(N - 1, Math.round(16 / this.step)), p = this.pts[i], t = this.tan[i]; const veil = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2 + 6, H + 4), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, fog: false })); veil.position.set(p.x, p.y + H / 2, p.z); veil.rotation.y = Math.atan2(t.x, t.z); this.group.add(veil); this.veil = veil; }
+    if (portal) { const m = portal.model.clone(); const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()); const k = C.portalH / sz.y; m.scale.multiplyScalar(k); const depth = sz.z * k; m.position.set(pm.x + tm.x * (depth / 2 - 8), pm.y - 0.3, pm.z + tm.z * (depth / 2 - 8)); m.rotation.y = mouthYaw + Math.PI; this.group.add(m); this.portal = m;
+      {   /* update 91: the scan's back end ran through the bore - every triangle of it that reaches into the tube is dropped */
+        m.updateMatrixWorld(true); const v = new THREE.Vector3(), w3 = new THREE.Vector3();
+        m.traverse((o) => { if (!o.isMesh || !o.geometry.index) return; const P = o.geometry.attributes.position, I = o.geometry.index, memo = new Int8Array(P.count), keep = [];
+          const inP = (x, y, z) => { const q = this.where(x, z); return q.s > this.faceS + 0.6 && Math.abs(q.lat) < A + 0.8 && y > q.y - 1.5 && y < q.y + this.archY(q.lat) + 1.2; };
+          const ins = (i) => { if (!memo[i]) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); memo[i] = inP(v.x, v.y, v.z) ? 1 : 2; } return memo[i] === 1; };
+          const memo2 = new Int8Array(P.count), shard = (i) => { if (!memo2[i]) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const q = this.where(v.x, v.z); memo2[i] = q.s > 15 && q.s < this.faceS + 0.5 && Math.abs(q.lat) < 17 && v.y < 17 ? 1 : 2; } return memo2[i] === 1; };   /* the carved inner ring's leftovers before the rock face: black shards either side of the bore */
+          for (let k = 0; k < I.count; k += 3) { const a = I.getX(k), b = I.getX(k + 1), c = I.getX(k + 2); if (ins(a) || ins(b) || ins(c)) continue; if (shard(a) && shard(b) && shard(c)) continue; v.fromBufferAttribute(P, a).add(w3.fromBufferAttribute(P, b)).add(w3.fromBufferAttribute(P, c)).multiplyScalar(1 / 3).applyMatrix4(o.matrixWorld); if (inP(v.x, v.y, v.z)) continue; keep.push(a, b, c); }
+          if (keep.length !== I.count) { const g2 = o.geometry.clone(); g2.setIndex(keep); o.geometry = g2; } });
+      }
+      const sk = this.g.skull; if (sk && sk.solidify) { m.updateMatrixWorld(true); this.portalSolids = sk.solidify(m, { abs: true, lo: 0.35, hi: 1.85, cell: 0.9, tag: "bone", cy0: -2, cy1: 5 }); } }   /* its rings are solid where they are drawn, at body height */
+    // the dark: no veil (it read as a black wall you could walk through). A stack of thin shades inside the bore, each a
+    // little darker than the last, so from the porch the way in simply deepens to black; they fade as you walk in and
+    // the tunnel's own darkness takes over.
+    this.shadeMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.24, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    this.shades = [];
+    for (let k = 0; k < 14; k++) { const s = this.faceS + 3 + k * 2.4, i = Math.min(N - 1, Math.round(s / this.step)), p = this.pts[i], t = this.tan[i], ex = s - i * this.step; const m = new THREE.Mesh(new THREE.PlaneGeometry(A * 2 + 0.6, H + 1.5), this.shadeMat); m.position.set(p.x + t.x * ex, p.y + H / 2 - 0.3, p.z + t.z * ex); m.rotation.y = Math.atan2(t.x, t.z); m.renderOrder = 5; this.group.add(m); this.shades.push(m); }
   }
   buildLanterns() {
     const C = B(), lan = this.g.assets.glb.hf_minelantern || this.g.assets.glb.lantern, hw = C.halfW;
@@ -109,7 +127,7 @@ export class BoneTunnel {
       for (const side of [1, -1]) {
         const i = Math.min(this.pts.length - 1, Math.round(s / this.step)), p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x;
         const x = p.x + nx * (hw - 1.4) * side, z = p.z + nz * (hw - 1.4) * side, y = p.y + 5.2;
-        if (lan) { const m = lan.model.clone(); m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xff7a18); o.material.emissiveIntensity = 0.9; } }); m.position.set(x, y - 1.2, z); m.scale.multiplyScalar(3.4); this.group.add(m); const core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd080 })); core.position.set(x, y - 0.2, z); this.group.add(core);   /* update 89: the lantern itself glows, with a flame core */ const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, C.height - 5.6, 5), this.chainMat); ch.position.set(x, y + 0.4 + (C.height - 5.6) / 2, z); this.group.add(ch); }   /* update 88: a 1.7 m lantern on a chain from the vault */
+        if (lan) { const m = lan.model.clone(); m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xff7a18); o.material.emissiveIntensity = 0.9; } }); m.position.set(x, y - 1.2, z); m.scale.multiplyScalar(3.4); this.group.add(m); const core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd080 })); core.position.set(x, y - 0.2, z); this.group.add(core);   /* update 89: the lantern itself glows, with a flame core */ const cl = this.archY(hw - 1.4) - 5.6, ch = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, cl, 5), this.chainMat); ch.position.set(x, y + 0.4 + cl / 2, z); this.group.add(ch); }   /* update 88: a 1.7 m lantern on a chain from the vault */
         const l = new THREE.PointLight(C.lanternColor, 6.5, 42, 1.5); l.position.set(x, y, z); this.group.add(l);
         this.lanterns.push({ light: l, s, x, z });
       }
@@ -128,12 +146,28 @@ export class BoneTunnel {
         const x = p.x + nx * (hw - 1.3) * side, z = p.z + nz * (hw - 1.3) * side;
         {   // a stack of skulls, two or three high, facing the way (update 89: the vertebra chains read as a blobby mess - skulls only)
           const n = 2 + (rng() < 0.5 ? 1 : 0);
+          this.w.addTree(x, z, 1.1, "bone", p.y - 1, p.y + 7);   /* update 91: what you see is solid */
           for (let k = 0; k < n; k++) { const m = sk.model.clone(); const sc = (2.3 + rng() * 1.1) / 28; m.scale.multiplyScalar(sc); m.position.set(x + (rng() - 0.5) * 0.6, p.y + k * 2.5, z + (rng() - 0.5) * 0.6); m.rotation.y = Math.atan2(-nx * side, -nz * side) + (rng() - 0.5) * 1.4; this.group.add(m); this.ribs.push({ m, s }); }
         }
       }
-      if (hall(s)) { const i = Math.min(N - 1, Math.round(s / this.step)), p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x; for (let k = 0; k < 2; k++) { const lat = (rng() - 0.5) * (hw * 2 - 6), len = 3 + rng() * 6; const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, len, 5), this.chainMat); ch.position.set(p.x + nx * lat + t.x * (rng() - 0.5) * 4, p.y + C.height - len / 2, p.z + nz * lat + t.z * (rng() - 0.5) * 4); this.group.add(ch); this.ribs.push({ m: ch, s }); } }   // chains from the vault
+      if (hall(s)) { const i = Math.min(N - 1, Math.round(s / this.step)), p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x; for (let k = 0; k < 2; k++) { const lat = (rng() - 0.5) * (hw * 2 - 6), len = 3 + rng() * 6; const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, len, 5), this.chainMat); ch.position.set(p.x + nx * lat + t.x * (rng() - 0.5) * 4, p.y + this.archY(lat) - len / 2, p.z + nz * lat + t.z * (rng() - 0.5) * 4); this.group.add(ch); this.ribs.push({ m: ch, s }); } }   // chains from the vault
     }
   }
+  // ---------------- update 91: cover. Heaps of great skulls stand out from the walls all down the lit way; behind one he cannot see you ----------------
+  buildCover() {
+    const C = B(), A = this.g.assets.glb, sk = A.sv_skull_lo || A.sv_skull, N = this.pts.length; this.covers = [];
+    const boneMat = (this.g.skull && this.g.skull.boneMat) || new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.9 }); this.boneMat = boneMat;
+    let seed = 31; const rng = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    for (const [s, side] of C.covers || []) {
+      const i = Math.min(N - 1, Math.round(s / this.step)), p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x, x = p.x + nx * C.coverLat * side, z = p.z + nz * C.coverLat * side;
+      const heap = new THREE.Mesh(boneHeap(40, C.coverR + 0.6, rng, [0.9, 2.2], 0.1), boneMat); heap.position.set(x, p.y, z); this.group.add(heap); this.ribs.push({ m: heap, s });
+      if (sk) for (const [dx, dz, dy, sc] of [[0, 0, 0, 3.6], [1.1, 0.8, 0, 2.6], [-1.0, 0.9, 0, 2.4], [0.1, 0.2, 2.9, 2.2]]) { const m = sk.model.clone(); m.scale.multiplyScalar(sc / 28); m.position.set(x + nx * dx * side + t.x * dz, p.y + dy, z + nz * dx * side + t.z * dz); m.rotation.y = rng() * 6.28; m.rotation.z = (rng() - 0.5) * 0.3; this.group.add(m); this.ribs.push({ m, s }); }
+      this.w.addTree(x, z, C.coverR, "bone", p.y - 1, p.y + 6);
+      this.covers.push({ x, z, r: C.coverR, s, y: p.y });
+    }
+  }
+  // is the straight line between two points broken by a heap?
+  blocked(ax, az, bx, bz, extra = 0) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; for (const c of this.covers || []) { const u = ((c.x - ax) * dx + (c.z - az) * dz) / L2; if (u <= 0 || u >= 0.985) continue; if (Math.hypot(c.x - (ax + dx * u), c.z - (az + dz * u)) < c.r + extra) return true; } return false; }   /* the heap must stand BETWEEN the two; crouched, its shadow is wider (extra) */
   // ---------------- the prisoners: four giants chained to the walls where the lanterns are ----------------
   buildPrisoners() {
     const C = B(), A = this.g.assets.glb, hw = C.halfW;
@@ -170,18 +204,32 @@ export class BoneTunnel {
       const x = p.x + nx * (hw - 1.6) * side, z = p.z + nz * (hw - 1.6) * side;
       let m = null; if (bld) { m = bld.model.clone(); m.traverse((o) => { if (o.isMesh) o.material = amberMat; }); m.scale.multiplyScalar(0.7); m.position.set(x, p.y + 0.2, z); this.group.add(m); }
       const l = new THREE.PointLight(0xffa040, 1.2, 9, 2); l.position.set(x, p.y + 1.4, z); this.group.add(l);
-      this.amber.push({ x, z, y: p.y, mesh: m, light: l, left: 1, day: -99 });
+      this.amber.push({ x, z, y: p.y, mesh: m, light: l, left: 1, day: -99 }); this.w.addTree(x, z, 0.8, "rock", p.y - 1, p.y + 3);
     }
     { const i = Math.min(this.pts.length - 1, Math.round(C.chestS / this.step)), p = this.pts[i], t = this.tan[i]; const ch = A.sv_chest; if (ch) { const m = ch.model.clone(); m.scale.multiplyScalar(2.4); m.position.set(p.x, p.y, p.z); m.rotation.y = Math.atan2(t.x, t.z) + Math.PI; this.group.add(m); } this.chest = { x: p.x, z: p.z, y: p.y }; this.w.addTree(p.x, p.z, 1.6, "chest"); }
-    { const i = Math.min(this.pts.length - 1, Math.round(C.breadS / this.step)), p = this.pts[i], t = this.tan[i]; this.breadSpot = { x: p.x - t.z * 3, z: p.z + t.x * 3, y: p.y }; }
+    {   // update 91: the bread is the loaf itself, lying on the porch's sand (it was a floating icon sunk in the ground)
+      const i = Math.min(this.pts.length - 1, Math.round(C.breadS / this.step)), p = this.pts[i], t = this.tan[i], bx = p.x - t.z * 3, bz = p.z + t.x * 3, by = this.w.groundHeight(bx, bz, 6);
+      this.breadSpot = { x: bx, z: bz, y: by };
+      const a = A.sv_garlic; if (a) { const m = a.model.clone(); const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()); m.scale.multiplyScalar(1.4 / Math.max(sz.x, sz.y, sz.z)); if (sz.y >= sz.x && sz.y >= sz.z) m.rotation.z = Math.PI / 2; m.rotation.y = 0.7; m.position.set(0, 0, 0); m.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(m); m.position.set(bx - (b2.min.x + b2.max.x) / 2, by - b2.min.y + 0.01, bz - (b2.min.z + b2.max.z) / 2); this.g.scene.add(m); this.breadMesh = m; }
+    }
+    {   // update 91: the bone gate of the mine. He never passes it - behind it the amber and the great chest are safe
+      const i = Math.min(this.pts.length - 1, Math.round(C.safeS / this.step)), p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x, mat = this.boneMat || new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.9 }), items = [], M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
+      const put = (L, r, lat, y, rx, rz) => { e.set(rx, 0, rz); q.setFromEuler(e); items.push([boneGeo(L, r, 7), M4.clone().compose(new THREE.Vector3(lat, y, 0), q, one)]); };
+      for (const side of [1, -1]) { for (let k = 0; k < 4; k++) put(7.5 - k * 0.6, 0.42 - k * 0.04, side * (hw - 0.9 - k * 0.75), 3.6 - k * 0.2, 0, side * (0.05 + k * 0.05)); put(9, 0.36, side * 4.6, 8.6, 0, side * 1.05); }
+      put(7.4, 0.4, 0, 11.3, 0, Math.PI / 2);
+      for (let k = -3; k <= 3; k++) put(2.2 + (k & 1) * 0.8, 0.14, k * 1.0, 9.9 - Math.abs(k) * 0.12 - (k & 1) * 0.3, 0, 0);
+      const gate = new THREE.Mesh(mergeAt(items), mat); gate.position.set(p.x, p.y, p.z); gate.rotation.y = Math.atan2(-t.x, -t.z); this.group.add(gate); this.ribs.push({ m: gate, s: C.safeS }); this.gate = gate;
+      for (const side of [1, -1]) for (let k = 0; k < 3; k++) this.w.addTree(p.x + nx * side * (hw - 1.2 - k * 0.9), p.z + nz * side * (hw - 1.2 - k * 0.9), 0.6, "bone", p.y - 1, p.y + 8);
+      const l = new THREE.PointLight(0xffb060, 3.2, 26, 1.6); l.position.set(p.x + t.x * 3, p.y + 6, p.z + t.z * 3); this.group.add(l);
+    }
     this.spawnBread();
   }
-  spawnBread() { if (this.breadDay === this.g.dayNum) return; this.breadDay = this.g.dayNum; const b = this.breadSpot; if (!this.g.drops.some((d) => d.id === "garlic_bread" && Math.hypot(d.pos ? d.pos.x - b.x : 0, d.pos ? d.pos.z - b.z : 0) < 6)) this.g.spawnDrop("garlic_bread", 1, b.x, b.z, b.y); }
+  spawnBread() { if (this.breadDay === this.g.dayNum) return; this.breadDay = this.g.dayNum; const b = this.breadSpot; if (this.breadMesh) { this.breadLeft = true; this.breadMesh.visible = true; return; } if (!this.g.drops.some((d) => d.id === "garlic_bread" && Math.hypot(d.pos ? d.pos.x - b.x : 0, d.pos ? d.pos.z - b.z : 0) < 6)) this.g.spawnDrop("garlic_bread", 1, b.x, b.z, b.y); }
 
   // ---------------- safety and the darkness: the first stretch is black, the rest lantern-lit ----------------
   // update 88: the fog inside is darkness - black and close - not the valley's mist; applied after world.updateEnv each frame
-  applyFog(scene) { const p = this.g.player; if (!scene.fog || !this.inside(p.pos.x, p.pos.z, 1)) return; const q = this.where(p.pos.x, p.pos.z); if (q.s < 3) return; const t = Math.min(1, (q.s - 3) / 24), dark = q.s < B().darkLen, near = dark ? 2 : 9, far = dark ? 24 : 80; scene.fog.color.lerp(BLACK, t); scene.fog.near += (near - scene.fog.near) * t; scene.fog.far += (far - scene.fog.far) * t; if (scene.background && scene.background.isColor) scene.background.lerp(BLACK, t); }
-  envK(p, dayK = 0) { if (!this.inside(p.pos.x, p.pos.z, 1)) return null; const q = this.where(p.pos.x, p.pos.z); const dark = q.s < B().darkLen ? 1.0 : B().litK; const t = Math.max(0, Math.min(1, (q.s - 3) / 24)); return dayK + (dark - dayK) * t; }   /* update 85: the day's light reaches 3 m in and dies over the next 24 */
+  applyFog(scene) { const p = this.g.player; if (!scene.fog || !this.inside(p.pos.x, p.pos.z, 1)) return; const q = this.where(p.pos.x, p.pos.z), F = this.faceS || 0; if (q.s < F) return; const t = Math.min(1, (q.s - F) / 24), dark = q.s < B().darkLen, near = dark ? 2 : 9, far = dark ? 24 : 80; scene.fog.color.lerp(BLACK, t); scene.fog.near += (near - scene.fog.near) * t; scene.fog.far += (far - scene.fog.far) * t; if (scene.background && scene.background.isColor) scene.background.lerp(BLACK, t); }
+  envK(p, dayK = 0) { if (!this.inside(p.pos.x, p.pos.z, 1)) return null; const q = this.where(p.pos.x, p.pos.z); const dark = q.s < B().darkLen ? 1.0 : B().litK; const t = Math.max(0, Math.min(1, (q.s - (this.faceS || 0)) / 24)); return dayK + (dark - dayK) * t; }   /* update 85: the day's light reaches 3 m in and dies over the next 24 */
   isSafe() { return false; }
 
   // ---------------- interaction ----------------
@@ -190,6 +238,7 @@ export class BoneTunnel {
     for (const pr of this.prisoners) { if (Math.hypot(p.pos.x - pr.x, p.pos.z - pr.z) > 5) continue; if (pr.mood === "calm") consider(pr.x, pr.z, pr.y, `${S.talk.replace("%n", pr.name)} [${STR.interact}]`, () => this.talk(pr)); }
     const pick = sel && (sel.id === "pickaxe" || sel.id === "et_pickaxe" || sel.id === "fossil_pickaxe") ? sel.id : null;
     for (const a of this.amber) { if (a.left <= 0 || Math.hypot(p.pos.x - a.x, p.pos.z - a.z) > 3.4) continue; if (pick) consider(a.x, a.z, a.y, `${this.mining && this.mining.a === a ? S.mining.replace("%n", Math.round(100 * this.mining.t / this.mining.need)) : S.minePrompt} [${STR.interact}]`, () => { if (!(this.mining && this.mining.a === a)) this.mining = { a, pick, t: 0, need: pick === "fossil_pickaxe" ? B().mineTime / 2 : B().mineTime, swingT: 0 }; }); else consider(a.x, a.z, a.y, STR.skull.needPick, () => { g.ui.toast(STR.skull.needPick); g.audio.sDeny(); }); }
+    if (this.breadLeft && this.breadMesh && Math.hypot(p.pos.x - this.breadSpot.x, p.pos.z - this.breadSpot.z) < 3.4) consider(this.breadSpot.x, this.breadSpot.z, this.breadSpot.y, `${S.takeBread} [${STR.interact}]`, () => { if (!p.inv.add("garlic_bread", 1)) { g.ui.toast(STR.inventoryFull); g.audio.sDeny(); return; } this.breadLeft = false; this.breadMesh.visible = false; g.audio.sPickup(); g.ui.renderHotbar(p.inv); g.ui.toast(S.breadGot); });   /* update 91 */
     if (this.chest && Math.hypot(p.pos.x - this.chest.x, p.pos.z - this.chest.z) < 4.2) consider(this.chest.x, this.chest.z, this.chest.y, this.chestDay === g.dayNum ? S.chestDone : `${S.openChest} [${STR.interact}]`, () => this.openChest());
   }
   talk(pr) {
@@ -216,8 +265,8 @@ export class BoneTunnel {
     const d0 = Math.hypot(p.pos.x - this.pts[0].x, p.pos.z - this.pts[0].z);
     this.group.visible = d0 < 520;
     if (!this.group.visible) return;
-    if (this.veil) this.veil.visible = !this.inside(p.pos.x, p.pos.z, 3) && d0 > 24;
-    if (this.ribs) { const qs = this.where(p.pos.x, p.pos.z).s; for (const rb of this.ribs) rb.m.visible = Math.abs(rb.s - qs) < 130; }   /* update 85: only the cages within 130 m along the way are drawn */
+    if (this.shades) { const q = this.where(p.pos.x, p.pos.z), tin = this.inside(p.pos.x, p.pos.z, 1) ? clamp01((q.s - this.faceS) / 24) : 0, vis = tin < 0.97 && d0 < 260; this.shadeMat.opacity = 0.24 * (1 - tin); for (const m of this.shades) m.visible = vis; }   /* update 91 */
+    if (this.ribs) { const qs = this.where(p.pos.x, p.pos.z).s; for (const rb of this.ribs) rb.m.visible = Math.abs(rb.s - qs) < 100; }   /* update 85: only the cages within 130 m along the way are drawn */
     // mining
     if (this.mining) { const M = this.mining, held = g.ui.held && g.ui.held.has("KeyF"), sel = p.inv.selected(); if (!held || g.menuOpen || !sel || sel.id !== M.pick || Math.hypot(p.pos.x - M.a.x, p.pos.z - M.a.z) > 3.8) this.mining = null; else { M.t += dt; M.swingT += dt; if (M.swingT > 0.6) { M.swingT = 0; g.audio.sHit(); } if (M.t >= M.need) { const a = M.a; this.mining = null; a.left = 0; a.day = g.dayNum; if (a.mesh) a.mesh.visible = false; a.light.intensity = 0; const n = 1 + (Math.random() < C.amberTwoChance ? 1 : 0); if (!p.inv.add("amber", n)) g.spawnDrop("amber", n, a.x, a.z, a.y); g.audio.sPickup(); g.ui.renderHotbar(p.inv); g.ui.toast(STR.bone.amberGot.replace("%n", n)); } } }
     this.updatePrisoners(dt);
@@ -250,22 +299,33 @@ export class BoneTunnel {
     const d = Math.hypot(p.pos.x - M.pos.x, p.pos.z - M.pos.z);
     for (const k in M.cd) M.cd[k] -= dt;
     const qp = this.where(p.pos.x, p.pos.z), pInside = this.inside(p.pos.x, p.pos.z, 1), pDark = pInside && qp.s < C.darkLen;
-    // hidden: in the dark, or crouched between lanterns beyond 18 m
-    const nearLantern = this.lanterns.some((l) => Math.hypot(l.x - p.pos.x, l.z - p.pos.z) < 9);
-    const canSee = pInside && !pDark && d < MC.sightR && !(p.sneak && d > 18 && !nearLantern) && !p.dead;
-    const moveTo = (x, z, speed) => { const dx = x - M.pos.x, dz = z - M.pos.z, dd = Math.hypot(dx, dz); if (dd < 0.3) { M.speed = 0; return true; } const want = Math.atan2(dx, dz); let dy = want - M.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; M.yaw += Math.max(-3 * dt, Math.min(3 * dt, dy)); const st = Math.min(dd, speed * dt); let nx = M.pos.x + Math.sin(M.yaw) * st, nz = M.pos.z + Math.cos(M.yaw) * st; const q = this.where(nx, nz); if (q.s < C.darkLen + 4 || q.s > this.length - 2 || Math.abs(q.lat) > C.halfW - 2) { M.speed = 0; return false; } M.pos.set(nx, q.y, nz); M.speed = speed; return dd < 0.6; };
+    // update 91: he SEES, and only what is in front of him. Unseen: in the dark stretch; past the bone gate (the mine);
+    // behind a heap of skulls (the line from him to you is broken); behind his back (outside his cone); or crouched in
+    // the shadow between two lanterns more than a few strides off. Up close he senses you whichever way he faces.
+    const nearLantern = this.lanterns.some((l) => Math.hypot(l.x - p.pos.x, l.z - p.pos.z) < 8);
+    const pSafe = pInside && qp.s > C.safeS;
+    const hunting = M.state === "chase" || M.state === "alert";
+    let rel = Math.atan2(p.pos.x - M.pos.x, p.pos.z - M.pos.z) - (M.yaw + (M.state === "patrol" ? (M.lookDir || 0) * 0.5 : 0)); while (rel > Math.PI) rel -= Math.PI * 2; while (rel < -Math.PI) rel += Math.PI * 2;
+    const los = !this.blocked(M.pos.x, M.pos.z, p.pos.x, p.pos.z, p.sneak ? MC.crouchCover : 0), inCone = Math.abs(rel) < (hunting ? MC.coneChase : MC.cone), shadow = p.sneak && !nearLantern && d > MC.shadowD;
+    const canSee = pInside && !pDark && !pSafe && !p.dead && los && ((d < MC.sightR && inCone && !shadow) || d < (p.sneak ? MC.senseSneak : MC.sense));
+    if (pSafe !== !!this.wasSafe) { this.wasSafe = pSafe; if (pSafe) g.ui.toast(STR.bone.safe); }
+    const moveTo = (x, z, speed) => { const dx = x - M.pos.x, dz = z - M.pos.z, dd = Math.hypot(dx, dz); if (dd < 0.3) { M.speed = 0; return true; } const want = Math.atan2(dx, dz); let dy = want - M.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; M.yaw += Math.max(-3 * dt, Math.min(3 * dt, dy)); const st = Math.min(dd, speed * dt); let nx = M.pos.x + Math.sin(M.yaw) * st, nz = M.pos.z + Math.cos(M.yaw) * st; const q = this.where(nx, nz); if (q.s < C.darkLen + 4 || q.s > C.safeS - 7 || Math.abs(q.lat) > C.halfW - 2) { M.speed = 0; return false; } M.pos.set(nx, q.y, nz); M.speed = speed; return dd < 0.6; };
     const spots = C.prisoners.map((P) => { const i = Math.min(this.pts.length - 1, Math.round(P.s / this.step)), pt = this.pts[i]; return [pt.x, pt.z]; });
     if (M.state === "patrol" || M.state === "return") {
       if (!M.target) M.target = spots[M.idx % spots.length];
-      if (moveTo(M.target[0], M.target[1], MC.walk)) { M.idx++; M.target = null; M.state = "patrol"; }
+      // update 91: a moment of doubt before he is sure - he stops, his head comes round; break the line and he walks on
+      if (canSee) { M.seeT += dt * (d < 14 ? 2.4 : d < 28 ? 1.4 : 0.9); if (!M.noticed && M.seeT > 0.15) { M.noticed = true; g.ui.toast(STR.bone.noticing); g.audio.blip(220, 0.25, "sine", 0.2, -40); } } else { M.seeT = Math.max(0, M.seeT - dt * 0.5); if (M.seeT === 0) M.noticed = false; }
+      if (M.seeT > 0.15) { M.speed = 0; const want = Math.atan2(p.pos.x - M.pos.x, p.pos.z - M.pos.z); let dy = want - M.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; if (canSee) M.yaw += dy * Math.min(1, dt * 0.8); }
+      else if (moveTo(M.target[0], M.target[1], MC.walk)) { M.idx++; M.target = null; M.state = "patrol"; }
       M.lookT = (M.lookT || 0) - dt; if (M.lookT <= 0) { M.lookT = 3 + g.rng() * 3; M.lookDir = (g.rng() - 0.5) * 1.6; }
-      if (canSee) { M.state = "alert"; M.stateT = 0; M.speed = 0; g.ui.toast(STR.bone.seen); g.audio.sGrowl(); g.loudAct && g.loudAct(); }
+      if (M.seeT >= MC.grace) { M.seeT = 0; M.noticed = false; M.state = "alert"; M.stateT = 0; M.speed = 0; M.last = [p.pos.x, p.pos.z]; g.ui.toast(STR.bone.seen); g.audio.sGrowl(); g.loudAct && g.loudAct(); }
     } else if (M.state === "alert") {
       M.stateT += dt; M.speed = 0; const want = Math.atan2(p.pos.x - M.pos.x, p.pos.z - M.pos.z); let dy = want - M.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; M.yaw += dy * Math.min(1, dt * 2.5);
       if (M.stateT > MC.alertT) { M.state = "chase"; M.lostT = 0; }
     } else if (M.state === "chase") {
-      if (canSee) M.lostT = 0; else M.lostT += dt;
-      if (M.lostT > MC.loseT) { M.state = "return"; M.target = null; M.tel = null; g.ui.toast(STR.bone.lost); }
+      if (canSee) { M.lostT = 0; M.last = [p.pos.x, p.pos.z]; } else M.lostT += dt;
+      if (M.lostT > MC.loseT) { M.state = "return"; M.target = null; M.tel = null; M.seeT = 0; M.noticed = false; g.ui.toast(STR.bone.lost); }
+      else if (!canSee && !M.tel) { if (M.last) moveTo(M.last[0], M.last[1], MC.chase * 0.7); }   /* update 91: unseen, he comes to where he saw you last - he throws nothing at what he cannot see */
       else {
         // the attacks: a telegraph first, always
         if (M.tel) {
@@ -289,7 +349,7 @@ export class BoneTunnel {
     if (this.mentorCollider) { this.mentorCollider.x = M.pos.x; this.mentorCollider.z = M.pos.z; }
     // the hands that hold you
     if (this.hands) { const H = this.hands; H.t -= dt; H.grp.children.forEach((c, i) => { c.position.y = Math.min(1.6, c.position.y + dt * 4); }); if (H.t <= 0) { this.group.remove(H.grp); this.hands = null; } }
-    if (this.wall) { const W = this.wall; W.t -= dt; const px = p.pos.x - W.x, pz = p.pos.z - W.z; const along = px * W.tx + pz * W.tz, lat = -px * W.tz + pz * W.tx; if (Math.abs(along) < 1.2 && Math.abs(lat) < C.halfW) { const push = (along < 0 ? -1 : 1) * (1.3 - Math.abs(along)); p.pos.x += W.tx * push; p.pos.z += W.tz * push; } if (W.t <= 0) { this.group.remove(W.mesh); this.wall = null; } }
+    if (this.wall) { const W = this.wall; W.t -= dt; W.mesh.position.y = Math.min(W.y, W.mesh.position.y + dt * 26); if (W.t < 0.5) W.mesh.position.y = W.y - (0.5 - W.t) * 2 * this.wallH; const px = p.pos.x - W.x, pz = p.pos.z - W.z; const along = px * W.tx + pz * W.tz, lat = -px * W.tz + pz * W.tx; if (Math.abs(along) < 1.2 && Math.abs(lat) < C.halfW) { const push = (along < 0 ? -1 : 1) * (1.3 - Math.abs(along)); p.pos.x += W.tx * push; p.pos.z += W.tz * push; } if (W.t <= 0) { this.group.remove(W.mesh); this.wall = null; } }
   }
   runningAway(p, M) { const vx = p.vel.x, vz = p.vel.z, sp = Math.hypot(vx, vz); if (sp < 3) return false; const dx = p.pos.x - M.pos.x, dz = p.pos.z - M.pos.z, dd = Math.hypot(dx, dz) || 1; return (vx * dx + vz * dz) / (sp * dd) > 0.6; }
   rattle(d) { const g = this.g; for (let i = 0; i < 6; i++) setTimeout(() => g.audio.blip(900 + Math.random() * 600, 0.05, "square", Math.max(0.08, 0.3 * (1 - d / 40)), -60), i * 90); g.ui.toast(STR.bone.rattle); }
@@ -301,13 +361,21 @@ export class BoneTunnel {
     else if (tel.kind === "hands") { M.cd.hands = MC.handsCd; if (Math.hypot(p.pos.x - tel.x, p.pos.z - tel.z) < 2.4) { p.stunT = MC.holdT; g.ui.toast(STR.bone.held); g.ui.shake(1); const grp = new THREE.Group(); const mat = new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.9 }); for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 1.2, 5), mat); const a = i / 5 * Math.PI * 2; f.position.set(p.pos.x + Math.cos(a) * 0.5, p.pos.y - 2.2, p.pos.z + Math.sin(a) * 0.5); f.rotation.z = (Math.random() - 0.5) * 0.4; grp.add(f); } this.group.add(grp); this.hands = { grp, t: MC.holdT + 0.6 }; } else g.ui.toast(STR.bone.dodged); }
   }
   raiseWall(p) {
-    const q = this.where(p.pos.x - Math.sin(p.yaw) * 10, p.pos.z - Math.cos(p.yaw) * 10), i = Math.max(0, Math.min(this.pts.length - 1, q.i)), pt = this.pts[i], t = this.tan[i], C = B();
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(C.halfW * 2, C.height * 0.75, 1.6), new THREE.MeshStandardMaterial({ color: 0xd4ccb6, roughness: 0.95 })); mesh.position.set(pt.x, pt.y + C.height * 0.75 / 2 - 0.2, pt.z); mesh.rotation.y = Math.atan2(t.x, t.z); this.group.add(mesh);
-    this.wall = { mesh, x: pt.x, z: pt.z, tx: t.x, tz: t.z, t: C.mentor.wallT }; this.g.ui.toast(STR.bone.wall); this.g.audio.noise(0.6, 250, 0.5); this.g.ui.shake(0.8);
+    const q = this.where(p.pos.x - Math.sin(p.yaw) * 10, p.pos.z - Math.cos(p.yaw) * 10), C = B(); if (q.s > C.safeS - 9 || q.s < C.darkLen + 6) return;   /* never across the mine's gate, never in the dark */
+    const i = Math.max(0, Math.min(this.pts.length - 1, q.i)), pt = this.pts[i], t = this.tan[i];
+    if (!this.wallGeo) {   // update 91: a wall MADE of bones (it was a flat pale box): a palisade of thigh bones in three tiers under the arch, lashed with cross bones
+      const items = [], M4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1); let sd = 5; const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
+      const put = (L, r, x, y, z, rx, rz) => { e.set(rx, rnd() * 6.28, rz, "ZXY"); qq.setFromEuler(e); items.push([boneGeo(L, r, 6), M4.clone().compose(new THREE.Vector3(x, y, z), qq, one)]); };
+      for (let x = -C.halfW + 0.3; x <= C.halfW - 0.3; x += 0.62) { const top = Math.min(this.archY(x) - 0.4, 11.5); for (let y = 0, k = 0; y < top; y += 3.1, k++) { const L = Math.min(3.5, top - y + 0.4); put(L, 0.2 + rnd() * 0.07, x + (rnd() - 0.5) * 0.15, y + L / 2 - 0.2, (k & 1 ? 0.22 : -0.22) + (rnd() - 0.5) * 0.2, (rnd() - 0.5) * 0.12, (rnd() - 0.5) * 0.12); } }
+      for (const y of [1.4, 4.4, 7.5, 10.2]) for (let x = -C.halfW + 2; x < C.halfW - 1; x += 3.6) { if (y > this.archY(x + 1.8) - 1) continue; put(4.2, 0.17, x + 1.8, y + (rnd() - 0.5) * 0.4, 0.5, 0, Math.PI / 2 + (rnd() - 0.5) * 0.25); }
+      this.wallGeo = mergeAt(items); this.wallH = 12;
+    }
+    const mesh = new THREE.Mesh(this.wallGeo, this.boneMat || new THREE.MeshStandardMaterial({ color: 0xd4ccb6, roughness: 0.95 })); mesh.position.set(pt.x, pt.y - this.wallH, pt.z); mesh.rotation.y = Math.atan2(-t.x, -t.z); this.group.add(mesh);
+    this.wall = { mesh, x: pt.x, z: pt.z, y: pt.y, tx: t.x, tz: t.z, t: C.mentor.wallT }; this.g.ui.toast(STR.bone.wall); this.g.audio.noise(0.6, 250, 0.5); this.g.ui.shake(0.8);
   }
   updateSpears(dt) {
     const g = this.g, p = g.player, MC = B().mentor;
-    for (let i = this.spears.length - 1; i >= 0; i--) { const s = this.spears[i]; s.t += dt; s.mesh.position.addScaledVector(s.vel, dt); const P = s.mesh.position; if (Math.hypot(P.x - p.pos.x, P.z - p.pos.z) < 1.5 && Math.abs(P.y - p.pos.y - 0.6) < 1.6 && !p.dead) { p.damage(MC.spearDmg, "mentor", { x: P.x - s.vel.x, z: P.z - s.vel.z }); g.ui.toast(STR.bone.speared); this.group.remove(s.mesh); this.spears.splice(i, 1); continue; } const fl = this.floorAt(P.x, P.z, P.y); if (s.t > 2.5 || (fl !== null && P.y < fl + 0.1) || !this.inside(P.x, P.z, 2)) { this.group.remove(s.mesh); this.spears.splice(i, 1); } }
+    for (let i = this.spears.length - 1; i >= 0; i--) { const s = this.spears[i]; s.t += dt; s.mesh.position.addScaledVector(s.vel, dt); const P = s.mesh.position; if (Math.hypot(P.x - p.pos.x, P.z - p.pos.z) < 1.5 && Math.abs(P.y - p.pos.y - 0.6) < 1.6 && !p.dead) { p.damage(MC.spearDmg, "mentor", { x: P.x - s.vel.x, z: P.z - s.vel.z }); g.ui.toast(STR.bone.speared); this.group.remove(s.mesh); this.spears.splice(i, 1); continue; } const fl = this.floorAt(P.x, P.z, P.y); if ((this.covers || []).some((c) => Math.hypot(P.x - c.x, P.z - c.z) < c.r && P.y < c.y + 5.5) || this.where(P.x, P.z).s > B().safeS) { g.audio.noise(0.08, 2200, 0.25, "highpass"); this.group.remove(s.mesh); this.spears.splice(i, 1); continue; } if (s.t > 2.5 || (fl !== null && P.y < fl + 0.1) || !this.inside(P.x, P.z, 2)) { this.group.remove(s.mesh); this.spears.splice(i, 1); } }
   }
   cull(cullEnt) { if (this.mentor) cullEnt(this.mentor.body); for (const pr of this.prisoners) if (pr.body) cullEnt(pr.body); }
   // the map: the mouth as a dark arch once found

@@ -3,7 +3,7 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=90";
+export const ASSET_V = "?v=91";
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -513,7 +513,7 @@ export const CFG = {
   // ---- update 36: THE DESERT (south-west), its river, and everything in it ----
   desert: {
     bounds: { x1: 400, z0: 150 },          // the sand heightfield's box: west edge..x1, z0..south edge (update 38: ×1.1)
-    edgePad: 260, oldSquare: 763,          // update 38: the sand runs 260 m past the edge into the mist (no 'ocean'); the desert's u36 extent for the chest split
+    edgePad: 330, padX1: 700, eastDunesZ: 1432, oldSquare: 763,          // update 38: the sand runs 260 m past the edge into the mist (no 'ocean'); the desert's u36 extent for the chest split
     // the river, traced from the user's sketch and scaled to the bigger map: it enters at the
     // west edge (z ~ +355) and leaves at the south edge (x ~ -45); the desert is its south-west bank
     river: { halfW: 11, beach: 5, waterY: -0.32, bedY: -1.3,
@@ -522,7 +522,7 @@ export const CFG = {
       // update 39: the user's red line — the same course ×1.353 (longer, same shape), entering the west
       // edge at z ~276 and leaving the south edge at x ~248; the ends run on past the edge into the mist
       points: [[-1180, 153], [-1128, 190], [-894, 358], [-786, 416], [-643, 464], [-556, 493], [-481, 543], [-410, 587], [-364, 620],
-        [-266, 657], [-194, 692], [-122, 763], [-24, 817], [68, 861], [90, 975], [185, 1120], [250, 1240], [290, 1340]] },   // update 81: the tail bends south along the user's blue line - Skull Valley lies east of it
+        [-266, 657], [-194, 692], [-122, 763], [-24, 817], [68, 861], [90, 975], [185, 1120], [250, 1240], [290, 1340], [297, 1400], [300, 1500], [300, 1650]] },   /* update 91: on through the gorge to the horizon */   // update 81: the tail bends south along the user's blue line - Skull Valley lies east of it
     bridges: [[-834, 405], [-364, 620], [68, 861], [185, 1120]],   // update 39: moved with the river; update 81: the fourth is the BONE BRIDGE into Skull Valley
     // update 37: arched decks (arch = the rise in the middle) with solid rails railT thick — enter only from the ends
     bridge: { halfWidth: 1.8, overhang: 7, deckY: 0.6, arch: 1.3, railT: 0.5, endY: 0.03 },   // update 38: endY — both ends meet the ground
@@ -680,7 +680,7 @@ export const CFG = {
     bedroll: 0, hutbed: 0, kitchen: 0, bill: 0, storagechest: 0, boulder: 0,
     door: 0, table: 0, chair: 0, lantern: 0, croc: 0, dinoegg: 0,
     spino: Math.PI,    // the image_to_3d rebuild came out tail-first
-    majunga: Math.PI, theri: Math.PI, pachy: Math.PI, hendrik: 0, sv_tent: 0, sv_chest: 0, sv_skull: 0, sv_skull_lo: 0, sv_spine_lo: 0, sv_ribcage: 0, sv_spine: 0, sv_skeleton: 0,   // update 81
+    majunga: 0,   /* update 91: it walked backwards and bit with its tail - the scan faces +z already */ theri: Math.PI, pachy: Math.PI, hendrik: 0, sv_tent: 0, sv_chest: 0, sv_skull: 0, sv_skull_lo: 0, sv_spine_lo: 0, sv_ribcage: 0, sv_spine: 0, sv_skeleton: 0,   // update 81
     bonementor: 0, prisoner_m1: 0, prisoner_m2: 0, prisoner_f1: 0, prisoner_f2: 0, sv_mouthcave: 0, sv_skullcliff: 0, sv_ribcage_lo: 0, sv_skullmouth: 0, sv_boneportal: 0, sv_bonearch: 0, sv_amberlantern: 0, sv_bonespear: 0, sv_garlic: 0,   // update 82
     goat: Math.PI,     // same flip, same cure
     trike: Math.PI,    // image_to_3d flips them all
@@ -860,21 +860,44 @@ export const CFG = {
   // edge, edgeN segments of it carry the cliff ridge; the rest follows the river). World z grows south.
   skull: {
     poly: [[82, 868], [215, 1012], [420, 800], [800, 592], [1100, 382], [1345, 200], [1345, 1345], [302, 1345], [262, 1240], [197, 1120], [104, 975]],
-    edgeN: 5, edgeStart: 42, edgeRidge: { h: 26, w: 44 }, edgeWall: { h: 42, w: 80 },   // the cliff along the red line; the mountain wall along the map's edge
+    edgeN: 5, edgeStart: 42, edgeRidge: { h: 26, w: 44 }, edgeWall: { h: 42, w: 80 },
+    /* update 91: the range does not stop at the river with a cut any more - it runs on across it (the river in a gorge through it) and
+       slopes down westward into the dunes; the valley's lattice is drawn that far west and past the map's edge */
+    westPad: 420, southPad: 140, westRange: { pts: [[262, 1356], [150, 1378], [20, 1398], [-120, 1404]], h: 42, w0: 78, w1: 38, pow: 1.2 },
+    gorge: { pts: [[236, 1205], [250, 1240], [290, 1340], [297, 1400], [300, 1520]], hw: 19, notch: 15 },   // the cliff along the red line; the mountain wall along the map's edge
     ridges: [[[470, 1240], [640, 1180], [760, 1090]], [[980, 1180], [1120, 1030], [1210, 880]], [[560, 760], [690, 700], [840, 690]], [[1000, 520], [1180, 560], [1290, 660]], [[520, 980], [600, 900]]],
     ridgeH: 24, ridgeW: 36,
     // the rocky hills between the ridges (seeded in skull_shape.js), the biggest bored through with tunnels
     hillSeed: 48151, hillCount: 78, hillTries: 6000, hillR: [22, 52], hillH: [12, 34], hillTunnels: 0, hillGap: 0.78,
     // level ground: the camp, the three dens, the great skull, the bridge landing
-    flats: [[450, 900, 52], [300, 1110, 30], [970, 1236, 16], [1186, 491, 16], [649, 870, 16], [900, 960, 42], [215, 1120, 40], [640, 1252, 24], [690, 772, 24], [1139, 905, 24], [763, 625, 24], [1262, 760, 26]],
-    fixedHills: [[950, 1266, 34, 22, 2.6], [1215, 465, 34, 22, -2.2], [629, 847, 34, 22, 0.8], [1300, 760, 38, 55, 1.5708], [1300, 700, 38, 50, 1.5708], [1300, 820, 38, 50, 1.5708], [925, 923, 40, 30, 1.4]],   /* update 86: the hill at the Great Skull's back */   /* update 86: the sheer rise the tunnel's portal is set in */   // the hills the three dens are carved into (behind each mouth)   // + the herds' grazing grounds, + the Bone Mentor's mouth
+    flats: [[450, 900, 52], [300, 1110, 30], [970, 1236, 16], [1186, 491, 16], [649, 870, 16], [882, 986, 15], [215, 1120, 40], [640, 1252, 24], [690, 772, 24], [1139, 905, 24], [763, 625, 24], [1262, 760, 26]],
+    fixedHills: [[950, 1266, 34, 22, 2.6], [1215, 465, 34, 22, -2.2], [629, 847, 34, 22, 0.8], [1300, 760, 38, 55, 1.5708], [1300, 700, 38, 50, 1.5708], [1300, 820, 38, 50, 1.5708], [919, 932, 46, 52, 0.6]],   /* update 91: the mountain the Great Skull is set in (its back half inside the rock) */   /* update 86: the hill at the Great Skull's back */   /* update 86: the sheer rise the tunnel's portal is set in */   // the hills the three dens are carved into (behind each mouth)   // + the herds' grazing grounds, + the Bone Mentor's mouth
     // the bones: giant pieces on the rock and in the sand, smaller ones between, and the boulders
     bones: { giant: 44, medium: 110, rocks: 220 }, fogMult: 1.9,   // the valley is seen further than the forest
     tunnels: [[[640, 1215], [640, 1145]], [[1085, 1055], [1155, 1005]], [[690, 735], [690, 665]], [[1180, 595], [1180, 525]],
       [[682, 1101], [718, 1149]], [[1139, 940], [1191, 970]], [[763, 660], [767, 730]], [[1255, 588], [1215, 632]]],   // eight bores through the ridges
     tunnelHw: 4, tunnelH: 6.5, tunnelNotch: 9,
     floorColor: 0xe9e4d6,
-    skullCave: { x: 900, z: 960, yaw: -0.6, clearR: 70, climbR: 22 },
+    skullCave: { x: 900, z: 960, yaw: -0.6, clearR: 70, climbR: 22, sink: 0.9 },   /* update 91: sunk 0.9 m - it stood a hand above the sand */
+    /* update 91: THE DUNGEON in the mountain behind the Great Skull. Skull-local metres (x across, z out of the mouth, y up from the sand).
+       Rects are rasterised on a 1 m grid, later ones over earlier ones; y: a number, or [yAtZ0, yAtZ1] for a stair along z.
+       You come in between the two front teeth (x 0.3..1.7), cross the mouth, and the door is in the rock face at z = 9. */
+    dungeon: {
+      cut: [-12, 12, 2, 21], hull: [12.5, 17, -1], face: { z: 9, x: [-7, 7], h: 12, door: [-1, 3], doorH: 3.6 },   /* cut: level sand in the mouth; hull: the rock stays out of the skull's own outline (half-widths, centre z) */
+      rects: [
+        { id: "entry", x: [-1, 3], z: [-22, 9], y: 0.06, ceil: 4.2, open: "z1" },
+        { id: "hall", x: [-10, 12], z: [-44, -22], y: 0.06, ceil: 7.5 },
+        { id: "landing", x: [-16, -10], z: [-43, -39], y: 0.06, ceil: 4.2 },
+        { id: "stairA", x: [-16, -13], z: [-39, -19], y: [0.06, 8], rel: 3.8 },
+        { id: "landing2", x: [-16, -12], z: [-19, -15], y: 8, ceil: 11.8, flat: true },
+        { id: "veins", x: [-12, -4], z: [-19, -3], y: 8, ceil: 15.2, flat: true },
+        { id: "stairB", x: [-7, -4], z: [-12, 8], y: [8, 14.9], ceil: 15.2, rel: 3.6, flat: true },
+        { id: "eye", x: [-10, -1], z: [8, 16], y: 14.9, ceil: 19.5, novis: true },
+      ],
+      lamps: [[1, 2.9, 2], [1, 2.9, -12], [-4, 5.6, -28], [6, 5.6, -38], [-13, 3, -41], [-14.5, 6.6, -29], [-14, 10.6, -17], [-8, 12.6, -11], [-5.5, 13.4, -7], [-5.5, 16.8, 3]],
+      chest: [-10.6, -5.2, 8], veins: [[-7.5, -41.5, 0.06], [9.5, -25, 0.06], [-10.9, -17.6, 8]], piles: [[9.5, -41], [-7.5, -24.5], [10, -31], [-5.5, -17.3, 8]],
+      eye: { x: -5.3, z: 11.2, y: 14.9, lip: 14.6, r: 6.2 },
+    },
     ribHall: { x: 450, z: 900, yaw: 1.8, cages: 2, w: 36, poolR: [44, 26], shafts: 9 },   /* update 89: the drowned ribs between the camp and the Great Skull */
     // the way to the eye-socket shelter, as fractions of the skull's box (x across, y up, z along its length): the mouth,
     // up through the bone, to the eye. The last three stretches are the narrow ones no hunter fits through.
@@ -899,11 +922,13 @@ export const CFG = {
   // ---- update 82 (prompt 40b): THE BONE MENTOR'S TUNNEL ----
   bone: {
     litK: 0.78,   // the lantern-lit stretch: dim, not black
-    path: [[1262, 760, 0], [1300, 760, -3], [1326, 778, -8], [1331, 830, -14], [1331, 910, -18], [1331, 1010, -18], [1331, 1110, -18], [1331, 1180, -18]],   // 450 m, under the east wall
-    halfW: 10, height: 20, ribEvery: 18, darkLen: 110, lanternEvery: 18, portalH: 44,   /* update 86: 20 m high and wide, the stacked-vertebrae portal 30 m tall */ lanternColor: 0xffa040, alertColor: 0x40ff70,
+    path: [[1262, 760, 0], [1286, 760, 0], [1300, 760, -3], [1326, 778, -8], [1331, 830, -14], [1331, 910, -18], [1331, 1010, -18], [1331, 1110, -18], [1331, 1180, -18]],   // 450 m, under the east wall
+    halfW: 10, height: 20, ribEvery: 18, faceS: 24, porchW: 35, darkLen: 110, lanternEvery: 18, portalH: 44,   /* update 86: 20 m high and wide, the stacked-vertebrae portal 30 m tall */ lanternColor: 0xffa040, alertColor: 0x40ff70,
     prisoners: [{ model: "prisoner_m1", s: 232, side: 1, h: 5.5 }, { model: "prisoner_f2", s: 262, side: -1, h: 5.1 }, { model: "prisoner_f1", s: 292, side: 1, h: 6.3 }, { model: "prisoner_m2", s: 322, side: -1, h: 5.4 }],
     chainR: 6, prisonerDmg: 45, prisonerCd: 2.2, prisonerTelegraph: 0.7,
-    mentor: { home: 275, walk: 1.5, chase: 4.6, sightR: 60, alertT: 1.4, loseT: 6, spearTel: 0.8, spearCd: 6, spearSpeed: 30, spearDmg: 30, handsTel: 1.2, handsCd: 9, holdT: 3, slamTel: 0.5, slamCd: 4, slamDmg: 55, wallCd: 14, wallT: 6 },
+    /* update 91: he can be hidden from and crept past. A cone of sight (cone = half-angle in radians; wider once he hunts), a sense up close, a second of doubt (grace) before he is sure, 3.5 s out of sight and he gives up; his blows hurt as before but come less often */
+    mentor: { home: 275, walk: 1.5, chase: 4.6, sightR: 45, cone: 0.92, coneChase: 2.3, sense: 4.5, senseSneak: 2.2, shadowD: 12, crouchCover: 1.3, grace: 1.0, alertT: 1.4, loseT: 3.5, spearTel: 1.0, spearCd: 9, spearSpeed: 30, spearDmg: 30, handsTel: 1.2, handsCd: 14, holdT: 3, slamTel: 0.5, slamCd: 4, slamDmg: 55, wallCd: 22, wallT: 6 },
+    safeS: 352, coverLat: 4.3, coverR: 2.1, covers: [[130, 1], [154, -1], [178, 1], [202, -1], [220, -1], [247, 1], [277, -1], [307, 1], [338, 1]],   /* the mine behind the bone gate is safe; the skull heaps to hide behind: [arc length, side] */
     amberNodes: 6, amberFrom: 372, amberTo: 428, amberTwoChance: 0.4, mineTime: 2.6, chestS: 442, breadS: 10,
     // the great chest: two rolls on this table (the useful eighty, the rare twenty), plus three garlic breads
     loot: [["potion_healing", 6], ["potion_silence", 6], ["potion_predator", 6], ["potion_regen", 6], ["potion_thickskin", 6], ["potion_stamina", 6], ["cooked_trex", 6], ["super_energy_drink", 6], ["bandage", 6], ["silver_arrow", 6], ["potion_nightvision", 5], ["potion_superantidote", 5], ["potion_invis", 5], ["potion_immortal", 4],
@@ -914,7 +939,7 @@ export const CFG = {
   amberLantern: { intensityMult: 1.7, distMult: 1.6 },
   greyCloak: { sightMult: 0.3, noiseMult: 0.5 },   // worn at night: hunters barely see you, and only loud noise close by gives you away
 
-  majunga: { height: 5.4 },
+  majunga: { height: 5.4, sightR: 30 },   /* update 91: open ground - it SEES you at 30 m (the forest T-Rex's 13 m read as a glitch out here) */
   pachy: {
     height: 2.6, speed: 2.2, chaseSpeed: 7.5, hp: 150, sightR: 24, loseDist: 45, loseTime: 4, homeR: 26,
     ram: { dmg: 25, knock: 9, dizzy: 3, cd: 3.5, chargeSpeed: 9, hitR: 2.6, flankD: 12 },
