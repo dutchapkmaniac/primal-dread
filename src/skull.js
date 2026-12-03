@@ -11,16 +11,16 @@
 // hundred, one in fifty with the fossil pickaxe); sand mounds are dug with the spade (bones, a Majungasaurus tooth, the
 // same fossil roll).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=91";
-import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=91";   /* update 91 */
-import { STR } from "../strings.js?v=91";
-import { pickWeighted } from "./rng.js?v=91";
-import { iconUrl } from "./items.js?v=91";
-import { Inventory } from "./items.js?v=91";
-import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, boneAt } from "./skull_shape.js?v=91";
-import { SkullDungeon } from "./skulldungeon.js?v=91";   /* update 91 */
-import { ClipAnimator } from "./skeletal.js?v=91";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=91";   /* update 85 */
+import { CFG } from "./config.js?v=92";
+import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=92";   /* update 91 */
+import { STR } from "../strings.js?v=92";
+import { pickWeighted } from "./rng.js?v=92";
+import { iconUrl } from "./items.js?v=92";
+import { Inventory } from "./items.js?v=92";
+import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, boneAt } from "./skull_shape.js?v=92";
+import { SkullDungeon } from "./skulldungeon.js?v=92";   /* update 91 */
+import { ClipAnimator } from "./skeletal.js?v=92";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=92";   /* update 85 */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const K = () => CFG.skull;

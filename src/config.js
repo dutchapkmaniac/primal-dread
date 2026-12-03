@@ -3,7 +3,7 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=91";
+export const ASSET_V = "?v=92";
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -861,10 +861,11 @@ export const CFG = {
   skull: {
     poly: [[82, 868], [215, 1012], [420, 800], [800, 592], [1100, 382], [1345, 200], [1345, 1345], [302, 1345], [262, 1240], [197, 1120], [104, 975]],
     edgeN: 5, edgeStart: 42, edgeRidge: { h: 26, w: 44 }, edgeWall: { h: 42, w: 80 },
-    /* update 91: the range does not stop at the river with a cut any more - it runs on across it (the river in a gorge through it) and
-       slopes down westward into the dunes; the valley's lattice is drawn that far west and past the map's edge */
-    westPad: 420, southPad: 140, westRange: { pts: [[262, 1356], [150, 1378], [20, 1398], [-120, 1404]], h: 42, w0: 78, w1: 38, pow: 1.2 },
-    gorge: { pts: [[236, 1205], [250, 1240], [290, 1340], [297, 1400], [300, 1520]], hw: 19, notch: 15 },   // the cliff along the red line; the mountain wall along the map's edge
+    /* update 92: NO rock on the desert's side of the river (v91 ran the range across it as a mountain on the desert bank - the user: "why did you
+       put a mountain here, I never asked"). The range ends on its OWN bank: west of the river's line everything is level (westClear), and on the
+       valley's side the wall comes down to the water over 45 m (notch) instead of standing as a cut. The lattice still runs past the map's south edge. */
+    southPad: 140,
+    gorge: { pts: [[236, 1205], [250, 1240], [290, 1340], [297, 1400], [300, 1520]], hw: 19, notch: 45, westClear: true },   // the cliff along the red line; the mountain wall along the map's edge
     ridges: [[[470, 1240], [640, 1180], [760, 1090]], [[980, 1180], [1120, 1030], [1210, 880]], [[560, 760], [690, 700], [840, 690]], [[1000, 520], [1180, 560], [1290, 660]], [[520, 980], [600, 900]]],
     ridgeH: 24, ridgeW: 36,
     // the rocky hills between the ridges (seeded in skull_shape.js), the biggest bored through with tunnels

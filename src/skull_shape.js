@@ -2,7 +2,7 @@
 // (who may cross the line), map.js and skull.js (the valley itself). Nothing here imports the world, so nothing cycles.
 // The valley is a wasteland of rock: the cliff ridge along the user's red line, a mountain wall along the map's edge,
 // the drawn ridges, and a seeded field of rocky hills between them, with tunnels bored through the biggest.
-import { CFG } from "./config.js?v=91";
+import { CFG } from "./config.js?v=92";
 
 // update 85: the first 60 m of the Bone Mentor's tunnel lie in the wall's rising foot. Where the rock's surface would cut
 // through the tube (lower than its roof) it is pushed a metre under the tube's floor instead - inside the skull mouth that
@@ -148,7 +148,8 @@ export function skullH(x, z) {
   // update 91: the range runs on west of the river, lower and lower, into the dunes
   if (S.westRange) { const R = S.westRange, W = westLens(R); let acc = 0; for (let i = 0; i + 1 < R.pts.length; i++) { const [ax, az] = R.pts[i], [bx, bz] = R.pts[i + 1], dx = bx - ax, dz = bz - az, u = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)), d = Math.hypot(x - (ax + dx * u), z - (az + dz * u)), t = (acc + u * W.lens[i]) / W.L, Hh = R.h * Math.pow(1 - t, R.pow), Ww = R.w0 + (R.w1 - R.w0) * t; if (d < Ww && Hh > 0.3) h = Math.max(h, Hh * jag * smooth((1 - d / Ww) / 0.55)); acc += W.lens[i]; } }
   // update 91: the river's gorge through the range
-  if (S.gorge && h > 0) { let dg = 1e9; const Gp = S.gorge.pts; for (let i = 0; i + 1 < Gp.length; i++) dg = Math.min(dg, segDist(x, z, Gp[i][0], Gp[i][1], Gp[i + 1][0], Gp[i + 1][1])); if (dg < S.gorge.hw) h = 0; else if (dg < S.gorge.hw + S.gorge.notch) h *= smooth((dg - S.gorge.hw) / S.gorge.notch); }
+  if (S.gorge && h > 0) { let dg = 1e9, west = false; const Gp = S.gorge.pts; for (let i = 0; i + 1 < Gp.length; i++) { const d = segDist(x, z, Gp[i][0], Gp[i][1], Gp[i + 1][0], Gp[i + 1][1]); if (d < dg) { dg = d; const dx = Gp[i + 1][0] - Gp[i][0], dz = Gp[i + 1][1] - Gp[i][1], u = ((x - Gp[i][0]) * dx + (z - Gp[i][1]) * dz) / (dx * dx + dz * dz || 1); west = !(i === 0 && u < 0) && dx * (z - Gp[i][1]) - dz * (x - Gp[i][0]) > 0; } }
+    if (dg < S.gorge.hw || (S.gorge.westClear && west)) h = 0; else if (dg < S.gorge.hw + S.gorge.notch) h *= smooth((dg - S.gorge.hw) / S.gorge.notch); }   /* update 92: west of the river's line (the desert's bank) there is no rock at all */
   if (S.dungeon && h > 0) h = dungeonCut(x, z, h);   /* update 91: the Great Skull's mouth and the rooms behind it */
   if (h > 0) { const td = tunnelDist(x, z); if (td < S.tunnelHw) return 0; if (td < S.tunnelHw + S.tunnelNotch) h *= smooth((td - S.tunnelHw) / S.tunnelNotch); }   // the tunnels are cut through the rock, the cut's sides notched
   h = boneMouthCut(x, z, h);   /* update 85 */

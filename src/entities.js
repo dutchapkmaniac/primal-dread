@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=91";
-import { inFarm, inPasture } from "./farm.js?v=91";
-import { STR } from "../strings.js?v=91";
-import { icons } from "./items.js?v=91";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=91";
+import { CFG } from "./config.js?v=92";
+import { inFarm, inPasture } from "./farm.js?v=92";
+import { STR } from "../strings.js?v=92";
+import { icons } from "./items.js?v=92";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=92";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,7 +16,7 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside, skullH } from "./skull_shape.js?v=91";   // update 81
+import { skullInside, skullH } from "./skull_shape.js?v=92";   // update 81
 const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri"]);
 export class Creature {
   constructor(type, asset, x, z, ctx, opts = {}) {

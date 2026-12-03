@@ -7,9 +7,9 @@
 // the rock face, climb through the bone hall and the vein chamber, and come out of a small door at the back of the left
 // eye socket: the shelter. The socket is the scan's own - its floor is fitted to its walls by rays, nothing sticks out.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=91";
-import { skullToLocal, skullToWorld } from "./skull_shape.js?v=91";
-import { boneHeap } from "./bones.js?v=91";
+import { CFG } from "./config.js?v=92";
+import { skullToLocal, skullToWorld } from "./skull_shape.js?v=92";
+import { boneHeap } from "./bones.js?v=92";
 
 const D = () => CFG.skull.dungeon;
 const FOGC = new THREE.Color(0x0b0806);
