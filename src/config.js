@@ -3,7 +3,7 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=92";
+export const ASSET_V = "?v=93";
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -12,7 +12,7 @@ export const CFG = {
 
   world: {
     boundaryR: 402,          // the old circle — still the frame the rings hang on
-    square: 1331,   // update 55: a tenth larger — the mine of floor -1 ran past the old edge
+    square: 1398,   /* update 93: 5% larger (1331 -> 1398) - the Bone Mentor's tunnel runs along x = 1331 and its east half lay past the old edge: an invisible wall down its middle */   // update 55: a tenth larger — the mine of floor -1 ran past the old edge
     extraApples: 20,           // update 39: twenty more apple trees, in the emptiest forest left            // update 38: +10% — ring9 grows the frontier (916 before)
     oldBoundaryR: 150,       // the original map stays untouched inside this
     fieldR: 52,              // open field radius around the ruin
@@ -409,6 +409,7 @@ export const CFG = {
     // update 29: Dirk's farm
     cooked_beef:   { hu: 20 },           // update 30: cooked from raw_beef at a furnace or campfire
     cooked_pachy:  { hu: 24, hp: 6 },    // update 81: the dome-head's meat, cooked
+    pinanga:       { hu: 10 },           // update 93: the oversized palm fruit of the deep under the Great Skull
     garlic_bread:  { hu: 40 },           // update 82: the Bone Mentor's giant garlic bread
     blueberries:   { hu: 5 },            // a snack on their own — five of them crown a bowl of yogurt
     bowl_yogurt_blueberries: { hu: 20, hp: 20, special: "appleEnergy", returns: "bowl" }, // the bowl comes back
@@ -633,7 +634,7 @@ export const CFG = {
   modelScale: { et_door: 4.0, et_fence: 1.8, et_collar: 1.0, et_vaultdoor: 6.0, et_censer: 1.4, et_bench: 2.4, et_altar: 13.5,   // update 43: fences a third taller, the giants' bench, the altar   // update 42 (Higgsfield text-to-3D)
     et_bed: 2.0, et_lamppost: 4.6, et_torchbearer: 5.2, et_chainpost: 3.6, et_ceilinglamp: 1.8, et_throne: 4.2, et_gate: 10,   // update 40
     etdagger3d: 0.95, etsword3d: 1.6, etspear3d: 2.6,   // update 40: the generated weapons (upright scans; turned to lie along -x in buildEternialWeapons)
-    trex: 5.4, trexgreen: 5.4, werewolf: 1.9, majunga: 5.4, theri: 7.0, pachy: 2.6, hendrik: 1.75, sv_tent: 4.2, sv_chest: 1.0, sv_skull: 28, sv_skull_lo: 28, sv_spine_lo: 9, sv_ribcage: 24, sv_ribcage_lo: 24, sv_skullmouth: 34, sv_boneportal: 30, sv_spine: 9, sv_skeleton: 12, bonementor: 6.0, prisoner_m1: 5.5, prisoner_m2: 5.4, prisoner_f1: 6.3, prisoner_f2: 5.1, sv_mouthcave: 16, sv_skullcliff: 34, sv_bonearch: 18, sv_amberlantern: 0.5, sv_bonespear: 2.4, sv_garlic: 1.6, /* update 81: Skull Valley */ pig: 0.85, chicken: 0.42, tree: 13, appletree: 6.5, chest: 0.75, statue: 2.7,
+    knightstatue: 3.0, koreano: 2.5, ricanda: 7.0, pinanga: 3.2,   /* update 93 */ trex: 5.4, trexgreen: 5.4, werewolf: 1.9, majunga: 5.4, theri: 7.0, pachy: 2.6, hendrik: 1.75, sv_tent: 4.2, sv_chest: 1.0, sv_skull: 28, sv_skull_lo: 28, sv_spine_lo: 9, sv_ribcage: 24, sv_ribcage_lo: 24, sv_skullmouth: 34, sv_boneportal: 30, sv_spine: 9, sv_skeleton: 12, bonementor: 6.0, prisoner_m1: 5.5, prisoner_m2: 5.4, prisoner_f1: 6.3, prisoner_f2: 5.1, sv_mouthcave: 16, sv_skullcliff: 34, sv_bonearch: 18, sv_amberlantern: 0.5, sv_bonespear: 2.4, sv_garlic: 1.6, /* update 81: Skull Valley */ pig: 0.85, chicken: 0.42, tree: 13, appletree: 6.5, chest: 0.75, statue: 2.7,
     bedroll: 0.45, hutbed: 0.95, kitchen: 1.5, bill: 1.75, storagechest: 0.8, boulder: 1.9,
     door: 2.05, table: 0.9, chair: 1.05, lantern: 0.5, croc: 0.72, dinoegg: 1.15,
     metaldoor: 2.3, beaconlamp: 2.4,
@@ -680,8 +681,8 @@ export const CFG = {
     bedroll: 0, hutbed: 0, kitchen: 0, bill: 0, storagechest: 0, boulder: 0,
     door: 0, table: 0, chair: 0, lantern: 0, croc: 0, dinoegg: 0,
     spino: Math.PI,    // the image_to_3d rebuild came out tail-first
-    majunga: 0,   /* update 91: it walked backwards and bit with its tail - the scan faces +z already */ theri: Math.PI, pachy: Math.PI, hendrik: 0, sv_tent: 0, sv_chest: 0, sv_skull: 0, sv_skull_lo: 0, sv_spine_lo: 0, sv_ribcage: 0, sv_spine: 0, sv_skeleton: 0,   // update 81
-    bonementor: 0, prisoner_m1: 0, prisoner_m2: 0, prisoner_f1: 0, prisoner_f2: 0, sv_mouthcave: 0, sv_skullcliff: 0, sv_ribcage_lo: 0, sv_skullmouth: 0, sv_boneportal: 0, sv_bonearch: 0, sv_amberlantern: 0, sv_bonespear: 0, sv_garlic: 0,   // update 82
+    majunga: Math.PI,   /* update 93: back to the v90 value, so the walk rig grabs the same parts of the body it always did (at 0 the leg bones took the belly, which swelled and shrank with every step). The animal is turned to face its heading at run time instead (entities.js, majunga + PI) */ theri: Math.PI, pachy: Math.PI, hendrik: 0, sv_tent: 0, sv_chest: 0, sv_skull: 0, sv_skull_lo: 0, sv_spine_lo: 0, sv_ribcage: 0, sv_spine: 0, sv_skeleton: 0,   // update 81
+    knightstatue: 0, koreano: 0, ricanda: 0, pinanga: 0,   /* update 93 */ bonementor: 0, prisoner_m1: 0, prisoner_m2: 0, prisoner_f1: 0, prisoner_f2: 0, sv_mouthcave: 0, sv_skullcliff: 0, sv_ribcage_lo: 0, sv_skullmouth: 0, sv_boneportal: 0, sv_bonearch: 0, sv_amberlantern: 0, sv_bonespear: 0, sv_garlic: 0,   // update 82
     goat: Math.PI,     // same flip, same cure
     trike: Math.PI,    // image_to_3d flips them all
     cow: 0, dog: 0, dirk: 0,    // update 29 (sam_3_3d lifts keep the photo's facing)
@@ -879,25 +880,54 @@ export const CFG = {
       [[682, 1101], [718, 1149]], [[1139, 940], [1191, 970]], [[763, 660], [767, 730]], [[1255, 588], [1215, 632]]],   // eight bores through the ridges
     tunnelHw: 4, tunnelH: 6.5, tunnelNotch: 9,
     floorColor: 0xe9e4d6,
-    skullCave: { x: 900, z: 960, yaw: -0.6, clearR: 70, climbR: 22, sink: 0.9 },   /* update 91: sunk 0.9 m - it stood a hand above the sand */
+    skullCave: { x: 900, z: 960, yaw: -0.6, clearR: 70, climbR: 9, sink: 0.9 },   /* update 91: sunk 0.9 m - it stood a hand above the sand */
     /* update 91: THE DUNGEON in the mountain behind the Great Skull. Skull-local metres (x across, z out of the mouth, y up from the sand).
        Rects are rasterised on a 1 m grid, later ones over earlier ones; y: a number, or [yAtZ0, yAtZ1] for a stair along z.
        You come in between the two front teeth (x 0.3..1.7), cross the mouth, and the door is in the rock face at z = 9. */
     dungeon: {
-      cut: [-12, 12, 2, 21], hull: [12.5, 17, -1], face: { z: 9, x: [-7, 7], h: 12, door: [-1, 3], doorH: 3.6 },   /* cut: level sand in the mouth; hull: the rock stays out of the skull's own outline (half-widths, centre z) */
+      /* update 93. cut: level sand in the mouth. top: the scan's own height seen from above on a 2 m grid (x0/z0 = the first cell's centre,
+         0 = no skull there) - under the skull the mountain is capped a little below it, so the rock closes on the skull all round with no pit
+         and no room standing bare (v91 cleared an ellipse and the ground round three rooms: holes in the mountain beside the skull). */
+      cut: [-12, 12, 2, 21], top: { x0: -19, z0: -19, step: 2, rows: [[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,2,5,20,20,20,19,6,6,6,0,0,0,0,0],[0,0,0,0,0,10,21,29,29,28,28,24,19,8,7,7,5,0,0,0],[0,0,0,10,13,29,29,30,30,30,30,30,30,25,18,12,9,0,0,0],[0,0,0,12,25,29,31,31,30,30,31,31,30,31,24,20,12,0,0,0],[0,0,4,23,26,31,31,31,31,31,31,31,31,32,31,25,21,10,0,0],[0,0,15,25,27,31,31,31,31,31,31,31,31,32,32,28,26,13,0,0],[0,0,14,25,31,31,31,31,31,32,32,32,32,31,31,31,27,15,0,0],[0,0,5,29,32,31,32,32,32,31,31,32,32,31,31,31,26,8,0,0],[0,0,4,30,32,32,32,32,32,31,31,32,32,31,31,31,22,0,0,0],[0,0,0,26,32,32,32,32,32,32,32,32,32,32,32,29,5,0,0,0],[0,0,0,1,28,31,31,32,32,32,32,32,32,32,32,26,2,0,0,0],[0,0,0,0,13,30,31,32,32,32,32,32,32,32,30,13,0,0,0,0],[0,0,0,0,13,27,31,32,32,32,32,32,31,30,26,13,0,0,0,0],[0,0,0,0,0,20,27,29,31,32,30,29,29,26,21,0,0,0,0,0],[0,0,0,0,0,0,20,23,26,28,28,25,23,20,0,0,0,0,0,0],[0,0,0,0,0,0,0,1,8,14,14,8,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]] },
+      face: { z: 9, x: [-7, 7], h: 12, door: [-1, 3], doorH: 3.6 },
       rects: [
         { id: "entry", x: [-1, 3], z: [-22, 9], y: 0.06, ceil: 4.2, open: "z1" },
         { id: "hall", x: [-10, 12], z: [-44, -22], y: 0.06, ceil: 7.5 },
         { id: "landing", x: [-16, -10], z: [-43, -39], y: 0.06, ceil: 4.2 },
         { id: "stairA", x: [-16, -13], z: [-39, -19], y: [0.06, 8], rel: 3.8 },
-        { id: "landing2", x: [-16, -12], z: [-19, -15], y: 8, ceil: 11.8, flat: true },
-        { id: "veins", x: [-12, -4], z: [-19, -3], y: 8, ceil: 15.2, flat: true },
-        { id: "stairB", x: [-7, -4], z: [-12, 8], y: [8, 14.9], ceil: 15.2, rel: 3.6, flat: true },
-        { id: "eye", x: [-10, -1], z: [8, 16], y: 14.9, ceil: 19.5, novis: true },
+        { id: "landing2", x: [-16, -12], z: [-19, -15], y: 8, ceil: 11.8 },
+        { id: "veins", x: [-12, -4], z: [-19, -3], y: 8, ceil: 13.9 },
+        { id: "stairB", x: [-7, -4], z: [-17, -2], y: [8, 14.6], rel: 3.6 },
+        { id: "eye", x: [-10, -1], z: [-2, 10], y: 14.6, ceil: 20, novis: true },   /* the shelter: its bone shell is built in skulldungeon.buildEye */
       ],
-      lamps: [[1, 2.9, 2], [1, 2.9, -12], [-4, 5.6, -28], [6, 5.6, -38], [-13, 3, -41], [-14.5, 6.6, -29], [-14, 10.6, -17], [-8, 12.6, -11], [-5.5, 13.4, -7], [-5.5, 16.8, 3]],
-      chest: [-10.6, -5.2, 8], veins: [[-7.5, -41.5, 0.06], [9.5, -25, 0.06], [-10.9, -17.6, 8]], piles: [[9.5, -41], [-7.5, -24.5], [10, -31], [-5.5, -17.3, 8]],
-      eye: { x: -5.3, z: 11.2, y: 14.9, lip: 14.6, r: 6.2 },
+      wells: [[0, 3, -38, -31]],   /* the stairwell in the hall's floor, under the knight: [x0, x1, z0, z1] */
+      knight: { wall: 1.6, h: 3.1, open: 1.5 },   /* his stone base: wall thickness, height, and how much of the stair's mouth is open to the hall */
+      /* wall torches (the lanterns are gone): [x, y, z, wall normal x, wall normal z] */
+      torches: [[-0.95, 2.3, 2, 1, 0], [2.95, 2.3, -11, -1, 0], [-9.95, 3.2, -29, 1, 0], [11.95, 3.2, -27, -1, 0], [11.95, 3.2, -39, -1, 0], [-5, 3.2, -43.95, 0, 1], [8, 3.2, -43.95, 0, 1], [7, 3.2, -22.05, 0, -1], [-6, 3.2, -22.05, 0, -1],
+        [-13, 2.5, -42.95, 0, 1], [-15.95, 6.3, -29, 1, 0], [-15.95, 10.3, -17, 1, 0], [-11.95, 10.4, -10, 1, 0], [-8, 10.4, -18.95, 0, 1], [-4.05, 13.6, -9, -1, 0]],
+      chest: [-10.6, -5.2, 8], veins: [[-7.5, -41.5, 0.06], [9.5, -25, 0.06], [-10.9, -17.6, 8]], piles: [[9.5, -41], [-7.5, -24.5], [10, -31], [-10.9, -10.5, 8]],
+      pick: [11.1, -42.9],   /* the pickaxe that stands in the hall's corner every morning */
+      /* the shelter: an ellipsoid room of bone (centre x/z, floor y, the centre's height over the floor cy, half-axes r) behind the left socket,
+         and its one round window bored through the back of the socket (centre height over the floor, radius, how far out the bore runs) */
+      eye: { x: -5.5, z: 2.0, y: 14.6, cy: 1.8, r: [4.4, 3.2, 4.4], win: { y: 2.0, r: 2.0, zMax: 10.6 } },
+    },
+    /* update 93 (prompt 40d): THE DEEP under the Great Skull - see skullcave.js. All in the skull's own metres (x across, z out of the mouth), y up.
+       rooms: [name, x, z, half-width, half-depth, floor height, roof height over the floor]; links: [room a, room b, half-width of the passage] */
+    cave: {
+      stair: { x: [0, 3], z0: -31, z1: -75, y0: 0.06, y1: -22, rel: 3.6 }, wellZ: -38,
+      step: 1.5, noise: 0.2, dark: 0.78,
+      rooms: [["landing", 1.5, -89, 15, 14, -22, 11], ["lake", -30, -107, 22, 17, -24.2, 12], ["grove", 33, -103, 21, 16, -20.5, 11.5], ["hollow", 3, -133, 17, 14, -23, 12.5], ["shelf", 44, -133, 14, 12, -17.5, 9.5], ["nook", -43, -136, 13, 11, -26, 10]],
+      links: [[0, 1, 5.5], [0, 2, 5.5], [0, 3, 5], [1, 3, 4.5], [1, 5, 4.5], [2, 4, 5], [3, 4, 4.5], [3, 5, 4]],
+      lake: { room: 1, y: -24.9, dip: 1.6 },
+      stalagmites: 34, stalactites: 70, boulders: 16,
+      shafts: [[33, -103], [24, -96], [-22, -104], [44, -134], [3, -92]],   /* cracks in the roof: daylight by day */
+      torches: [[1.5, -77], [-12, -92], [16, -84], [-30, -122], [-48, -108], [2, -146], [18, -126], [-43, -146], [52, -112], [56, -138]],
+      chestRooms: [5, 4, 1, 3],   /* one treasure chest in each of these hollows */
+      palms: [[2, 7], [1, 3], [0, 2], [4, 2]],   /* pinanga palms: [room, how many] */
+      herd: [[2, 2], [1, 2], [4, 1], [3, 1]],   /* six brown Koreanosaurus: [room, how many]; Rico (grey) starts in the first hollow */
+      ricanda: { room: 3, dx: -6, dz: -4 },
+      koro: { fleeR: 13, run: 6.5, walk: 1.25, ricoR: 20, roam: 28 },   /* run within fleeR and it bolts; Rico comes to you inside ricoR */
+      lickHeal: 20, giftMinWeight: 4,   /* a fed Koreanosaurus: +20 health and one roll on the chest table without its rarest entries */
     },
     ribHall: { x: 450, z: 900, yaw: 1.8, cages: 2, w: 36, poolR: [44, 26], shafts: 9 },   /* update 89: the drowned ribs between the camp and the Great Skull */
     // the way to the eye-socket shelter, as fractions of the skull's box (x across, y up, z along its length): the mouth,

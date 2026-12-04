@@ -178,6 +178,15 @@ PLANS.dog = {
   gait: { freq: 3.6, stride: 0.85, legAmp: 0.55, neckAmp: 0.1, tailAmp: 0.6, lift: 0.1, kneeAmp: 0.45 },
 };
 
+// update 93: the Koreanosaurus - a slender plant-eater on four legs, half of its length is tail
+PLANS.koro = {
+  legs: [[-0.2, 0.74], [0.2, 0.74], [-0.24, 0.52], [0.24, 0.52]],
+  legR: 0.2, hipFrac: 0.5, autoLegs: true,
+  head: { zFrac: 0.84, yFrac: 0.5 },
+  tail: { zFrac: 0.44 },
+  ankle: 0.14, knee: 0.3,
+  gait: { freq: 2.6, stride: 2.2, legAmp: 0.5, neckAmp: 0.07, tailAmp: 0.4, lift: 0.09, kneeAmp: 0.4 },
+};
 // k-means in the xz plane over the vertices below the knee line: returns, per leg,
 // the centroid (the anchor) and the 90th-percentile half-spread in x and z
 function legsFromMesh(pos, bb, size, plan, seeds) {

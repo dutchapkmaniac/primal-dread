@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=92";
-import { STR } from "../strings.js?v=92";
-import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=92";
+import { CFG } from "./config.js?v=93";
+import { STR } from "../strings.js?v=93";
+import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=93";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { Creature, ItemDrop } from "./entities.js?v=92";
-import { hiddenLakeR } from "./hidden.js?v=92";
-import { riverProfileY } from "./desert.js?v=92";   // update 80   // update 79: the hidden lake is a bowl in the hills
-import { iconUrl } from "./items.js?v=92";
+import { Creature, ItemDrop } from "./entities.js?v=93";
+import { hiddenLakeR } from "./hidden.js?v=93";
+import { riverProfileY } from "./desert.js?v=93";   // update 80   // update 79: the hidden lake is a bowl in the hills
+import { iconUrl } from "./items.js?v=93";
 
 // ============================================================================
 // update 69 (prompt37, update 1): the forest dressed up. Mild hills (makeHills, used by World.groundHeight and the forest

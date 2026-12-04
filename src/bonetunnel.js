@@ -7,13 +7,13 @@
 // mouth; lose him there or behind the arches and the lanterns go back to orange. Past him: the amber mine and the great
 // chest, once a day. Giant garlic bread lies at the mouth (he likes it).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=92";
-import { STR } from "../strings.js?v=92";
-import { pickWeighted } from "./rng.js?v=92";
-import { ClipAnimator } from "./skeletal.js?v=92";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=92";   /* update 85: a living driver for rest-pose Meshy rigs */
+import { CFG } from "./config.js?v=93";
+import { STR } from "../strings.js?v=93";
+import { pickWeighted } from "./rng.js?v=93";
+import { ClipAnimator } from "./skeletal.js?v=93";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=93";   /* update 85: a living driver for rest-pose Meshy rigs */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=92";   /* update 91 */
+import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=93";   /* update 91 */
 const BLACK = new THREE.Color(0x000000);
 
 const B = () => CFG.bone;
@@ -65,24 +65,28 @@ export class BoneTunnel {
   buildTube() {
     const C = B(), w = this.w, hw = C.halfW, H = C.height, N = this.pts.length, A = hw + 0.4, SEG = 14, EX = 2 / 2.6;
     const i0 = Math.max(1, Math.round(C.faceS / this.step)); this.faceI = i0; this.faceS = i0 * this.step;
-    const bone = w.mat("t_bonesand", 1, 1, 0xb4ac9e); bone.side = THREE.DoubleSide;
+    /* update 93: the floor starts 9 m BEFORE the rock face, lying on the porch's sand in the porch's own colour and grain, and dims over the first metres inside - there was a black slit across the way where the valley's ground stopped and this floor began */
+    const bone = w.mat("t_bonesand", 1, 1, 0xffffff); bone.side = THREE.DoubleSide; bone.vertexColors = true; bone.needsUpdate = true;
+    const colA = new THREE.Color(CFG.skull.floorColor), colB = new THREE.Color(0xb4ac9e), colT = new THREE.Color(), floorC = [], iF = Math.max(0, i0 - 3);
     const rock = w.mat("t_darkcliff", 1, 1, 0xb8ae9e); rock.side = THREE.DoubleSide; if (rock.normalScale) rock.normalScale.set(0.6, 0.6);
     this.rockMat = rock;
     // the arch's outline: SEG + 1 points [lat, y] from the right foot over the crown to the left foot
     const ring = []; for (let k = 0; k <= SEG; k++) { const th = Math.PI * k / SEG, c = Math.cos(th), sn = Math.sin(th); ring.push([A * Math.sign(c) * Math.pow(Math.abs(c), EX), H * Math.pow(sn, EX)]); }
     const floorV = [], floorUV = [], floorI = [], wallV = [], wallUV = [], wallI = [], R = SEG + 1;
-    for (let i = i0; i < N; i++) {
-      const p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x, u = i * this.step, r = i - i0;
-      floorV.push(p.x + nx * (hw + 0.6), p.y, p.z + nz * (hw + 0.6), p.x - nx * (hw + 0.6), p.y, p.z - nz * (hw + 0.6)); floorUV.push(u / 6, 0, u / 6, hw / 3);
+    for (let i = iF; i < N; i++) {
+      const p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x, u = i * this.step, fr = i - iF, fy = i < i0 ? 0.035 : p.y + 0.035 * Math.max(0, 1 - (i - i0) / 3);
+      for (const sd of [1, -1]) { const fx = p.x + nx * (hw + 0.6) * sd, fz = p.z + nz * (hw + 0.6) * sd; floorV.push(fx, fy, fz); floorUV.push(fx / 14, -fz / 14); const k = Math.max(0, Math.min(1, (u - this.faceS) / 14)); colT.copy(colA).lerp(colB, k * k * (3 - 2 * k)); floorC.push(colT.r, colT.g, colT.b); }
+      if (fr) { const a2 = (fr - 1) * 2, b2 = a2 + 1, c2 = fr * 2, d2 = c2 + 1; floorI.push(a2, c2, b2, b2, c2, d2); }
+      if (i < i0) continue;
+      const r = i - i0;
       for (let k = 0; k <= SEG; k++) { const [lat, y] = ring[k]; wallV.push(p.x + nx * lat, p.y + y - (k === 0 || k === SEG ? 0.3 : 0), p.z + nz * lat); wallUV.push(u / 8, k * 3.2 / 8); }
       if (r) {
-        const a2 = (r - 1) * 2, b2 = a2 + 1, c2 = r * 2, d2 = c2 + 1; floorI.push(a2, c2, b2, b2, c2, d2);
         for (let k = 0; k < SEG; k++) { const e = (r - 1) * R + k, f = e + 1, g2 = r * R + k, h2 = g2 + 1; wallI.push(e, g2, f, f, g2, h2); }
       }
       for (const side of [1, -1]) { const x = p.x + nx * (hw + 2.0) * side, z = p.z + nz * (hw + 2.0) * side; w.addBox(x - 1.7, x + 1.7, p.y - 2, p.y + H + 4, z - 1.7, z + 1.7); }   /* solid walls along the bore. update 91: the boxes OVERLAP (3.4 m on a 3 m pitch) - 2.4 m ones left a 0.6 m slit between every pair and you could squeeze out through the wall */
     }
     const mk = (v, uv, idx, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.group.add(m); return m; };
-    mk(floorV, floorUV, floorI, bone); mk(wallV, wallUV, wallI, rock);
+    { const fm = mk(floorV, floorUV, floorI, bone); fm.geometry.setAttribute("color", new THREE.Float32BufferAttribute(floorC, 3)); } mk(wallV, wallUV, wallI, rock);
     // the rock face the bore is cut into: it closes the porch under the rings, with the arch open in it
     {
       const p = this.pts[i0], t = this.tan[i0], nx = -t.z, nz = t.x, W2 = 26.8, HT = 35.8, fv = [], fu = [], fi = [];

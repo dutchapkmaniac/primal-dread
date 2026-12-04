@@ -1,28 +1,28 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=92";
-import { STR } from "../strings.js?v=92";
+import { CFG, ASSET_V } from "./config.js?v=93";
+import { STR } from "../strings.js?v=93";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=92";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=92";
-import { Forest } from "./forest.js?v=92";   // update 69
-import { Potions } from "./potions.js?v=92";   // update 73
-import { Volcano } from "./volcano.js?v=92";   // update 74
-import { HiddenForest } from "./hidden.js?v=92";
-import { SkullValley } from "./skull.js?v=92";   // update 81
-import { BoneTunnel } from "./bonetunnel.js?v=92";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=92";
-import { AudioMan } from "./audio.js?v=92";
-import { UI } from "./ui.js?v=92";
-import { World } from "./world.js?v=92";
-import { Player } from "./player.js?v=92";
-import { Creature, ItemDrop } from "./entities.js?v=92";
-import { GameMap } from "./map.js?v=92";
-import { FarmGame } from "./farmgame.js?v=92";
-import { ElisiaSystem } from "./elisia.js?v=92";   // update 35
-import { DesertSystem } from "./desert.js?v=92";
-import { PortalSystem } from "./portals.js?v=92";
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=92";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=93";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=93";
+import { Forest } from "./forest.js?v=93";   // update 69
+import { Potions } from "./potions.js?v=93";   // update 73
+import { Volcano } from "./volcano.js?v=93";   // update 74
+import { HiddenForest } from "./hidden.js?v=93";
+import { SkullValley } from "./skull.js?v=93";   // update 81
+import { BoneTunnel } from "./bonetunnel.js?v=93";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=93";
+import { AudioMan } from "./audio.js?v=93";
+import { UI } from "./ui.js?v=93";
+import { World } from "./world.js?v=93";
+import { Player } from "./player.js?v=93";
+import { Creature, ItemDrop } from "./entities.js?v=93";
+import { GameMap } from "./map.js?v=93";
+import { FarmGame } from "./farmgame.js?v=93";
+import { ElisiaSystem } from "./elisia.js?v=93";   // update 35
+import { DesertSystem } from "./desert.js?v=93";
+import { PortalSystem } from "./portals.js?v=93";
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=93";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -70,7 +70,7 @@ const verbFor = (label) => {
 };
 
 const GLB_IDS = ["majunga", "theri", "pachy", "hendrik", "sv_tent", "sv_chest", "sv_skull", "sv_ribcage", "sv_spine", "sv_skeleton",   // update 81: Skull Valley
-  "bonementor", "prisoner_m1", "prisoner_m2", "prisoner_f1", "prisoner_f2", "sv_mouthcave", "sv_skullcliff", "sv_bonearch", "sv_amberlantern", "sv_bonespear", "sv_garlic", "sv_ribcage_lo", "sv_skullmouth", "sv_boneportal", "sv_skull_lo", "sv_spine_lo",   // update 82: the Bone Mentor's tunnel; update 85: the lo-poly ribs, the skull mouth
+  "bonementor", "prisoner_m1", "prisoner_m2", "prisoner_f1", "prisoner_f2", "sv_mouthcave", "sv_skullcliff", "sv_bonearch", "sv_amberlantern", "sv_bonespear", "sv_garlic", "sv_ribcage_lo", "sv_skullmouth", "sv_boneportal", "sv_skull_lo", "sv_spine_lo", "knightstatue", "koreano", "ricanda", "pinanga",   /* update 93 */   // update 82: the Bone Mentor's tunnel; update 85: the lo-poly ribs, the skull mouth
   "trex", "trexgreen", "et_door", "et_fence", "et_collar", "et_vaultdoor", "et_censer", "et_bench", "et_altar", "werewolf", "pig", "chicken", "tree", "appletree", "chest", "statue",
   "bedroll", "hutbed", "kitchen", "bill", "storagechest", "boulder",
   "door", "table", "chair", "lantern", "croc", "dinoegg", "metaldoor", "beaconlamp",

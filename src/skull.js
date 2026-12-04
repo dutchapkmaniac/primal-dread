@@ -11,16 +11,17 @@
 // hundred, one in fifty with the fossil pickaxe); sand mounds are dug with the spade (bones, a Majungasaurus tooth, the
 // same fossil roll).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=92";
-import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=92";   /* update 91 */
-import { STR } from "../strings.js?v=92";
-import { pickWeighted } from "./rng.js?v=92";
-import { iconUrl } from "./items.js?v=92";
-import { Inventory } from "./items.js?v=92";
-import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, boneAt } from "./skull_shape.js?v=92";
-import { SkullDungeon } from "./skulldungeon.js?v=92";   /* update 91 */
-import { ClipAnimator } from "./skeletal.js?v=92";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=92";   /* update 85 */
+import { CFG } from "./config.js?v=93";
+import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=93";   /* update 91 */
+import { STR } from "../strings.js?v=93";
+import { pickWeighted } from "./rng.js?v=93";
+import { iconUrl } from "./items.js?v=93";
+import { Inventory } from "./items.js?v=93";
+import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, boneAt } from "./skull_shape.js?v=93";
+import { SkullDungeon } from "./skulldungeon.js?v=93";
+import { SkullCave } from "./skullcave.js?v=93";   /* update 93 */   /* update 91 */
+import { ClipAnimator } from "./skeletal.js?v=93";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=93";   /* update 85 */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const K = () => CFG.skull;
@@ -82,7 +83,7 @@ export class SkullValley {
       if (!skullCell(x0 + i, z0 + j, G)) continue;
       const a = j * NX + i, b = (j + 1) * NX + i, c = (j + 1) * NX + i + 1, d = j * NX + i + 1;
       if (S.dungeon && Math.abs((x0 + i) * G - S.skullCave.x) < 80 && Math.abs((z0 + j) * G - S.skullCave.z) < 80) {   // update 91: no rock THROUGH a room
-        const inRoom = (x, y, z) => { const [lx, lz] = skullToLocal(x, z); for (const r of S.dungeon.rects) { if (r.novis || lx < r.x[0] - 0.2 || lx > r.x[1] + 0.2 || lz < r.z[0] - 0.2 || lz > r.z[1] + 0.2) continue; const f = Array.isArray(r.y) ? r.y[0] + (r.y[1] - r.y[0]) * Math.max(0, Math.min(1, (lz - r.z[0]) / (r.z[1] - r.z[0]))) : r.y, top = Math.max(r.ceil !== undefined ? r.ceil : -1e9, r.rel !== undefined ? f + r.rel : -1e9); if (y > f + 0.05 && y < top + 0.3) return true; } return false; };
+        const inRoom = (x, y, z) => { const [lx, lz] = skullToLocal(x, z); for (const r of S.dungeon.rects) { if (lx < r.x[0] - 0.2 || lx > r.x[1] + 0.2 || lz < r.z[0] - 0.2 || lz > r.z[1] + 0.2) continue; const f = Array.isArray(r.y) ? r.y[0] + (r.y[1] - r.y[0]) * Math.max(0, Math.min(1, (lz - r.z[0]) / (r.z[1] - r.z[0]))) : r.y, top = Math.max(r.ceil !== undefined ? r.ceil : -1e9, r.rel !== undefined ? f + r.rel : -1e9); if (y > f + 0.05 && y < top + 0.3) return true; } return false; };
         const crosses = (p, q, r2) => { for (let u = 0; u <= 8; u++) for (let v = 0; v <= 8 - u; v++) { const fu = u / 8, fv = v / 8, fw = 1 - fu - fv; if (inRoom(pos[p * 3] * fw + pos[q * 3] * fu + pos[r2 * 3] * fv, pos[p * 3 + 1] * fw + pos[q * 3 + 1] * fu + pos[r2 * 3 + 1] * fv, pos[p * 3 + 2] * fw + pos[q * 3 + 2] * fu + pos[r2 * 3 + 2] * fv)) return true; } return false; };
         if (!crosses(a, b, d)) idx.push(a, b, d); if (!crosses(b, c, d)) idx.push(b, c, d); continue;
       }
@@ -283,7 +284,7 @@ diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0
   }
   // update 91: the dungeon in the mountain behind the skull (skulldungeon.js) - its rooms, the shelter in the eye
   buildDungeon() {
-    this.dungeon = new SkullDungeon(this);
+    this.dungeon = new SkullDungeon(this); this.dungeon.cave = new SkullCave(this, this.dungeon); this.dungeon.finishTorches();   /* update 93: the deep under the knight */
     this.eyePos = this.dungeon.eyePos; this.mouthPos = this.dungeon.mouthPos;
   }
   floorAt(x, z, y) { return this.dungeon ? this.dungeon.floorAt(x, z, y) : null; }
@@ -439,8 +440,8 @@ diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0
     const pick = sel && (sel.id === "pickaxe" || sel.id === "et_pickaxe" || sel.id === "fossil_pickaxe") ? sel.id : null;
     for (const s of this.stones) { if (s.left <= 0 || Math.hypot(p.pos.x - s.x, p.pos.z - s.z) > 3.4) continue; if (pick) consider(s.x, s.z, s.y, `${this.mining && this.mining.s === s ? S.mining.replace("%n", Math.round(100 * this.mining.t / this.mining.need)) : S.minePrompt} [${STR.interact}]`, () => this.mineStart(s, pick)); else consider(s.x, s.z, s.y, S.needPick, () => { g.ui.toast(S.needPick); g.audio.sDeny(); }); }
     for (const d of this.digs) { if (d.dugDay === g.dayNum || Math.hypot(p.pos.x - d.x, p.pos.z - d.z) > 3.0) continue; if (sel && sel.id === "spade") consider(d.x, d.z, 0, `${this.digging && this.digging.d === d ? S.digging.replace("%n", Math.round(100 * this.digging.t / this.digging.need)) : S.digPrompt} [${STR.interact}]`, () => this.digStart(d)); else consider(d.x, d.z, 0, S.needSpade, () => { g.ui.toast(S.needSpade); g.audio.sDeny(); }); }
-    // the climb: two anchors, held and selected, at the foot of the skull below its eye
-    if (this.eyePos && this.skullMesh) { const SC = K().skullCave; const d = Math.hypot(p.pos.x - this.eyePos.x, p.pos.z - this.eyePos.z); const anchors = inv.slots.reduce((n, s) => n + (s && s.id === "climbing_anchor" ? s.count : 0), 0); const ok = sel && sel.id === "climbing_anchor" && anchors >= CFG.climbAnchorsNeeded; if (d < SC.climbR && p.pos.y < 4) consider(p.pos.x, p.pos.z, p.pos.y, ok ? `${S.climb} [${STR.interact}]` : S.climbNeed, () => { if (!ok) { g.ui.toast(S.climbNeed); g.audio.sDeny(); return; } this.climbToEye(); }); }
+    if (this.dungeon) { this.dungeon.interact(consider, p); }   /* update 93 */ /* the climb: two anchors, held and selected, at the foot of the skull below its eye */
+    if (this.eyePos && this.skullMesh) { const SC = K().skullCave; const cf = this.dungeon.climbFoot || [this.eyePos.x, 0, this.eyePos.z], d = Math.hypot(p.pos.x - cf[0], p.pos.z - cf[2]); const anchors = inv.slots.reduce((n, s) => n + (s && s.id === "climbing_anchor" ? s.count : 0), 0); const ok = sel && sel.id === "climbing_anchor" && anchors >= CFG.climbAnchorsNeeded; if (d < SC.climbR && p.pos.y < 4) consider(p.pos.x, p.pos.z, p.pos.y, ok ? `${S.climb} [${STR.interact}]` : S.climbNeed, () => { if (!ok) { g.ui.toast(S.climbNeed); g.audio.sDeny(); return; } this.climbToEye(); }); }
   }
   async climbToEye() { const g = this.g, p = g.player; g.menuOpen = true; await g.ui.fade(true, 700); p.pos.set(this.eyePos.x, this.eyePos.y + 0.2, this.eyePos.z); p.vel.set(0, 0, 0); g.ui.toast(STR.skull.climbed); await g.ui.fade(false, 600); g.menuOpen = false; }
   mineStart(s, pickId) { if (this.mining && this.mining.s === s) return; const S = K(); this.mining = { s, pick: pickId, t: 0, need: pickId === "fossil_pickaxe" ? S.mineTime / 2 : pickId === "et_pickaxe" ? S.mineTime * 0.7 : S.mineTime, swingT: 0 }; }
@@ -587,7 +588,7 @@ diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0
     const g = this.g, p = g.player, K2 = K();
     this.t += dt;
     if (g.dayNum !== this.day) { this.day = g.dayNum; for (const s of this.stones) if (s.left <= 0 && g.dayNum > s.emptyDay) { s.left = 1; if (s.mesh && s.scale0) s.mesh.scale.copy(s.scale0); } for (const d of this.digs) d.mesh.scale.y = 1; for (const d of this.dens) if (d.taken && g.dayNum >= d.giftDay + K2.giftRefillDays) d.taken = false; }
-    this.updateHolds(dt);
+    this.updateHolds(dt); if (this.dungeon) this.dungeon.update(dt);   /* update 93: the torches, the pickaxe's morning, the deep */
     if (this.shafts) { const k = Math.max(0, 1 - (this.w.nightK || 0) * 1.4); for (const m of this.shafts) m.visible = k > 0.05; if (this.shafts.length) this.shafts[0].material.opacity = 0.05 * k; }   /* update 89: no sun, no shafts */
     // bones and boulders beyond the fog are not drawn (the frustum alone leaves hundreds of scans in the draw list)
     this.cullT = (this.cullT || 0) - dt;
@@ -623,37 +624,42 @@ diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0
     if (!this.mapCache[key]) this.mapCache[key] = this.bakeMap(mini, pad);
     c.drawImage(this.mapCache[key], tx(B.x0 - pad), ty(B.z0 - pad), (B.x1 - B.x0 + 2 * pad) * s, (B.z1 - B.z0 + 2 * pad) * s);
   }
+  // update 93: the valley DRAWN, in the hand the rest of the map is drawn in (the city's mountain: a massif with an inked
+  // edge, lighter toward its top, ridge lines running out of it). v91 was a relief render of the heightfield - "so textured,
+  // it looks terrible"; before that, grey cells - "made with paint". Now: flat pale sand; every hill a small inked massif;
+  // the ridges and the wall along the edge as inked ranges with a crest line; the passes left open; the giants' bones as
+  // pale marks. Drawn once into a canvas (2 m a pixel), then only blitted.
   bakeMap(mini, pad) {
-    const S = K(), P = S.poly, B = this.bounds(), G = 4, nx = Math.ceil((B.x1 - B.x0 + 2 * pad) / G), nz = Math.ceil((B.z1 - B.z0 + 2 * pad) / G), X0 = B.x0 - pad, Z0 = B.z0 - pad;
-    if (!this.mapH) { const Hh = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) Hh[j * nx + i] = skullH(X0 + (i + 0.5) * G, Z0 + (j + 0.5) * G); this.mapH = Hh; }
-    const Hh = this.mapH, small = document.createElement("canvas"); small.width = nx; small.height = nz;
-    const sc = small.getContext("2d"), img = sc.createImageData(nx, nz), D = img.data;
-    const sm = (a, b2, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b2 - a))); return t * t * (3 - 2 * t); };
-    const hash = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const k = j * nx + i, h = Hh[k], hl = Hh[j * nx + Math.max(0, i - 1)], hr = Hh[j * nx + Math.min(nx - 1, i + 1)], hu = Hh[Math.max(0, j - 1) * nx + i], hd = Hh[Math.min(nz - 1, j + 1) * nx + i];
-      const gx = (hr - hl) / (2 * G), gz = (hd - hu) / (2 * G);
-      const lit = Math.max(-1, Math.min(1, -(gx * 0.7 + gz * 0.7) * 1.25));          // the sun in the north-west: slopes facing it light, the far sides in shade
-      const rock = sm(0.4, 3.2, h), hk = Math.min(1, h / 40), n = hash(i, j) - 0.5;
-      // sand: a warm pale bone-sand; rock: grey-brown, darker with height
-      let r = 214 + n * 9, g2 = 204 + n * 9, b2 = 176 + n * 8;
-      const rr = 126 - 44 * hk, rg = 119 - 42 * hk, rb = 106 - 38 * hk, sh = 1 + lit * 0.42;
-      r = r * (1 - rock) + rr * sh * rock; g2 = g2 * (1 - rock) + rg * sh * rock; b2 = b2 * (1 - rock) + rb * sh * rock;
-      if (rock < 0.5 && h > 0.05) { r *= 0.96; g2 *= 0.96; b2 *= 0.96; }
-      D[k * 4] = r; D[k * 4 + 1] = g2; D[k * 4 + 2] = b2; D[k * 4 + 3] = mini ? 235 : 255;
+    const S = K(), P = S.poly, B = this.bounds(), mpp = 2, X0 = B.x0 - pad, Z0 = B.z0 - pad;
+    const cv = document.createElement("canvas"); cv.width = Math.ceil((B.x1 - B.x0 + 2 * pad) / mpp); cv.height = Math.ceil((B.z1 - B.z0 + 2 * pad) / mpp);
+    const c = cv.getContext("2d"), tx = (x) => (x - X0) / mpp, ty = (z) => (z - Z0) / mpp, k = 1 / mpp;
+    const INK = "#3a3226", SAND = mini ? "rgba(217,206,178,.93)" : "#d9ceb2", LIGHT = "#b3ab9c", MID = "#8a8376", DARK = "#5c564d";
+    let seed = 4177; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    c.save(); c.beginPath(); P.forEach(([x, z], i) => i ? c.lineTo(tx(x), ty(z)) : c.moveTo(tx(x), ty(z))); c.closePath(); c.clip();
+    c.fillStyle = SAND; c.fillRect(0, 0, cv.width, cv.height);
+    if (!mini) { c.fillStyle = "rgba(96,84,62,.28)"; for (let n = 0; n < 900; n++) { const x = B.x0 + rnd() * (B.x1 - B.x0), z = B.z0 + rnd() * (B.z1 - B.z0); c.fillRect(tx(x), ty(z), 1, 1); } }   // a little stipple: sand
+    // a range: an inked band along a line, shaded in three widths, with its crest
+    const range = (pts, w) => { c.lineJoin = "round"; c.lineCap = "round"; const line = () => { c.beginPath(); pts.forEach(([x, z], i) => i ? c.lineTo(tx(x), ty(z)) : c.moveTo(tx(x), ty(z))); };
+      for (const [col, f] of [[INK, 1.66 * w * k + 2.2], [DARK, 1.66 * w * k], [MID, 1.1 * w * k], [LIGHT, 0.5 * w * k]]) { line(); c.strokeStyle = col; c.lineWidth = f; c.stroke(); }
+      if (!mini) { line(); c.strokeStyle = "rgba(58,50,38,.8)"; c.lineWidth = 1; c.setLineDash([5, 3]); c.stroke(); c.setLineDash([]); } };
+    { const wall = []; for (let i = S.edgeN; i <= S.edgeN + 2; i++) wall.push(P[i]); if (S.edgeWall) range(wall, S.edgeWall.w * 0.62); }
+    { const edge = []; for (let i = 0; i <= S.edgeN; i++) edge.push(P[i]); const a0 = edge[0], a1 = edge[1], L = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) || 1, st = S.edgeStart || 0; edge[0] = [a0[0] + (a1[0] - a0[0]) / L * st, a0[1] + (a1[1] - a0[1]) / L * st]; range(edge, S.edgeRidge.w * 0.6); }
+    for (const line of S.ridges) range(line, S.ridgeW * 0.62);
+    // a massif: an irregular inked shape, lighter toward its top, with ridge lines
+    for (const [hx, hz, r, h, a] of skullHills()) {
+      const px = tx(hx), py = ty(hz), R = r * 0.8 * k, pts = []; for (let i = 0; i <= 40; i++) { const th = i / 40 * Math.PI * 2, rr = 0.93 + 0.06 * Math.sin(3 * th + hx) + 0.04 * Math.sin(7 * th + hz), u = Math.cos(th) * R * 1.35 * rr, v = Math.sin(th) * R * rr; pts.push([px + u * Math.cos(a) - v * Math.sin(a), py + u * Math.sin(a) + v * Math.cos(a)]); }
+      c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath();
+      const lift = Math.min(1, h / 40), gr = c.createRadialGradient(px - R * 0.2, py - R * 0.2, R * 0.05, px, py, R * 1.3); gr.addColorStop(0, lift > 0.6 ? "#c2baaa" : LIGHT); gr.addColorStop(0.5, MID); gr.addColorStop(1, DARK); c.fillStyle = gr; c.fill();
+      c.strokeStyle = INK; c.lineWidth = mini ? 0.9 : 1.2; c.stroke();
+      if (!mini && R > 5) { c.strokeStyle = "rgba(58,50,38,.7)"; c.lineWidth = 0.9; const n = 3 + Math.floor(rnd() * 3), a0 = rnd() * 6.28; for (let i = 0; i < n; i++) { const th = a0 + i / n * Math.PI * 2 + (rnd() - 0.5) * 0.5, L = R * (0.55 + rnd() * 0.3); c.beginPath(); c.moveTo(px - R * 0.1, py - R * 0.1); c.quadraticCurveTo(px + Math.cos(th) * L * 0.5 + (rnd() - 0.5) * 3, py + Math.sin(th) * L * 0.5 + (rnd() - 0.5) * 3, px + Math.cos(th) * L * 1.2, py + Math.sin(th) * L); c.stroke(); } }
     }
-    sc.putImageData(img, 0, 0);
-    const up = 2, cv = document.createElement("canvas"); cv.width = nx * up; cv.height = nz * up;
-    const c = cv.getContext("2d"), tx = (x) => (x - X0) / G * up, ty = (z) => (z - Z0) / G * up;
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(small, 0, 0, cv.width, cv.height);
-    if (!mini) {   // the giants' bones as pale flecks on the sand
-      for (const o of this.bones || []) { if (!this.inside(o.x, o.z)) continue; const px = tx(o.x), py = ty(o.z); c.fillStyle = "rgba(246,241,226,.9)"; c.strokeStyle = "rgba(70,62,50,.55)"; c.lineWidth = 0.7; c.beginPath(); c.arc(px, py, o.h < 5 ? 0.9 : Math.min(3.2, 1.2 + o.h * 0.06), 0, 6.28); c.fill(); if (o.h >= 5) c.stroke(); }
-    }
-    // the feathered edge: keep the picture inside the valley's line, fading over a dozen metres
-    c.globalCompositeOperation = "destination-in";
-    if ("filter" in c) c.filter = "blur(" + (mini ? 2.5 : 3.5) + "px)";
-    c.fillStyle = "#000"; c.beginPath(); P.forEach(([x, z], i) => i ? c.lineTo(tx(x), ty(z)) : c.moveTo(tx(x), ty(z))); c.closePath(); c.fill();
-    c.globalCompositeOperation = "source-over"; if ("filter" in c) c.filter = "none";
+    // the passes cut through the rock, and the level places, are sand again
+    c.strokeStyle = SAND; c.lineCap = "butt"; c.lineWidth = Math.max(2, S.tunnelHw * 2 * k); for (const [p, q] of skullTunnels()) { c.beginPath(); c.moveTo(tx(p[0]), ty(p[1])); c.lineTo(tx(q[0]), ty(q[1])); c.stroke(); }
+    c.fillStyle = SAND; for (const [fx, fz, fr] of S.flats) { c.beginPath(); c.arc(tx(fx), ty(fz), (fr + 6) * k, 0, 6.3); c.fill(); }
+    if (S.gorge) { c.strokeStyle = SAND; c.lineWidth = S.gorge.hw * 2 * k; c.beginPath(); S.gorge.pts.forEach(([x, z], i) => i ? c.lineTo(tx(x), ty(z)) : c.moveTo(tx(x), ty(z))); c.stroke(); }
+    // the giants' bones: pale marks with an ink edge
+    if (!mini) for (const o of this.bones || []) { if (!this.inside(o.x, o.z)) continue; const px = tx(o.x), py = ty(o.z); c.fillStyle = "#f4efe2"; c.strokeStyle = "rgba(58,50,38,.7)"; c.lineWidth = 0.7; c.beginPath(); c.arc(px, py, o.h < 5 ? 0.8 : Math.min(2.6, 1.1 + o.h * 0.05), 0, 6.3); c.fill(); if (o.h >= 5) c.stroke(); }
+    c.restore();
     return cv;
   }
   paintGlyphs(c, tx, ty, s, disc) {

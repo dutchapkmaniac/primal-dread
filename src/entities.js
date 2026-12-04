@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=92";
-import { inFarm, inPasture } from "./farm.js?v=92";
-import { STR } from "../strings.js?v=92";
-import { icons } from "./items.js?v=92";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=92";
+import { CFG } from "./config.js?v=93";
+import { inFarm, inPasture } from "./farm.js?v=93";
+import { STR } from "../strings.js?v=93";
+import { icons } from "./items.js?v=93";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=93";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,7 +16,7 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside, skullH } from "./skull_shape.js?v=92";   // update 81
+import { skullInside, skullH } from "./skull_shape.js?v=93";   // update 81
 const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri"]);
 export class Creature {
   constructor(type, asset, x, z, ctx, opts = {}) {
@@ -712,7 +712,7 @@ export class Creature {
     this.group.position.set(this.pos.x, groundY, this.pos.z);
     if (this.liftY) this.group.position.y += this.liftY;   // update 35: Elisia rising away
     if (this.hover) this.group.position.y += this.hover;   // update 69: the flyers
-    this.group.rotation.y = this.yaw + (CFG.modelYaw[this.type] || 0);
+    this.group.rotation.y = this.yaw + (CFG.modelYaw[this.type] || 0) + (this.majunga ? Math.PI : 0);   /* update 93: the Majungasaurus's scan and rig are as in v90; this half turn is what makes it walk head first */
 
     // drive the animation layer
     if (this.anim) {

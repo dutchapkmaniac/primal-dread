@@ -2,7 +2,7 @@
 // (who may cross the line), map.js and skull.js (the valley itself). Nothing here imports the world, so nothing cycles.
 // The valley is a wasteland of rock: the cliff ridge along the user's red line, a mountain wall along the map's edge,
 // the drawn ridges, and a seeded field of rocky hills between them, with tunnels bored through the biggest.
-import { CFG } from "./config.js?v=92";
+import { CFG } from "./config.js?v=93";
 
 // update 85: the first 60 m of the Bone Mentor's tunnel lie in the wall's rising foot. Where the rock's surface would cut
 // through the tube (lower than its roof) it is pushed a metre under the tube's floor instead - inside the skull mouth that
@@ -40,8 +40,7 @@ function dungeonCut(x, z, h) {
   const C = CFG.skull.skullCave; if (Math.abs(x - C.x) > 75 || Math.abs(z - C.z) > 75) return h;
   const Dn = CFG.skull.dungeon, [lx, lz] = skullToLocal(x, z), q = Dn.cut;
   if (lx > q[0] && lx < q[1] && lz > q[2] && lz < q[3]) return 0;
-  { const u = lx / Dn.hull[0], v = (lz - Dn.hull[2]) / Dn.hull[1]; if (u * u + v * v < 1) return 0; }
-  for (const r of Dn.rects) if (r.flat && lx > r.x[0] - 3 && lx < r.x[1] + 3 && lz > r.z[0] - 3 && lz < r.z[1] + 3) return 0;
+  const T = Dn.top; if (T) { const row = T.rows[Math.round((lz - T.z0) / T.step)], t = row && row[Math.round((lx - T.x0) / T.step)]; if (t >= 18) return Math.min(h, t - 2); }   /* under the skull: just below its own surface */
   return h;
 }
 
