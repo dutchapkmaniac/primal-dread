@@ -1,28 +1,28 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=93";
-import { STR } from "../strings.js?v=93";
+import { CFG, ASSET_V } from "./config.js?v=94";
+import { STR } from "../strings.js?v=94";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=93";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=93";
-import { Forest } from "./forest.js?v=93";   // update 69
-import { Potions } from "./potions.js?v=93";   // update 73
-import { Volcano } from "./volcano.js?v=93";   // update 74
-import { HiddenForest } from "./hidden.js?v=93";
-import { SkullValley } from "./skull.js?v=93";   // update 81
-import { BoneTunnel } from "./bonetunnel.js?v=93";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=93";
-import { AudioMan } from "./audio.js?v=93";
-import { UI } from "./ui.js?v=93";
-import { World } from "./world.js?v=93";
-import { Player } from "./player.js?v=93";
-import { Creature, ItemDrop } from "./entities.js?v=93";
-import { GameMap } from "./map.js?v=93";
-import { FarmGame } from "./farmgame.js?v=93";
-import { ElisiaSystem } from "./elisia.js?v=93";   // update 35
-import { DesertSystem } from "./desert.js?v=93";
-import { PortalSystem } from "./portals.js?v=93";
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=93";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=94";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=94";
+import { Forest } from "./forest.js?v=94";   // update 69
+import { Potions } from "./potions.js?v=94";   // update 73
+import { Volcano } from "./volcano.js?v=94";   // update 74
+import { HiddenForest } from "./hidden.js?v=94";
+import { SkullValley } from "./skull.js?v=94";   // update 81
+import { BoneTunnel } from "./bonetunnel.js?v=94";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=94";
+import { AudioMan } from "./audio.js?v=94";
+import { UI } from "./ui.js?v=94";
+import { World } from "./world.js?v=94";
+import { Player } from "./player.js?v=94";
+import { Creature, ItemDrop } from "./entities.js?v=94";
+import { GameMap } from "./map.js?v=94";
+import { FarmGame } from "./farmgame.js?v=94";
+import { ElisiaSystem } from "./elisia.js?v=94";   // update 35
+import { DesertSystem } from "./desert.js?v=94";
+import { PortalSystem } from "./portals.js?v=94";
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=94";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -389,7 +389,8 @@ class Game {
     this.volcano = new Volcano(this);   // update 74: the crater, ember leaf, the silver mine, the furnace, the evil dagger
     this.hidden = new HiddenForest(this);   // update 75: the hidden forest
     this.skull = new SkullValley(this);     // update 81: Skull Valley (its ground, bones, tunnels, camp, dens and chests)
-    this.bone = new BoneTunnel(this);       // update 82: the Bone Mentor's tunnel under the east wall   // update 69: hills are the world's; the rest of the forest's new life lives here
+    this.bone = new BoneTunnel(this);       // update 82: the Bone Mentor's tunnel under the east wall
+    { const bt = this.bone, dg = this.skull && this.skull.dungeon; this.liftedColliders = this.world.liftSurfaceColliders((x, z, r) => { const a = bt.under(x, z, r); return a !== null ? a : dg ? dg.under(x, z) : null; }); }   /* update 94 */   // update 69: hills are the world's; the rest of the forest's new life lives here
     this.world.city = this.city;            // update 39: the city's floors, walls and mountain join the world's ground
     this.portals.build();                   // update 37: the portals stand once the ground exists
     this.world.fogMult = presetFx.fog;      // preset draw distance, from boot
@@ -2948,7 +2949,8 @@ class Game {
     // update 39: the city has its own music inside its walls
     const inCity = this.city && this.city.inside(this.player.pos.x, this.player.pos.z, this.player.pos.y);
     const inHidden = this.hidden && this.hidden.active && this.audio.buf.hidden;   // update 75: the hidden forest's own track (assets/audio/a_hidden.m4a)
-    this.audio.music(inHidden ? "hidden" : elisiaOut && this.audio.buf.elisiaChase ? "elisiaChase" : danger ? "chase" : (inCity && this.audio.buf.eternius) ? "eternius" : "ambient");
+    const boneM = this.bone && this.bone.music ? this.bone.music(this.player) : null;   /* update 94 */
+    this.audio.music(boneM && this.audio.buf[boneM] ? boneM : inHidden ? "hidden" : elisiaOut && this.audio.buf.elisiaChase ? "elisiaChase" : danger ? "chase" : (inCity && this.audio.buf.eternius) ? "eternius" : "ambient");
   }
 
   spawnDrop(id, n, x, z, y, ttl = 0, opts) {

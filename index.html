@@ -115,6 +115,9 @@ canvas{display:block}
 .screen button:disabled{cursor:default}
 .knav{outline:2px solid #e8c07a !important;outline-offset:2px;filter:brightness(1.18)}
 .screen .sub{font-size:12px;color:#68705c;margin-top:12px}
+.dlgHead{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:#c07a34;text-align:left;margin:16px 2px 6px;border-bottom:1px solid rgba(192,122,52,.35);padding-bottom:4px}
+.dlgGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dlgGrid.one{grid-template-columns:1fr}
+.screen .dlgGrid button{margin:0;width:100%;font-size:13px;padding:11px 10px;letter-spacing:.2px}
 .ctrlRow{display:flex;justify-content:space-between;gap:14px;padding:5.5px 2px;border-bottom:1px solid #242a20;
   font-size:13px;color:#b8c0ac;text-align:left;align-items:center}
 .ctrlRow .kk{white-space:nowrap}
@@ -191,7 +194,7 @@ body.touch #bars{left:70px}
   <div id="clock" class="glass"><div class="day"></div><div class="tod"></div></div>
   <div id="drunk" class="glass"></div>
   <div id="helper" class="glass"></div>
-  <div id="miniWrap"><img id="compass" src="./assets/ui_compass.png?v=93" alt="compass"><canvas id="minimap" width="158" height="158"></canvas></div>
+  <div id="miniWrap"><img id="compass" src="./assets/ui_compass.png?v=94" alt="compass"><canvas id="minimap" width="158" height="158"></canvas></div>
   <div id="goal" class="glass"></div>
   <div id="hunt"><div class="nm"></div><div class="tr"><i></i></div></div>
   <div id="hunt2"><div class="nm"></div><div class="tr"><i></i></div></div>
@@ -227,8 +230,8 @@ addEventListener("error", (e) => window.__errs.push((e.message || "?") + " @ " +
 addEventListener("unhandledrejection", (e) => window.__errs.push("rejection: " + String((e.reason && (e.reason.stack || e.reason.message)) || e.reason)));
 </script>
 <script type="importmap">
-{"imports":{"three":"./vendor/three.module.js?v=93","three/addons/loaders/GLTFLoader.js":"./vendor/GLTFLoader.js?v=93","three/addons/utils/BufferGeometryUtils.js":"./vendor/BufferGeometryUtils.js?v=93","three/addons/utils/SkeletonUtils.js":"./vendor/SkeletonUtils.js?v=93"}}
+{"imports":{"three":"./vendor/three.module.js?v=94","three/addons/loaders/GLTFLoader.js":"./vendor/GLTFLoader.js?v=94","three/addons/utils/BufferGeometryUtils.js":"./vendor/BufferGeometryUtils.js?v=94","three/addons/utils/SkeletonUtils.js":"./vendor/SkeletonUtils.js?v=94"}}
 </script>
-<script type="module" src="./src/main.js?v=93"></script>
+<script type="module" src="./src/main.js?v=94"></script>
 </body>
 </html>

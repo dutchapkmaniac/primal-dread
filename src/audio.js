@@ -1,4 +1,4 @@
-import { CFG } from "./config.js?v=93";
+import { CFG } from "./config.js?v=94";
 
 // Generated clips (manifest ids) + procedural WebAudio synth for the small
 // feedback sounds. Mix per the audio reference: music quiet under sfx,
@@ -47,6 +47,8 @@ const GEN = {
   elisiaChase: "./assets/audio/a_elisia_chase.m4a",              // update 38: her own chase music
   eternius: "./assets/audio/a_eternius.m4a",                     // update 39: the golden city's theme
   hidden: "./assets/audio/a_hidden.m4a",                         // update 75: the hidden forest's own track (drop the file in; silent until then)
+  boneAmbient: "./assets/audio/a_bone_ambient.mp3",              // update 94: the lit part of the Bone Mentor's tunnel
+  boneBattle: "./assets/audio/a_bone_battle.mp3",                // update 94: when he has seen you
   teleport: "./assets/audio/sfx_teleport.mp3",                   // update 38: a portal takes you
 };
 

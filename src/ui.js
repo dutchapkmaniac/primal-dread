@@ -1,6 +1,6 @@
-import { STR } from "../strings.js?v=93";
-import { CFG } from "./config.js?v=93";
-import { iconUrl } from "./items.js?v=93";
+import { STR } from "../strings.js?v=94";
+import { CFG } from "./config.js?v=94";
+import { iconUrl } from "./items.js?v=94";
 
 const $ = (s) => document.querySelector(s);
 
@@ -555,7 +555,14 @@ export class UI {
     }
     const fwd = ["ArrowDown", "ArrowRight", "KeyS", "KeyD"].includes(e.code);
     const back = ["ArrowUp", "ArrowLeft", "KeyW", "KeyA"].includes(e.code);
-    if (fwd || back) {
+    if ((fwd || back) && $("#screen")?.querySelector(".dlgGrid")) {   /* update 94: a dialogue laid out in columns - left/right along the row, up/down to the nearest button above or below */
+      const dx = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[e.code] || 0, dy = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code] || 0;
+      const R = this.navEls.map((el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height }; }), c = R[this.navIdx] || R[0]; let best = -1, bs = 1e9;
+      R.forEach((r, i) => { if (i === this.navIdx) return; const ax = r.x - c.x, ay = r.y - c.y; let s2; if (dx) { if (ax * dx < 4 || Math.abs(ay) > c.h * 0.6) return; s2 = Math.abs(ax); } else { if (ay * dy < 4) return; s2 = Math.abs(ay) * 4 + Math.abs(ax); } if (s2 < bs) { bs = s2; best = i; } });
+      if (best < 0 && dy) best = dy > 0 ? 0 : this.navEls.length - 1;   /* off the bottom comes round to the top */
+      if (best >= 0) { this.navIdx = best; this.paintNav(); this.navEls[this.navIdx].scrollIntoView({ block: "nearest" }); }
+      e.preventDefault();
+    } else if (fwd || back) {
       // update 42: inside a shop grid, up and down move by a whole row
       const vert = ["ArrowDown", "KeyS"].includes(e.code) ? 1 : ["ArrowUp", "KeyW"].includes(e.code) ? -1 : 0;
       let next = -1;

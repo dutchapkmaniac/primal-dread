@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=93";
-import { STR } from "../strings.js?v=93";
-import { Inventory } from "./items.js?v=93";
+import { CFG } from "./config.js?v=94";
+import { STR } from "../strings.js?v=94";
+import { Inventory } from "./items.js?v=94";
 
 export class Player {
   constructor(camera, ctx) {
@@ -244,6 +244,8 @@ export class Player {
     let nx = this.pos.x + this.vel.x * dt;
     let nz = this.pos.z + this.vel.z * dt;
     const c = w.collide(nx, nz, P.radius, this.pos.y, P.height);
+    /* update 94: the Great Skull's crown is a wall from the side (you walked into the skull from the mountain beside it) */
+    if (w.skullWall && this.pos.y > 13 && w.skullWall(c.x, c.z, this.pos.y) && !w.skullWall(this.pos.x, this.pos.z, this.pos.y)) { c.x = this.pos.x; c.z = this.pos.z; this.vel.x = 0; this.vel.z = 0; }
     this.pos.x = c.x; this.pos.z = c.z;
     // walking off the platform edge: fall, not teleport — groundHeight handles it next frame
 

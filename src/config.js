@@ -3,7 +3,7 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=93";
+export const ASSET_V = "?v=94";
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -901,15 +901,17 @@ export const CFG = {
         { id: "eye", x: [-10, -1], z: [-2, 10], y: 14.6, ceil: 20, novis: true },   /* the shelter: its bone shell is built in skulldungeon.buildEye */
       ],
       wells: [[0, 3, -38, -31]],   /* the stairwell in the hall's floor, under the knight: [x0, x1, z0, z1] */
-      knight: { wall: 1.6, h: 3.1, open: 1.5 },   /* his stone base: wall thickness, height, and how much of the stair's mouth is open to the hall */
+      knight: { kerb: 0.58, post: 1.3, plinth: 1.0, turn: 0, stone: [95, 99, 84] },   /* his stone base: wall thickness, height, and how much of the stair's mouth is open to the hall */
       /* wall torches (the lanterns are gone): [x, y, z, wall normal x, wall normal z] */
       torches: [[-0.95, 2.3, 2, 1, 0], [2.95, 2.3, -11, -1, 0], [-9.95, 3.2, -29, 1, 0], [11.95, 3.2, -27, -1, 0], [11.95, 3.2, -39, -1, 0], [-5, 3.2, -43.95, 0, 1], [8, 3.2, -43.95, 0, 1], [7, 3.2, -22.05, 0, -1], [-6, 3.2, -22.05, 0, -1],
         [-13, 2.5, -42.95, 0, 1], [-15.95, 6.3, -29, 1, 0], [-15.95, 10.3, -17, 1, 0], [-11.95, 10.4, -10, 1, 0], [-8, 10.4, -18.95, 0, 1], [-4.05, 13.6, -9, -1, 0]],
       chest: [-10.6, -5.2, 8], veins: [[-7.5, -41.5, 0.06], [9.5, -25, 0.06], [-10.9, -17.6, 8]], piles: [[9.5, -41], [-7.5, -24.5], [10, -31], [-10.9, -10.5, 8]],
-      pick: [11.1, -42.9],   /* the pickaxe that stands in the hall's corner every morning */
+      pick: [-9.5, -33, -Math.PI / 2],   /* update 94: the pickaxe of every morning leans on the hall's WEST wall, half way between the bone heap by the door and the opening to the stairs (the user's picture; it stood in the far east corner) */
       /* the shelter: an ellipsoid room of bone (centre x/z, floor y, the centre's height over the floor cy, half-axes r) behind the left socket,
          and its one round window bored through the back of the socket (centre height over the floor, radius, how far out the bore runs) */
-      eye: { x: -5.5, z: 2.0, y: 14.6, cy: 1.8, r: [4.4, 3.2, 4.4], win: { y: 2.0, r: 2.0, zMax: 10.6 } },
+      eye: { x: -5.5, z: 2.0, y: 14.6, cy: 1.8, r: [4.4, 3.2, 4.4], win: { y: 2.0, r: 2.0, zMax: 10.6,
+        /* update 94: the socket's own outline, 72 radii round the window's centre (0 = east, counter-clockwise seen from inside the skull's own frame), read off the scan */
+        shape: { k: 0.93, r: [2.9,2.9,2.85,2.85,2.85,2.9,2.85,2.8,2.75,2.7,2.6,2.5,2.45,2.4,2.4,2.35,2.35,2.35,2.35,2.35,2.4,2.45,2.45,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.55,2.45,2.4,2.35,2.35,2.3,2.25,2.2,2.2,2.2,2.3,2.2,2.25,2.3,2.35,2.4,2.5,2.6,2.65,2.45,2.3,2.2,2.15,2.1,2.05,2.1,2.05,2.05,2.1,2.1,2.1,2.15,2.15,2.25,2.3,2.4,2.55,2.7,2.85,2.85] } } },
     },
     /* update 93 (prompt 40d): THE DEEP under the Great Skull - see skullcave.js. All in the skull's own metres (x across, z out of the mouth), y up.
        rooms: [name, x, z, half-width, half-depth, floor height, roof height over the floor]; links: [room a, room b, half-width of the passage] */
@@ -925,7 +927,8 @@ export const CFG = {
       chestRooms: [5, 4, 1, 3],   /* one treasure chest in each of these hollows */
       palms: [[2, 7], [1, 3], [0, 2], [4, 2]],   /* pinanga palms: [room, how many] */
       herd: [[2, 2], [1, 2], [4, 1], [3, 1]],   /* six brown Koreanosaurus: [room, how many]; Rico (grey) starts in the first hollow */
-      ricanda: { room: 3, dx: -6, dz: -4 },
+      ricanda: { room: 3, dx: -6, dz: -4, fire: 4, meat: 5,   /* update 94: her fire is four times a camp fire; five pieces of meat and she heals you */
+        home: { x: [-4.5, 4.5], d: 4.2, paint: { w: 9, y: [2, 6], du: -0.9 } } },   /* her straw bed: 9 m along the back wall behind her, 4.2 m deep; her drawings: 9 m wide on that wall, 2 to 6 m up */
       koro: { fleeR: 13, run: 6.5, walk: 1.25, ricoR: 20, roam: 28 },   /* run within fleeR and it bolts; Rico comes to you inside ricoR */
       lickHeal: 20, giftMinWeight: 4,   /* a fed Koreanosaurus: +20 health and one roll on the chest table without its rarest entries */
     },

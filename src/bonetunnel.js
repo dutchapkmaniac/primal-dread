@@ -7,13 +7,13 @@
 // mouth; lose him there or behind the arches and the lanterns go back to orange. Past him: the amber mine and the great
 // chest, once a day. Giant garlic bread lies at the mouth (he likes it).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=93";
-import { STR } from "../strings.js?v=93";
-import { pickWeighted } from "./rng.js?v=93";
-import { ClipAnimator } from "./skeletal.js?v=93";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=93";   /* update 85: a living driver for rest-pose Meshy rigs */
+import { CFG } from "./config.js?v=94";
+import { STR } from "../strings.js?v=94";
+import { pickWeighted } from "./rng.js?v=94";
+import { ClipAnimator } from "./skeletal.js?v=94";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=94";   /* update 85: a living driver for rest-pose Meshy rigs */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=93";   /* update 91 */
+import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=94";   /* update 91 */
 const BLACK = new THREE.Color(0x000000);
 
 const B = () => CFG.bone;
@@ -36,6 +36,7 @@ export class BoneTunnel {
     this.buildPrisoners();
     this.buildMentor();
     this.buildDeep();
+    { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q of this.pts) { a = Math.min(a, q.x); b = Math.max(b, q.x); c = Math.min(c, q.z); d = Math.max(d, q.z); } this.bb = [a, b, c, d]; }
     this.w.boneFloor = (x, z, y) => this.floorAt(x, z, y);
     if (!CFG.locations.some((l) => l.id === "bonetunnel")) CFG.locations.push({ id: "bonetunnel", x: C.path[0][0], z: C.path[0][1], r: 18 });
   }
@@ -57,6 +58,10 @@ export class BoneTunnel {
     return { s: bi * this.step + along, lat, y: p.y + (this.tan[bi].y || 0) * along, i: bi };
   }
   inside(x, z, margin = 0) { const q = this.where(x, z); return q.s > -2 && q.s < this.length + 2 && Math.abs(q.lat) < B().halfW + margin; }
+  /* update 94: IN the tunnel means under its roof. The footprint alone made the mountain 40 m over it as dark as the tunnel, and let the Mentor see you up there. */
+  insideP(p, margin = 0) { const q = this.where(p.pos.x, p.pos.z); return q.s > -2 && q.s < this.length + 2 && Math.abs(q.lat) < B().halfW + margin && p.pos.y <= q.y + 9.5; }
+  /* the tunnel's floor under a point of its footprint (null outside): for world.liftSurfaceColliders */
+  under(x, z, r = 0) { if (x < this.bb[0] - 14 || x > this.bb[1] + 14 || z < this.bb[2] - 14 || z > this.bb[3] + 14) return null; const q = this.where(x, z); return q.s > (this.faceS || 0) + 1 && q.s < this.length + 3 && Math.abs(q.lat) < B().halfW + 2 + r ? q.y : null; }
   floorAt(x, z, y) { const q = this.where(x, z); if (q.s < (this.faceS || 0) - 0.2 || q.s > this.length + 1 || Math.abs(q.lat) > B().halfW + 0.6) return null; if (y < q.y - 4 || y > q.y + 9) return null; return q.y; }
   darkHere(x, z) { const q = this.where(x, z); return this.inside(x, z, 2) && q.s < B().darkLen; }
   // ---------------- the tube: a floor ribbon, rock walls, a roof of ribs, colliders ----------------
@@ -183,7 +188,7 @@ export class BoneTunnel {
       // the chains: collar and both wrists to the wall
       const chainMat = new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.9, metalness: 0.4 });
       for (const [hy, off] of [[P.h * 0.86, 0], [P.h * 0.5, 0.9], [P.h * 0.5, -0.9]]) { const wx = p.x + nx * (hw + 0.2) * P.side + t.x * off, wz = p.z + nz * (hw + 0.2) * P.side + t.z * off; const L = Math.hypot(wx - (x + t.x * off * 0.5), wz - (z + t.z * off * 0.5)); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, L, 6), chainMat); c.position.set((x + wx) / 2 + t.x * off * 0.25, p.y + hy, (z + wz) / 2 + t.z * off * 0.25); c.rotation.z = Math.PI / 2; c.rotation.y = Math.atan2(nx, nz) + Math.PI / 2; this.group.add(c); }
-      this.w.addTree(x, z, 1.4, "npc");
+      this.w.addTree(x, z, 1.4, "npc", p.y - 1, p.y + 14);   /* update 94: only down here (it also stood on the mountain above) */
       this.prisoners.push({ k, x, z, y: p.y, yaw, body, anim, h: P.h, name: STR.bone.prisonerNames[k], lines: STR.bone.prisonerLines[k], mood: this.g.rng() < 0.5 ? "calm" : "angry", moodT: 120 + this.g.rng() * 120, atkT: 0, telT: 0, sobT: 3 + this.g.rng() * 6, chainR: C.chainR, s: P.s, side: P.side });
     });
   }
@@ -195,7 +200,7 @@ export class BoneTunnel {
     const body = a ? (rigged ? skeletonClone(a.model) : a.model.clone()) : new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.2, 6, 8), new THREE.MeshStandardMaterial({ color: 0xcfc8b8 }));
     body.position.set(p.x, p.y, p.z); this.group.add(body); if (rigged && restOnly(a.anims)) meshyRig(body, 1);
     this.mentor = { body, anim: rigged && !restOnly(a.anims) ? new ClipAnimator(body, a.anims) : null, pos: new THREE.Vector3(p.x, p.y, p.z), yaw: 0, state: "patrol", target: null, speed: 0, stateT: 0, seeT: 0, lostT: 0, cd: { spear: 4, hands: 7, wall: 6, slam: 2 }, tel: null, phase: 0, idx: 0 };
-    this.w.addTree(p.x, p.z, 1.6, "npc"); this.mentorCollider = this.w.trees ? this.w.trees[this.w.trees.length - 1] : null;
+    this.mentorCollider = null;   /* update 94: his collider never moved with him (w.trees does not exist): an invisible post stood at his first place for ever. Gone. */
   }
   // ---------------- the deep end: amber, the great chest, the bread at the mouth ----------------
   buildDeep() {
@@ -210,7 +215,7 @@ export class BoneTunnel {
       const l = new THREE.PointLight(0xffa040, 1.2, 9, 2); l.position.set(x, p.y + 1.4, z); this.group.add(l);
       this.amber.push({ x, z, y: p.y, mesh: m, light: l, left: 1, day: -99 }); this.w.addTree(x, z, 0.8, "rock", p.y - 1, p.y + 3);
     }
-    { const i = Math.min(this.pts.length - 1, Math.round(C.chestS / this.step)), p = this.pts[i], t = this.tan[i]; const ch = A.sv_chest; if (ch) { const m = ch.model.clone(); m.scale.multiplyScalar(2.4); m.position.set(p.x, p.y, p.z); m.rotation.y = Math.atan2(t.x, t.z) + Math.PI; this.group.add(m); } this.chest = { x: p.x, z: p.z, y: p.y }; this.w.addTree(p.x, p.z, 1.6, "chest"); }
+    { const i = Math.min(this.pts.length - 1, Math.round(C.chestS / this.step)), p = this.pts[i], t = this.tan[i]; const ch = A.sv_chest; if (ch) { const m = ch.model.clone(); m.scale.multiplyScalar(2.4); m.position.set(p.x, p.y, p.z); m.rotation.y = Math.atan2(t.x, t.z) + Math.PI; this.group.add(m); } this.chest = { x: p.x, z: p.z, y: p.y }; this.w.addTree(p.x, p.z, 1.6, "chest", p.y - 1, p.y + 5); }
     {   // update 91: the bread is the loaf itself, lying on the porch's sand (it was a floating icon sunk in the ground)
       const i = Math.min(this.pts.length - 1, Math.round(C.breadS / this.step)), p = this.pts[i], t = this.tan[i], bx = p.x - t.z * 3, bz = p.z + t.x * 3, by = this.w.groundHeight(bx, bz, 6);
       this.breadSpot = { x: bx, z: bz, y: by };
@@ -232,8 +237,10 @@ export class BoneTunnel {
 
   // ---------------- safety and the darkness: the first stretch is black, the rest lantern-lit ----------------
   // update 88: the fog inside is darkness - black and close - not the valley's mist; applied after world.updateEnv each frame
-  applyFog(scene) { const p = this.g.player; if (!scene.fog || !this.inside(p.pos.x, p.pos.z, 1)) return; const q = this.where(p.pos.x, p.pos.z), F = this.faceS || 0; if (q.s < F) return; const t = Math.min(1, (q.s - F) / 24), dark = q.s < B().darkLen, near = dark ? 2 : 9, far = dark ? 24 : 80; scene.fog.color.lerp(BLACK, t); scene.fog.near += (near - scene.fog.near) * t; scene.fog.far += (far - scene.fog.far) * t; if (scene.background && scene.background.isColor) scene.background.lerp(BLACK, t); }
-  envK(p, dayK = 0) { if (!this.inside(p.pos.x, p.pos.z, 1)) return null; const q = this.where(p.pos.x, p.pos.z); const dark = q.s < B().darkLen ? 1.0 : B().litK; const t = Math.max(0, Math.min(1, (q.s - (this.faceS || 0)) / 24)); return dayK + (dark - dayK) * t; }   /* update 85: the day's light reaches 3 m in and dies over the next 24 */
+  applyFog(scene) { const p = this.g.player; if (!scene.fog || !this.insideP(p, 1)) return; const q = this.where(p.pos.x, p.pos.z), F = this.faceS || 0; if (q.s < F) return; const t = Math.min(1, (q.s - F) / 24), dark = q.s < B().darkLen, near = dark ? 2 : 9, far = dark ? 24 : 80; scene.fog.color.lerp(BLACK, t); scene.fog.near += (near - scene.fog.near) * t; scene.fog.far += (far - scene.fog.far) * t; if (scene.background && scene.background.isColor) scene.background.lerp(BLACK, t); }
+  /* update 94: which music the tunnel wants - the battle track from the moment he has seen you, the creeping one in the lit part, nothing in the dark */
+  music(p) { if (!this.insideP(p, 1)) return null; const M = this.mentor; if (M && !M.dead && (M.state === "alert" || M.state === "chase" || M.tel)) return "boneBattle"; return this.where(p.pos.x, p.pos.z).s >= B().darkLen - 6 ? "boneAmbient" : null; }
+  envK(p, dayK = 0) { if (!this.insideP(p, 1)) return null; const q = this.where(p.pos.x, p.pos.z); const dark = q.s < B().darkLen ? 1.0 : B().litK; const t = Math.max(0, Math.min(1, (q.s - (this.faceS || 0)) / 24)); return dayK + (dark - dayK) * t; }   /* update 85: the day's light reaches 3 m in and dies over the next 24 */
   isSafe() { return false; }
 
   // ---------------- interaction ----------------
@@ -269,7 +276,7 @@ export class BoneTunnel {
     const d0 = Math.hypot(p.pos.x - this.pts[0].x, p.pos.z - this.pts[0].z);
     this.group.visible = d0 < 520;
     if (!this.group.visible) return;
-    if (this.shades) { const q = this.where(p.pos.x, p.pos.z), tin = this.inside(p.pos.x, p.pos.z, 1) ? clamp01((q.s - this.faceS) / 24) : 0, vis = tin < 0.97 && d0 < 260; this.shadeMat.opacity = 0.24 * (1 - tin); for (const m of this.shades) m.visible = vis; }   /* update 91 */
+    if (this.shades) { const q = this.where(p.pos.x, p.pos.z), tin = this.insideP(p, 1) ? clamp01((q.s - this.faceS) / 24) : 0, vis = tin < 0.97 && d0 < 260; this.shadeMat.opacity = 0.24 * (1 - tin); for (const m of this.shades) m.visible = vis; }   /* update 91 */
     if (this.ribs) { const qs = this.where(p.pos.x, p.pos.z).s; for (const rb of this.ribs) rb.m.visible = Math.abs(rb.s - qs) < 100; }   /* update 85: only the cages within 130 m along the way are drawn */
     // mining
     if (this.mining) { const M = this.mining, held = g.ui.held && g.ui.held.has("KeyF"), sel = p.inv.selected(); if (!held || g.menuOpen || !sel || sel.id !== M.pick || Math.hypot(p.pos.x - M.a.x, p.pos.z - M.a.z) > 3.8) this.mining = null; else { M.t += dt; M.swingT += dt; if (M.swingT > 0.6) { M.swingT = 0; g.audio.sHit(); } if (M.t >= M.need) { const a = M.a; this.mining = null; a.left = 0; a.day = g.dayNum; if (a.mesh) a.mesh.visible = false; a.light.intensity = 0; const n = 1 + (Math.random() < C.amberTwoChance ? 1 : 0); if (!p.inv.add("amber", n)) g.spawnDrop("amber", n, a.x, a.z, a.y); g.audio.sPickup(); g.ui.renderHotbar(p.inv); g.ui.toast(STR.bone.amberGot.replace("%n", n)); } } }
@@ -302,7 +309,7 @@ export class BoneTunnel {
     const g = this.g, p = g.player, M = this.mentor, C = B(), MC = C.mentor; if (!M) return;
     const d = Math.hypot(p.pos.x - M.pos.x, p.pos.z - M.pos.z);
     for (const k in M.cd) M.cd[k] -= dt;
-    const qp = this.where(p.pos.x, p.pos.z), pInside = this.inside(p.pos.x, p.pos.z, 1), pDark = pInside && qp.s < C.darkLen;
+    const qp = this.where(p.pos.x, p.pos.z), pInside = this.insideP(p, 1), pDark = pInside && qp.s < C.darkLen;
     // update 91: he SEES, and only what is in front of him. Unseen: in the dark stretch; past the bone gate (the mine);
     // behind a heap of skulls (the line from him to you is broken); behind his back (outside his cone); or crouched in
     // the shadow between two lanterns more than a few strides off. Up close he senses you whichever way he faces.

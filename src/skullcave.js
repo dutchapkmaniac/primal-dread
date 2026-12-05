@@ -11,19 +11,20 @@
 // sampled once on a grid (floor and roof heights too); the walls are the field's zero line, traced cell by cell, and every
 // stretch of wall gets its colliders. floorAt reads the same grid, so what is drawn is what you stand on.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=93";
-import { STR } from "../strings.js?v=93";
-import { skullToLocal, skullToWorld } from "./skull_shape.js?v=93";
-import { pickWeighted } from "./rng.js?v=93";
-import { mergeAt } from "./bones.js?v=93";
-import { riggedCreature, driveCreature, ClipAnimator } from "./skeletal.js?v=93";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=93";
+import { CFG } from "./config.js?v=94";
+import { STR } from "../strings.js?v=94";
+import { skullToLocal, skullToWorld } from "./skull_shape.js?v=94";
+import { pickWeighted } from "./rng.js?v=94";
+import { mergeAt } from "./bones.js?v=94";
+import { riggedCreature, driveCreature, ClipAnimator } from "./skeletal.js?v=94";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=94";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const V = () => CFG.skull.cave;
 const sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const n2 = (x, z) => Math.sin(x * 0.21 + 1.3) * Math.cos(z * 0.17 - 0.6) * 0.6 + Math.sin((x + z) * 0.43 + 2.1) * 0.25 + Math.sin(x * 0.83 - z * 0.71) * 0.15;
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return [Math.hypot(x - (ax + dx * u), z - (az + dz * u)), u]; };
+const MEATS = () => { const m = CFG.cookMap, raw = Object.keys(m).filter((id) => id !== "egg" && id !== "bowl_milk"); return [...raw, ...raw.map((id) => m[id])]; };   // update 94: every meat, raw first (she is given the raw before the cooked)
 const VEG = (id) => !!id && ((CFG.food[id] && !id.startsWith("cooked_")) || (CFG.theri.feeds || []).includes(id));   // anything you can eat or a plant-eater takes, that is not meat
 
 export class SkullCave {
@@ -46,7 +47,11 @@ export class SkullCave {
     { const St = C.stair, A = C.rooms[0], [d] = segD(lx, lz, (St.x[0] + St.x[1]) / 2, St.z1 + 7, A[1], A[2]); out.push([1 - (d / 3.6) ** 2, A[5], 5]); }   /* the stair's foot opens into the first hollow */
     return out;
   }
-  field(lx, lz) { let m = -9; for (const [g] of this.parts(lx, lz)) if (g > m) m = g; return m + n2(lx, lz) * V().noise; }
+  fieldRaw(lx, lz) { let m = -9; for (const [g] of this.parts(lx, lz)) if (g > m) m = g; return m + n2(lx, lz) * V().noise; }
+  /* update 94: the cave ENDS at the stair's mouth. Its foot passage ran 10 m up along the stair, so the stair's shaft stood in the cave as a
+     loose box with room to walk round it, and the cave's roof crossed the shaft as a sheet of rock you walked through. Now the cave's wall is
+     the plane of the stair's last step, with the stair's opening in it. */
+  field(lx, lz) { return Math.min(this.fieldRaw(lx, lz), (V().stair.z1 - lz) / 2); }
   heights(lx, lz) {
     const C = V(), ps = this.parts(lx, lz); let ws = 0, fs = 0, cs = 0, gm = -9, best = ps[0];
     for (const p of ps) { if (p[0] > gm) { gm = p[0]; best = p; } const w = Math.max(0, p[0] + 0.25) ** 2; ws += w; fs += w * p[1]; cs += w * p[2]; }
@@ -59,8 +64,8 @@ export class SkullCave {
   sample() {
     const C = V(); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [, x, z, rx, rz] of C.rooms) { x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx); z0 = Math.min(z0, z - rz); z1 = Math.max(z1, z + rz); }
     const s = C.step; this.x0 = x0 - 9; this.z0 = z0 - 9; this.nx = Math.ceil((x1 - x0 + 18) / s) + 1; this.nz = Math.ceil((Math.max(z1, C.stair.z1 + 2) - z0 + 18) / s) + 1; this.s = s;
-    const n = this.nx * this.nz; this.F = new Float32Array(n); this.FH = new Float32Array(n); this.CH = new Float32Array(n); let top = -1e9;
-    for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) { const lx = this.x0 + i * s, lz = this.z0 + j * s, k = j * this.nx + i, [f, c] = this.heights(lx, lz); this.F[k] = this.field(lx, lz); this.FH[k] = f; this.CH[k] = c; if (this.F[k] > 0 && c > top) top = c; }
+    const n = this.nx * this.nz; this.F = new Float32Array(n); this.F0 = new Float32Array(n); this.FH = new Float32Array(n); this.CH = new Float32Array(n); let top = -1e9;
+    for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) { const lx = this.x0 + i * s, lz = this.z0 + j * s, k = j * this.nx + i, [f, c] = this.heights(lx, lz); this.F0[k] = this.fieldRaw(lx, lz); this.F[k] = Math.min(this.F0[k], (C.stair.z1 - lz) / 2); this.FH[k] = f; this.CH[k] = c; if (this.F[k] > 0 && c > top) top = c; }
     this.yTop = top + 1;
   }
   // bilinear read of a grid: null outside it
@@ -68,8 +73,9 @@ export class SkullCave {
   stairY(lz) { const St = V().stair; return St.y0 + (St.y1 - St.y0) * Math.max(0, Math.min(1, (St.z0 - lz) / (St.z0 - St.z1))); }
   onStair(lx, lz) { const St = V().stair; return lx > St.x[0] && lx < St.x[1] && lz < St.z0 + 0.25 && lz > St.z1 - 0.2; }
   floorAt(x, z, y, lx, lz) {
+    if (y > 6) return null;
+    if (this.onStair(lx, lz)) { const f = this.stairY(lz); if (y >= f - 1.2 && y <= (lz > V().wellZ ? 6 : f + V().stair.rel + 0.4)) return f; }   /* update 94: the stairwell is open to the hall - over the kerb you come down on the stair */
     if (y > 1.5) return null;
-    if (this.onStair(lx, lz)) { const f = this.stairY(lz); if (y >= f - 1.2 && y <= f + V().stair.rel + 0.4) return f; }
     if (y > this.yTop) return null;
     const F = this.grid(this.F, lx, lz); if (F === null || F <= 0) return null;
     const f = this.grid(this.FH, lx, lz); return y >= f - 2.5 && y <= this.grid(this.CH, lx, lz) + 0.4 ? f : null;
@@ -94,14 +100,14 @@ export class SkullCave {
     quad([xa, top(well - 0.01), well], [xb, top(well - 0.01), well], [xb, 0.06, well], [xa, 0.06, well]);   /* the lip of the hall's floor over the way down */
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     this.root.add(new THREE.Mesh(geo, this.dg.mat));
-    for (let z = St.z0 - 0.3; z > St.z1 + 2.2; z -= 0.75) { const f = this.stairY(z); for (const x of [xa - 0.45, xb + 0.45]) { const [wx, wz] = skullToWorld(x, z); w.addTree(wx, wz, 0.5, "rock", f - 1, z > well ? f + 4.5 : Math.min(f + 4.5, -0.5)); } }
+    for (let z = St.z0 - 0.3; z > St.z1 + 0.2; z -= 0.75) { const f = this.stairY(z); for (const x of [xa - 0.45, xb + 0.45]) { const [wx, wz] = skullToWorld(x, z); w.addTree(wx, wz, 0.5, "rock", f - 1, z > well ? -0.3 : Math.min(f + 4.5, -0.5)); } }   /* update 94: in the open stairwell only below the floor - above it the kerb is the wall */
   }
   // ---------------- floor, roof and the walls between ----------------
   buildShell() {
     const C = V(), w = this.w, s = this.s, nx = this.nx, nz = this.nz, F = this.F;
     const rock = w.mat("t_cavern", 1, 1, 0x8f867c); rock.side = THREE.DoubleSide; const ground = w.mat("t_minefloor", 1, 1, 0xa39a8c); this.rock = rock;
     const fp = [], fu = [], fi = [], cp = [], cu = [], ci = [], remap = new Int32Array(nx * nz).fill(-1);
-    const vert = (i, j) => { const k = j * nx + i; if (remap[k] < 0) { remap[k] = fp.length / 3; const lx = this.x0 + i * s, lz = this.z0 + j * s; fp.push(...this.W(lx, this.FH[k], lz)); fu.push(lx / 5, lz / 5); cp.push(...this.W(lx, this.CH[k], lz)); cu.push(lx / 7, lz / 7); } return remap[k]; };
+    const vert = (i, j) => { const k = j * nx + i; if (remap[k] < 0) { remap[k] = fp.length / 3; const lx = this.x0 + i * s; let lz = this.z0 + j * s, f = this.FH[k], c = this.CH[k]; if (lz > C.stair.z1 && lz < C.stair.z1 + s + 0.01) { lz = C.stair.z1; f = this.grid(this.FH, lx, lz); c = this.grid(this.CH, lx, lz); }   /* floor and roof stop ON the mouth's wall, not a cell past it */ fp.push(...this.W(lx, f, lz)); fu.push(lx / 5, lz / 5); cp.push(...this.W(lx, c, lz)); cu.push(lx / 7, lz / 7); } return remap[k]; };
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i; if (Math.max(F[k], F[k + 1], F[k + nx], F[k + nx + 1]) < -0.02) continue; const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1); fi.push(a, d, b, b, d, c); ci.push(a, b, d, b, c, d); }
     const mk = (p, u, ix, mat) => { const ge = new THREE.BufferGeometry(); ge.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); ge.setAttribute("uv", new THREE.Float32BufferAttribute(u, 2)); ge.setIndex(ix); ge.computeVertexNormals(); const m = new THREE.Mesh(ge, mat); m.receiveShadow = true; this.root.add(m); return m; };
     ground.side = THREE.DoubleSide; mk(fp, fu, fi, ground); mk(cp, cu, ci, rock);
@@ -116,11 +122,17 @@ export class SkullCave {
       const X = this.x0 + i * s, Z = this.z0 + j * s, T = (p, q) => p / (p - q);
       const ept = [[X + T(a, b) * s, Z], [X + s, Z + T(b, c) * s], [X + T(d, c) * s, Z + s], [X, Z + T(a, d) * s]], eid = [k * 2, (k + 1) * 2 + 1, (k + nx) * 2, k * 2 + 1];
       const inStair = (q) => q[0] > C.stair.x[0] - 0.6 && q[0] < C.stair.x[1] + 0.6 && q[1] > C.stair.z1 - 0.8;   /* the field's edge crosses the stair's own mouth: no wall there */
-      for (const [e0, e1] of TAB[mask]) { if (inStair(ept[e0]) || inStair(ept[e1])) continue; const cols = [e0, e1].map((e) => { let v = ekey.get(eid[e]); if (v === undefined) { v = col(ept[e][0], ept[e][1]); ekey.set(eid[e], v); } return v; }); for (let r = 0; r < ROWS - 1; r++) wi.push(cols[0] + r, cols[1] + r, cols[0] + r + 1, cols[0] + r + 1, cols[1] + r, cols[1] + r + 1); segs.push([ept[e0], ept[e1]]); }
+      const onMouth = (q) => Math.abs(q[1] - C.stair.z1) < 0.06 && Math.abs(q[0] - 1.5) < 9;   /* the mouth's wall is one flat panel, built below */
+      for (const [e0, e1] of TAB[mask]) { if (inStair(ept[e0]) || inStair(ept[e1]) || (onMouth(ept[e0]) && onMouth(ept[e1]))) continue; const cols = [e0, e1].map((e) => { let v = ekey.get(eid[e]); if (v === undefined) { v = col(ept[e][0], ept[e][1]); ekey.set(eid[e], v); } return v; }); for (let r = 0; r < ROWS - 1; r++) wi.push(cols[0] + r, cols[1] + r, cols[0] + r + 1, cols[0] + r + 1, cols[1] + r, cols[1] + r + 1); segs.push([ept[e0], ept[e1]]); }
     }
-    mk(wp, wu, wi, rock);
+    this.wallMesh = mk(wp, wu, wi, rock);
     this.wallSegs = segs;
     for (const [p, q] of segs) for (const t of [0.25, 0.75]) { const lx = p[0] + (q[0] - p[0]) * t, lz = p[1] + (q[1] - p[1]) * t, [ox, oz] = out(lx, lz), f = this.grid(this.FH, lx, lz), [x, z] = skullToWorld(lx + ox * 0.5, lz + oz * 0.5); w.addTree(x, z, 0.62, "rock", f - 2, f + 14); }
+    // update 94: the wall the stair comes out of - flat rock left and right of the opening and over it, solid
+    { const St = C.stair, [xa, xb] = St.x, z = St.z1, mp = [], mu = [], mi = [], q4 = (ax, bx, y0, y1) => { const k = mp.length / 3; for (const [x, y] of [[ax, y0], [bx, y0], [bx, y1], [ax, y1]]) { mp.push(...this.W(x, y, z)); mu.push(x / 5, y / 5); } mi.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+      const f = St.y1, head = St.y1 + St.rel; let top = head + 0.4; for (let x = xa - 5; x <= xb + 5; x += 1) { const c = this.grid(this.CH, x, z - 0.05); if (c !== null && c + 1.6 > top) top = c + 1.6; }
+      q4(xa - 5, xa, f - 0.8, top); q4(xb, xb + 5, f - 0.8, top); q4(xa, xb, head, top); mk(mp, mu, mi, rock);
+      for (let k = 0; k < 6; k++) for (const x of [xa - 0.5 - k * 0.9, xb + 0.5 + k * 0.9]) { const [wx, wz] = skullToWorld(x, z + 0.55); w.addTree(wx, wz, 0.6, "rock", f - 2, f + 14); } }
     // the lake: still water over the deep part of its hollow
     { const L = C.lake, R = C.rooms[L.room], wm = new THREE.MeshStandardMaterial({ color: 0x2c6a74, transparent: true, opacity: 0.84, roughness: 0.08, metalness: 0.2, emissive: 0x041418, depthWrite: false }); const tw = this.g.assets.tex && this.g.assets.tex.t_water; if (tw) { const t = tw.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 5); t.needsUpdate = true; wm.bumpMap = t; wm.bumpScale = 0.4; }
       const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40), wm); m.rotation.x = -Math.PI / 2; m.scale.set(R[3] * 0.98, R[4] * 0.98, 1); const p = this.W(R[1], L.y, R[2]); m.position.set(p[0], p[1], p[2]); m.rotation.z = CFG.skull.skullCave.yaw; m.renderOrder = 2; this.root.add(m); this.lake = m; }
@@ -135,7 +147,7 @@ export class SkullCave {
     { const R = C.rooms[C.ricanda.room], lx = R[1] + C.ricanda.dx, lz = R[2] + C.ricanda.dz, [x, z] = skullToWorld(lx, lz), [fx, fz] = skullToWorld(lx + 6.5, lz + 4.5); this.blocks.push({ x, z, r: 8.5, tmp: true }, { x: fx, z: fz, r: 4.5, tmp: true }); }
     // stalagmites near the walls (solid), stalactites all over the roof
     for (let n = 0, guard = 0; n < C.stalagmites && guard < 4000; guard++) { const room = Math.floor(this.rng() * C.rooms.length), sp = this.spot(room, 0.05, 2.6, 1); if (!sp) continue; const F = this.grid(this.F, sp.lx, sp.lz); if (F > 0.34) continue; const h = 1.4 + this.rng() * 3.2, r = 0.32 + h * 0.13; push(cone, sp.x, sp.y + h / 2 - 0.15, sp.z, r, h, r, 0, this.rng() * 6.28, 0); w.addTree(sp.x, sp.z, r * 0.8, "rock", sp.y - 1, sp.y + h); this.blocks.push({ x: sp.x, z: sp.z, r: r }); n++; }
-    for (let n = 0, guard = 0; n < C.stalactites && guard < 4000; guard++) { const i = Math.floor(this.rng() * this.nx), j = Math.floor(this.rng() * this.nz), k = j * this.nx + i; if (this.F[k] < 0.12) continue; const lx = this.x0 + i * this.s, lz = this.z0 + j * this.s, h = 0.9 + this.rng() * 3.4, r = 0.22 + h * 0.09, p = this.W(lx, this.CH[k] - h / 2 + 0.2, lz); push(cone, p[0], p[1], p[2], r, h, r, Math.PI, this.rng() * 6.28, 0); n++; }
+    for (let n = 0, guard = 0; n < C.stalactites && guard < 4000; guard++) { const i = Math.floor(this.rng() * this.nx), j = Math.floor(this.rng() * this.nz), k = j * this.nx + i; if (this.F0[k] < 0.12) continue; const lx = this.x0 + i * this.s, lz = this.z0 + j * this.s, h = 0.9 + this.rng() * 3.4, r = 0.22 + h * 0.09, p = this.W(lx, this.CH[k] - h / 2 + 0.2, lz), ry = this.rng() * 6.28; if (this.F[k] >= 0.12) push(cone, p[0], p[1], p[2], r, h, r, Math.PI, ry, 0); n++; }   /* F0: the dice fall as they did in update 93 (every rock, palm and animal after them keeps its place) */
     if (geos.length) { let total = 0; for (const g of geos) total += g.attributes.position.count; const P = new Float32Array(total * 3), U = new Float32Array(total * 2); let o = 0; for (const g of geos) { P.set(g.attributes.position.array, o * 3); const ua = g.attributes.uv.array, pa = g.attributes.position.array; for (let i = 0; i < ua.length / 2; i++) { U[(o + i) * 2] = (pa[i * 3] + pa[i * 3 + 2]) / 4; U[(o + i) * 2 + 1] = pa[i * 3 + 1] / 4; } o += g.attributes.position.count; } const ge = new THREE.BufferGeometry(); ge.setAttribute("position", new THREE.BufferAttribute(P, 3)); ge.setAttribute("uv", new THREE.BufferAttribute(U, 2)); ge.computeVertexNormals(); this.root.add(new THREE.Mesh(ge, rock)); }
     // boulders
     const bld = A.boulder; if (bld) for (let n = 0, guard = 0; n < C.boulders && guard < 600; guard++) { const sp = this.spot(Math.floor(this.rng() * C.rooms.length), 0.12, 3.2, 1); if (!sp) continue; const mul = 0.9 + this.rng() * 1.6, m = bld.model.clone(); m.scale.multiplyScalar(mul); m.position.set(sp.x, sp.y - 0.25 * mul, sp.z); m.rotation.set(this.rng() * 0.5, this.rng() * 6.28, this.rng() * 0.5); m.traverse((o) => { if (o.isMesh) o.material = rock; }); this.root.add(m); const r = Math.max(0.5, 0.85 * mul); w.addTree(sp.x, sp.z, r, "rock", sp.y - 1, sp.y + 2.2 * mul); this.blocks.push({ x: sp.x, z: sp.z, r }); n++; }
@@ -159,10 +171,88 @@ export class SkullCave {
     if (A.koreano) { for (const [room, n] of C.herd) for (let k = 0; k < n; k++) { const sp = this.spot(room, 0.3, 3.5) || this.spot(room, 0.2, 2.2, 200) || this.spot(room, 0.14, 1.4, 400); if (sp) this.koros.push(new Koro(this, sp, false)); } const sp = this.spot(0, 0.3, 3.5) || this.spot(0, 0.2, 2.2, 200) || this.spot(0, 0.14, 1.4, 400); if (sp)   /* a crowded hollow must not cost the herd an animal */ { this.rico = new Koro(this, sp, true); this.koros.push(this.rico); } }
     // Ricanda in her hollow, by her fire
     const R = C.rooms[C.ricanda.room], lx = R[1] + C.ricanda.dx, lz = R[2] + C.ricanda.dz, f = this.grid(this.FH, lx, lz), [x, z] = skullToWorld(lx, lz), a = A.ricanda;
-    { const [fx, fz] = skullToWorld(lx + 6.5, lz + 4.5); const fy = this.grid(this.FH, lx + 6.5, lz + 4.5); this.sk.addFire(fx, fz, fy); this.blocks.push({ x: fx, z: fz, r: 1.2 }); const l = new THREE.PointLight(0xffa860, 9, 32, 1.2); l.position.set(fx, fy + 2.6, fz); this.root.add(l); }   /* her fire lights all 7 m of her */
+    { const [fx, fz] = skullToWorld(lx + 6.5, lz + 4.5); const fy = this.grid(this.FH, lx + 6.5, lz + 4.5); const fs = C.ricanda.fire || 1; this.sk.addFire(fx, fz, fy, fs); this.blocks.push({ x: fx, z: fz, r: 0.65 * fs }); if (fs > 1) w.addTree(fx, fz, 0.42 * fs, "rock", fy - 1, fy + 3); const l = new THREE.PointLight(0xffa860, 11, 40, 1.2); l.position.set(fx, fy + 3.4, fz); this.root.add(l); }   /* her fire lights all 7 m of her; update 94: four times the size, as she is */
     let body = null; if (a) { const rigged = a.anims && a.anims.length; body = rigged ? skeletonClone(a.model) : a.model.clone(); if (rigged && !restOnly(a.anims)) this.ricAnim = new ClipAnimator(body, a.anims); else if (rigged) meshyRig(body, 1); body.position.set(x, f, z); this.root.add(body); }
     const [tx, tz] = skullToWorld(R[1], R[2] + R[4]); this.ricanda = { x, z, y: f, body, yaw0: Math.atan2(tx - x, tz - z), h: CFG.modelScale.ricanda }; if (body) body.rotation.y = this.ricanda.yaw0;
     w.addTree(x, z, 1.5, "npc", f - 1, f + 8); this.blocks.push({ x, z, r: 2.4 });
+    this.buildRicHome(lx, lz, f);
+  }
+  // ---------------- Ricanda's home (update 94): a bed of straw her own size against the back wall, and what she drew on that wall with a finger ----------------
+  buildRicHome(lx, lz, f) {
+    const C = V(), H = C.ricanda.home; if (!H) return; let sd = 7717; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, w = this.w;
+    const wallZ = (x) => { let z = lz - 1; while (z > lz - 24 && this.field(x, z) > 0) z -= 0.1; return z; };
+    const xa = lx + H.x[0], xb = lx + H.x[1], za = wallZ(xa), zb = wallZ(xb), LEN = Math.hypot(xb - xa, zb - za), d = [(xb - xa) / LEN, (zb - za) / LEN], n = [-d[1], d[0]];   /* d: along the wall; n: off it, into the room */
+    const mx = (xa + xb) / 2, mz = (za + zb) / 2, HL = LEN / 2, HD = H.d / 2, bx = mx + n[0] * (HD + 0.5), bz = mz + n[1] * (HD + 0.5);
+    const [o0x, o0z] = skullToWorld(0, 0), wv = (v) => { const [x, z] = skullToWorld(v[0], v[1]); return new THREE.Vector3(x - o0x, 0, z - o0z).normalize(); }, dW = wv(d), nW = wv(n);
+    const at = (u, v, y) => { const x = bx + u * d[0] + v * n[0], z = bz + u * d[1] + v * n[1], fl = this.grid(this.FH, x, z); return this.W(x, (fl === null ? f : fl) + y, z); };
+    const hgt = (u, v) => { const e = 1 - Math.abs(u / HL) ** 4 - Math.abs(v / HD) ** 4; return e <= 0 ? 0 : 0.62 * Math.pow(e, 0.3) * (1 - 0.24 * Math.exp(-(((u + 0.6) / 2.6) ** 2) - (v / 1.0) ** 2)) + 0.05 * Math.sin(u * 5.1 + v * 3.3) * Math.sin(v * 6.7 - u * 2.2) * Math.min(1, e * 3); };
+    // straw: strands of six yellows, mostly lying one way
+    const cv = document.createElement("canvas"); cv.width = cv.height = 512; const q = cv.getContext("2d"); q.fillStyle = "#a3853a"; q.fillRect(0, 0, 512, 512); q.lineCap = "round";
+    { const pal = ["#d9bd62", "#c9a94e", "#b8963f", "#8f7430", "#e6cf7e", "#7a6228", "#efdc96"]; for (let i = 0; i < 5200; i++) { const x = rn() * 512, y = rn() * 512, a = (rn() < 0.82 ? (rn() - 0.5) * 0.9 : rn() * 3.14), l = 22 + rn() * 64; q.strokeStyle = pal[Math.floor(rn() * pal.length)]; q.globalAlpha = 0.5 + rn() * 0.45; q.lineWidth = 0.9 + rn() * 1.5; for (const [ox, oy] of [[0, 0], [512, 0], [-512, 0], [0, 512], [0, -512]]) { q.beginPath(); q.moveTo(x + ox, y + oy); q.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); q.stroke(); } } q.globalAlpha = 1; }
+    const stx = new THREE.CanvasTexture(cv); stx.colorSpace = THREE.SRGBColorSpace; stx.wrapS = stx.wrapT = THREE.RepeatWrapping; stx.anisotropy = 4;
+    const straw = new THREE.MeshStandardMaterial({ map: stx, roughness: 1, metalness: 0 });
+    const items = [], ID = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+    { const NU = 44, NV = 20, pos = [], uv = [], idx = []; for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const u = (i / NU - 0.5) * 2 * HL, v = (j / NV - 0.5) * 2 * HD, h = hgt(u, v); pos.push(...at(u, v, h - 0.03)); uv.push(u / 2.4, v / 2.4); }
+      for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const u = ((i + 0.5) / NU - 0.5) * 2 * HL, v = ((j + 0.5) / NV - 0.5) * 2 * HD; if (Math.abs(u / HL) ** 4 + Math.abs(v / HD) ** 4 > 1.25) continue; const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, e = c + 1; idx.push(a, c, b, b, c, e); }
+      const ge = new THREE.BufferGeometry(); ge.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); ge.setIndex(idx); ge.computeVertexNormals(); items.push([ge, ID]); }
+    // loose straw: round the rim, on the floor before it, and standing out of the top
+    { const yawOf = (v3) => Math.atan2(-v3.z, v3.x), y0 = yawOf(dW), qq = new THREE.Quaternion(), ee = new THREE.Euler();
+      for (let i = 0; i < 330; i++) { const top = i >= 250, a = rn() * 6.283, k = top ? Math.sqrt(rn()) * 0.8 : 0.9 + rn() * 0.3, ca = Math.cos(a), sa = Math.sin(a), sup = 1 / Math.pow(Math.abs(ca) ** 4 + Math.abs(sa) ** 4, 0.25), u = ca * sup * HL * k, v = sa * sup * HD * k, len = 0.45 + rn() * 0.75;
+        ee.set(0, y0 + (rn() - 0.5) * (top ? 6.3 : 1.6) + (top ? 0 : a), (rn() - 0.5) * (top ? 1.1 : 0.5), "YZX"); qq.setFromEuler(ee); const p = at(u, v, hgt(u, v) * (top ? 1 : 0.55) + 0.03 + (top ? 0.05 : 0)); const g2 = new THREE.BoxGeometry(len, 0.016, 0.024), U = g2.attributes.uv, u0 = rn(), v0 = rn(); for (let m = 0; m < U.count; m++) U.setXY(m, u0 + U.getX(m) * 0.2, v0 + U.getY(m) * 0.01);
+        items.push([g2, new THREE.Matrix4().compose(new THREE.Vector3(p[0], p[1], p[2]), qq.clone(), one)]); } }
+    // her pillow: a roll of straw as long as a man, bound twice
+    const up = new THREE.Vector3(0, 1, 0), pp = at(HL - 1.05, 0.1, hgt(HL - 1.05, 0.1) + 0.36), pq = new THREE.Quaternion().setFromUnitVectors(up, nW);
+    { const g2 = new THREE.CylinderGeometry(0.5, 0.5, 3.0, 16, 1), U = g2.attributes.uv; for (let m = 0; m < U.count; m++) U.setXY(m, U.getY(m) * 1.3, U.getX(m) * 1.4); items.push([g2, new THREE.Matrix4().compose(new THREE.Vector3(pp[0], pp[1], pp[2]), pq, one)]); }
+    const bed = new THREE.Mesh(mergeAt(items), straw); bed.receiveShadow = true; this.root.add(bed);
+    { const rope = new THREE.MeshStandardMaterial({ color: 0x4a3823, roughness: 1 }), rq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), nW), ri = []; for (const s of [-0.85, 0.85]) ri.push([new THREE.TorusGeometry(0.515, 0.04, 6, 18), new THREE.Matrix4().compose(new THREE.Vector3(pp[0], pp[1], pp[2]).addScaledVector(nW, s), rq, one)]); this.root.add(new THREE.Mesh(mergeAt(ri), rope)); }
+    // a hide thrown over it
+    { const hc = document.createElement("canvas"); hc.width = hc.height = 256; const h2 = hc.getContext("2d"); h2.clearRect(0, 0, 256, 256); h2.fillStyle = "#4b3524"; h2.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.2832, r = 96 + 22 * Math.sin(a * 4 + 0.6) + 12 * Math.sin(a * 7 + 2) + (Math.abs(Math.cos(a * 2)) > 0.86 ? 14 : 0), x = 128 + Math.cos(a) * r * 1.15, y = 128 + Math.sin(a) * r; i ? h2.lineTo(x, y) : h2.moveTo(x, y); } h2.closePath(); h2.fill(); h2.globalCompositeOperation = "source-atop";
+      for (let i = 0; i < 1500; i++) { const x = rn() * 256, y = rn() * 256; h2.strokeStyle = ["#5d432d", "#3a2819", "#6b4f35", "#2f2014"][Math.floor(rn() * 4)]; h2.globalAlpha = 0.5; h2.lineWidth = 1.2; h2.beginPath(); h2.moveTo(x, y); h2.lineTo(x + 3 + rn() * 5, y + (rn() - 0.5) * 3); h2.stroke(); }
+      for (let i = 0; i < 7; i++) { h2.fillStyle = "#2a1c12"; h2.globalAlpha = 0.35; h2.beginPath(); h2.ellipse(50 + rn() * 156, 50 + rn() * 156, 8 + rn() * 16, 6 + rn() * 10, rn() * 3, 0, 6.3); h2.fill(); }
+      const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace; const hm = new THREE.MeshStandardMaterial({ map: ht, alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide });
+      const NU = 18, NV = 14, pos = [], uv = [], idx = [], u0 = -HL * 0.8, u1 = HL * 0.28, v0 = -HD * 0.78, v1 = HD * 0.98; for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const u = u0 + (u1 - u0) * i / NU, v = v0 + (v1 - v0) * j / NV; pos.push(...at(u, v, hgt(u, v) + 0.035 + 0.02 * Math.sin(u * 3 + v * 2))); uv.push(i / NU, j / NV); }
+      for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, e = c + 1; idx.push(a, c, b, b, c, e); }
+      const ge = new THREE.BufferGeometry(); ge.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); ge.setIndex(idx); ge.computeVertexNormals(); this.root.add(new THREE.Mesh(ge, hm)); }
+    // solid: you walk round her bed, not through it
+    for (const v of [-HD * 0.45, HD * 0.45]) for (let u = -HL + 1.1; u <= HL - 1.0; u += 1.7) { const p = at(u, v, 0); w.addTree(p[0], p[2], 1.1, "rock", p[1] - 1, p[1] + 1.7); this.blocks.push({ x: p[0], z: p[2], r: 1.4 }); }
+    // her drawings: finger-wide lines of ochre, chalk and soot on the wall over the bed - at her height, not yours
+    const P = H.paint; if (P && this.wallMesh) { const pc = document.createElement("canvas"); pc.width = 2048; pc.height = Math.round(2048 * (P.y[1] - P.y[0]) / P.w); const c2 = pc.getContext("2d"), Wd = pc.width, Hh = pc.height, OCH = "#a04d22", CHK = "#ddd5c2", SOOT = "#1f1915", RED = "#7c2216"; c2.lineCap = "round"; c2.lineJoin = "round";
+      const st = (pts, col, wd = 17) => { for (let pass = 0; pass < 3; pass++) { c2.strokeStyle = col; c2.globalAlpha = pass ? 0.34 : 0.92; c2.lineWidth = wd * 1.55 * (pass ? 0.5 : 1); c2.beginPath(); pts.forEach(([x, y], i) => { const jx = pass ? (rn() - 0.5) * wd * 0.7 : (rn() - 0.5) * 3, jy = pass ? (rn() - 0.5) * wd * 0.7 : (rn() - 0.5) * 3; i ? c2.lineTo(x + jx, y + jy) : c2.moveTo(x + jx, y + jy); }); c2.stroke(); } c2.globalAlpha = 1; };
+      const arc = (x, y, r, col, a0 = 0, a1 = 6.2832, wd = 17, ky = 1) => st(Array.from({ length: 27 }, (_, i) => { const a = a0 + (a1 - a0) * i / 26, rr = r * (1 + 0.05 * Math.sin(a * 3 + x)); return [x + Math.cos(a) * rr, y + Math.sin(a) * rr * ky]; }), col, wd);
+      const dot = (x, y, r, col) => { c2.globalAlpha = 0.86; c2.fillStyle = col; c2.beginPath(); c2.ellipse(x, y, r, r * (0.85 + rn() * 0.3), rn() * 3, 0, 6.3); c2.fill(); c2.globalAlpha = 1; };
+      const man = (x, y, h, col, wd) => { st([[x, y - h * 0.62], [x, y - h * 0.3]], col, wd); st([[x - h * 0.16, y], [x, y - h * 0.3], [x + h * 0.16, y]], col, wd); st([[x - h * 0.2, y - h * 0.5], [x, y - h * 0.56], [x + h * 0.2, y - h * 0.5]], col, wd); arc(x, y - h * 0.76, h * 0.11, col, 0, 6.2832, wd); };
+      const sx = Wd / 2048, Y = (t) => t * Hh;   /* laid out on a 2048-wide sheet; Y(0..1) down the wall */
+      // a spiral
+      st(Array.from({ length: 60 }, (_, i) => { const a = i * 0.36, r = 8 + i * 2.5; return [205 + Math.cos(a) * r, Y(0.33) + Math.sin(a) * r]; }), OCH, 18);
+      // an eye that weeps
+      arc(560, Y(0.3), 120, SOOT, Math.PI, 6.2832, 16, 0.55); arc(560, Y(0.3), 120, SOOT, 0, Math.PI, 16, 0.55); dot(560, Y(0.3), 30, SOOT); for (let i = 0; i < 6; i++) st([[470 + i * 36, Y(0.3) + 78], [466 + i * 36, Y(0.3) + 120 + (i % 3) * 34]], SOOT, 11);
+      // her own two hands
+      for (const [hx, hy, fl] of [[880, Y(0.25), 1], [1040, Y(0.28), -1]]) { dot(hx, hy, 52, CHK); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.34 * fl + (k === (fl > 0 ? 0 : 4) ? -0.5 * fl : 0), l = k === (fl > 0 ? 0 : 4) ? 74 : 104 - Math.abs(k - 2) * 9; st([[hx + Math.cos(a) * 44, hy + Math.sin(a) * 44], [hx + Math.cos(a) * l, hy + Math.sin(a) * l]], CHK, 19); } }
+      // one tall and one small, and what is between them
+      man(1330, Y(0.86), Hh * 0.64, OCH, 20); man(1500, Y(0.86), Hh * 0.2, OCH, 12); st([[1375, Y(0.55)], [1440, Y(0.7)], [1478, Y(0.77)]], RED, 9);
+      // a house that is not of this valley, two before its door, a sun over it
+      st([[1700, Y(0.5)], [1700, Y(0.28)], [1880, Y(0.28)], [1880, Y(0.5)], [1700, Y(0.5)]], CHK, 15); st([[1680, Y(0.29)], [1790, Y(0.12)], [1900, Y(0.29)]], CHK, 15); st([[1775, Y(0.5)], [1775, Y(0.39)], [1812, Y(0.39)], [1812, Y(0.5)]], CHK, 10); man(1930, Y(0.52), Hh * 0.15, CHK, 9); man(1975, Y(0.52), Hh * 0.15, CHK, 9);
+      arc(1960, Y(0.14), 34, OCH, 0, 6.2832, 13); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832; st([[1960 + Math.cos(a) * 52, Y(0.14) + Math.sin(a) * 52], [1960 + Math.cos(a) * 76, Y(0.14) + Math.sin(a) * 76]], OCH, 9); }
+      // rings, and the dots that go round them
+      for (const r of [38, 74, 110]) arc(690, Y(0.72), r, r === 74 ? CHK : OCH, 0, 6.2832, 14); for (let i = 0; i < 11; i++) { const a = i / 11 * 6.2832; dot(690 + Math.cos(a) * 146, Y(0.72) + Math.sin(a) * 146, 10, CHK); }
+      // water, or a road
+      for (let k = 0; k < 3; k++) st(Array.from({ length: 16 }, (_, i) => [70 + i * 21, Y(0.66) + k * 34 + Math.sin(i * 1.05) * 13]), CHK, 12);
+      // a head with no face left, and the teeth
+      arc(1085, Y(0.68), 70, SOOT, 0, 6.2832, 15); dot(1060, Y(0.65), 13, SOOT); dot(1112, Y(0.65), 13, SOOT); st([[1050, Y(0.68) + 30], [1120, Y(0.68) + 30]], SOOT, 9); for (let i = 0; i < 5; i++) st([[1056 + i * 15, Y(0.68) + 22], [1056 + i * 15, Y(0.68) + 40]], SOOT, 6);
+      // a ladder that goes nowhere; three marks under a point
+      st([[1640, Y(0.6)], [1625, Y(0.94)]], SOOT, 12); st([[1720, Y(0.6)], [1735, Y(0.94)]], SOOT, 12); for (let i = 0; i < 5; i++) st([[1636 - i * 3, Y(0.65 + i * 0.065)], [1724 + i * 3, Y(0.65 + i * 0.065)]], SOOT, 10);
+      st([[1840, Y(0.92)], [1905, Y(0.66)], [1970, Y(0.92)], [1840, Y(0.92)]], RED, 14); dot(1905, Y(0.83), 12, RED);
+      // the nights, counted in fives - and then no longer counted
+      for (let i = 0; i < 46; i++) { const gx = 250 + Math.floor(i / 5) * 62 + (i % 5) * 9, gy = Y(0.93) + (rn() - 0.5) * 6; if (i > 37 && rn() < 0.5) continue; st([[gx, gy - 26], [gx + (rn() - 0.5) * 5, gy + 22]], SOOT, 6); if (i % 5 === 4) st([[gx - 44, gy + 14], [gx + 8, gy - 16]], SOOT, 6); }
+      // smears where the hand wiped
+      for (let i = 0; i < 9; i++) { c2.globalAlpha = 0.07; c2.fillStyle = [OCH, CHK, SOOT][i % 3]; c2.beginPath(); c2.ellipse(120 + rn() * 1800, Y(0.15 + rn() * 0.7), 60 + rn() * 90, 18 + rn() * 26, rn() * 3, 0, 6.3); c2.fill(); } c2.globalAlpha = 1;
+      const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; pt.anisotropy = 4;
+      const NU = 36, NV = 12, rc = new THREE.Raycaster(), into = nW.clone().negate(), pos = [], uv = [], idx = [], dist = []; rc.far = 14; this.wallMesh.updateMatrixWorld(true);
+      for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const u = (i / NU - 0.5) * P.w + P.du, y = f + P.y[0] + j / NV * (P.y[1] - P.y[0]), o = new THREE.Vector3(...this.W(mx + u * d[0] + n[0] * 5, y, mz + u * d[1] + n[1] * 5)); rc.set(o, into); const h = rc.intersectObject(this.wallMesh, false)[0], k = j * (NU + 1) + i; dist[k] = h ? h.distance : (i ? dist[k - 1] : j ? dist[k - NU - 1] : 6); o.addScaledVector(into, dist[k] - 0.07); pos.push(o.x, o.y, o.z); uv.push(i / NU, j / NV); }
+      for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, e = c + 1; idx.push(a, b, c, b, e, c); }
+      const ge = new THREE.BufferGeometry(); ge.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); ge.setIndex(idx); ge.computeVertexNormals();
+      const pm = new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ map: pt, transparent: true, roughness: 1, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 })); this.root.add(pm); this.ricPaint = pm; }
+    this.ricBed = { x: at(0, 0, 0)[0], z: at(0, 0, 0)[2], y: at(0, 0, 0)[1] };
   }
   // ---------------- every frame ----------------
   update(dt) {
@@ -173,7 +263,7 @@ export class SkullCave {
     if (this.day !== g.dayNum) { this.day = g.dayNum; for (const pl of this.plants) { pl.left = true; pl.fruit.visible = true; } }
     const dayK = Math.max(0, 1 - (this.w.nightK || 0) * 1.3); this.shaftMat.opacity = 0.07 * dayK; for (const s of this.shafts) { s.m.visible = dayK > 0.04; s.l.intensity = 3.2 * dayK; }
     if (p.pos.y < -1.5 || this.onStair(lx, lz)) for (const k of this.koros) k.update(dt, p);
-    const R = this.ricanda; if (R && R.body) { const d = Math.hypot(p.pos.x - R.x, p.pos.z - R.z), want = d < 18 ? Math.atan2(p.pos.x - R.x, p.pos.z - R.z) : R.yaw0; let dy = want - R.body.rotation.y; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; R.body.rotation.y += dy * Math.min(1, dt * 1.6); if (this.ricAnim) this.ricAnim.drive("idle", 0, 1, dt); if (R.body.userData.mrig && d < 90) driveMeshy(R.body, dt, { state: "idle", h: R.h, headTurn: d < 18 ? dy : null, mood: "sad", rate: 4 }); }
+    const R = this.ricanda; if (R && R.body) { const d = Math.hypot(p.pos.x - R.x, p.pos.z - R.z), want = d < 18 ? Math.atan2(p.pos.x - R.x, p.pos.z - R.z) : R.yaw0; let dy = want - R.body.rotation.y; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; R.body.rotation.y += dy * Math.min(1, dt * 1.6); if (this.ricAnim) this.ricAnim.drive("idle", 0, 1, dt); if (R.body.userData.mrig && d < 90) driveMeshy(R.body, dt, { state: "idle", h: R.h, headTurn: d < 18 ? dy : null, mood: this.ricFedT > 0 ? "calm" : "sad", rate: 4 }); if (this.ricFedT > 0) this.ricFedT -= dt; }
   }
   interact(consider, p) {
     if (p.pos.y > -2) return; const g = this.g, S = STR.cave, sel = p.inv.selected(), food = sel && VEG(sel.id) ? sel.id : null;
@@ -199,11 +289,23 @@ export class SkullCave {
     const s = g.npcPanel(S.ricoTitle, [S.ricoLine], dests.map(([id, label]) => [id, label]));
     for (const [id, , x, z] of dests) { const b = s.querySelector("#" + id); if (b) b.addEventListener("click", async () => { if (!p.inv.has(food)) return; p.inv.removeOne(food); g.ui.renderHotbar(p.inv); g.ui.closeScreen(); g.resume(); g.menuOpen = true; if (this.rico) this.rico.lick(p); await g.ui.fade(true, 700); p.pos.set(x, this.w.groundHeight(x, z, 60) + 0.2, z); p.vel.set(0, 0, 0); g.ui.toast(S.rideDone); await g.ui.fade(false, 600); g.menuOpen = false; }); }
   }
+  /* update 94: her talk is laid out in groups of two columns, so left/right/up/down all go somewhere; and five pieces of meat buy you her help */
   talkRicanda(page = null) {
-    const g = this.g, S = STR.cave;
+    const g = this.g, S = STR.cave, p = g.player;
     if (page) { const s = g.npcPanel(S.ricName, S.ricPages[page]); g.backToMain(s, () => this.talkRicanda()); return; }
-    const s = g.npcPanel(S.ricName, S.ricIntro, Object.keys(S.ricAsk).map((k) => ["ric_" + k, S.ricAsk[k]]));
+    const have = MEATS().reduce((a, id) => a + p.inv.count(id), 0), need = V().ricanda.meat;
+    const btn = (k) => `<button id="ric_${k}">${S.ricAsk[k]}</button>`, grp = (title, keys) => `<div class="dlgHead">${title}</div><div class="dlgGrid">${keys.map(btn).join("")}</div>`;
+    const s = g.panelShell(S.ricName, S.ricIntro.map((l) => `<p style="text-align:left">${l}</p>`).join("") + grp(S.ricGroups.valley, ["mentor", "large", "escape", "plan"]) + grp(S.ricGroups.self, ["life", "love"])
+      + `<div class="dlgHead">${S.ricGroups.give}</div><div class="dlgGrid one"><button id="ric_feed">${S.ricFeed.replace("%n", need).replace("%h", have)}</button></div><div class="sub">${S.navHint}</div>`);
     for (const k of Object.keys(S.ricAsk)) { const b = s.querySelector("#ric_" + k); if (b) b.addEventListener("click", () => this.talkRicanda(k)); }
+    s.querySelector("#ric_feed").addEventListener("click", () => this.feedRicanda());
+  }
+  feedRicanda() {
+    const g = this.g, p = g.player, S = STR.cave, need = V().ricanda.meat, ids = MEATS(), have = ids.reduce((a, id) => a + p.inv.count(id), 0);
+    if (have < need) { g.audio.sDeny && g.audio.sDeny(); const s = g.npcPanel(S.ricName, S.ricHungry.map((l) => l.replace("%n", need).replace("%h", have))); g.backToMain(s, () => this.talkRicanda()); return; }
+    let left = need; for (const id of ids) while (left > 0 && p.inv.has(id)) { p.inv.removeOne(id); left--; }
+    p.hp = 100; p.en = 100; this.ricFedT = 40; g.audio.sEat && g.audio.sEat(); g.ui.renderHotbar(p.inv);
+    const s = g.npcPanel(S.ricName, S.ricFed); g.backToMain(s, () => this.talkRicanda()); g.ui.toast(S.ricFedToast);
   }
 }
 
