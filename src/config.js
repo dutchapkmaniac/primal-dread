@@ -3,7 +3,7 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=94";
+export const ASSET_V = "?v=95";
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -12,7 +12,7 @@ export const CFG = {
 
   world: {
     boundaryR: 402,          // the old circle — still the frame the rings hang on
-    square: 1398,   /* update 93: 5% larger (1331 -> 1398) - the Bone Mentor's tunnel runs along x = 1331 and its east half lay past the old edge: an invisible wall down its middle */   // update 55: a tenth larger — the mine of floor -1 ran past the old edge
+    square: 1468, laySquare: 1398,   /* update 95: 5% larger again (1398 -> 1468 m). laySquare is the square every seeded placement was rolled in; it stays as it was, so nothing that stands moves - the new ring gets dice of its own */   /* update 93: 5% larger (1331 -> 1398) - the Bone Mentor's tunnel runs along x = 1331 and its east half lay past the old edge: an invisible wall down its middle */   // update 55: a tenth larger — the mine of floor -1 ran past the old edge
     extraApples: 20,           // update 39: twenty more apple trees, in the emptiest forest left            // update 38: +10% — ring9 grows the frontier (916 before)
     oldBoundaryR: 150,       // the original map stays untouched inside this
     fieldR: 52,              // open field radius around the ruin
@@ -461,6 +461,7 @@ export const CFG = {
     // hunters prowl the WHOLE map now — one can find you anywhere
     spawns: [[24, 18], [-28, -6], [2, -70], [150, -40], [-150, -150], [70, 195], [-210, 90]],
     wanderR: [14, 380],
+    legR: 260,   /* update 95: a wandering T-Rex picks its next spot within this of where it stands, anywhere in the forest */
     // update 28: the FRONTIER hunters — three more that live on the expanded
     // outer ring and pick their wander targets along it (never the mountain);
     // update 29 moved them out to the ring6 band
@@ -514,7 +515,7 @@ export const CFG = {
   // ---- update 36: THE DESERT (south-west), its river, and everything in it ----
   desert: {
     bounds: { x1: 400, z0: 150 },          // the sand heightfield's box: west edge..x1, z0..south edge (update 38: ×1.1)
-    edgePad: 330, padX1: 700, eastDunesZ: 1432, oldSquare: 763,          // update 38: the sand runs 260 m past the edge into the mist (no 'ocean'); the desert's u36 extent for the chest split
+    edgePad: 330, padX1: 700, eastDunesZ: 1502, oldSquare: 763,          // update 38: the sand runs 260 m past the edge into the mist (no 'ocean'); the desert's u36 extent for the chest split
     // the river, traced from the user's sketch and scaled to the bigger map: it enters at the
     // west edge (z ~ +355) and leaves at the south edge (x ~ -45); the desert is its south-west bank
     river: { halfW: 11, beach: 5, waterY: -0.32, bedY: -1.3,
@@ -917,19 +918,20 @@ export const CFG = {
        rooms: [name, x, z, half-width, half-depth, floor height, roof height over the floor]; links: [room a, room b, half-width of the passage] */
     cave: {
       stair: { x: [0, 3], z0: -31, z1: -75, y0: 0.06, y1: -22, rel: 3.6 }, wellZ: -38,
-      step: 1.5, noise: 0.2, dark: 0.78,
+      step: 1.5, noise: 0.2, dark: 0.58,   /* update 95: was 0.78 - torchlit dusk, not night */
       rooms: [["landing", 1.5, -89, 15, 14, -22, 11], ["lake", -30, -107, 22, 17, -24.2, 12], ["grove", 33, -103, 21, 16, -20.5, 11.5], ["hollow", 3, -133, 17, 14, -23, 12.5], ["shelf", 44, -133, 14, 12, -17.5, 9.5], ["nook", -43, -136, 13, 11, -26, 10]],
       links: [[0, 1, 5.5], [0, 2, 5.5], [0, 3, 5], [1, 3, 4.5], [1, 5, 4.5], [2, 4, 5], [3, 4, 4.5], [3, 5, 4]],
       lake: { room: 1, y: -24.9, dip: 1.6 },
       stalagmites: 34, stalactites: 70, boulders: 16,
       shafts: [[33, -103], [24, -96], [-22, -104], [44, -134], [3, -92]],   /* cracks in the roof: daylight by day */
-      torches: [[1.5, -77], [-12, -92], [16, -84], [-30, -122], [-48, -108], [2, -146], [18, -126], [-43, -146], [52, -112], [56, -138]],
+      torches: [[1.5, -77], [-12, -92], [16, -84], [-30, -122], [-48, -108], [2, -146], [18, -126], [-43, -146], [52, -112], [56, -138],
+        /* update 95: fourteen more, so every hollow is lit from two or three sides */ [-30, -91], [-46, -95], [-14, -118], [33, -88], [47, -93], [30, -118], [15, -108], [-13, -134], [-8, -122], [44, -122], [42, -144], [-55, -134], [-40, -126], [1.5, -102]],
       chestRooms: [5, 4, 1, 3],   /* one treasure chest in each of these hollows */
       palms: [[2, 7], [1, 3], [0, 2], [4, 2]],   /* pinanga palms: [room, how many] */
       herd: [[2, 2], [1, 2], [4, 1], [3, 1]],   /* six brown Koreanosaurus: [room, how many]; Rico (grey) starts in the first hollow */
       ricanda: { room: 3, dx: -6, dz: -4, fire: 4, meat: 5,   /* update 94: her fire is four times a camp fire; five pieces of meat and she heals you */
         home: { x: [-4.5, 4.5], d: 4.2, paint: { w: 9, y: [2, 6], du: -0.9 } } },   /* her straw bed: 9 m along the back wall behind her, 4.2 m deep; her drawings: 9 m wide on that wall, 2 to 6 m up */
-      koro: { fleeR: 13, run: 6.5, walk: 1.25, ricoR: 20, roam: 28 },   /* run within fleeR and it bolts; Rico comes to you inside ricoR */
+      koro: { fleeR: 13, run: 6.5, walk: 1.25, ricoR: 20, roam: 28, /* update 95: body centre to you - where Rico stops, how near any of them lets you come, how far you feed from */ standoff: 5.0, keep: 4.3, feedR: 6.8, body: 3.7, bodyRun: 2.4 },   /* run within fleeR and it bolts; Rico comes to you inside ricoR */
       lickHeal: 20, giftMinWeight: 4,   /* a fed Koreanosaurus: +20 health and one roll on the chest table without its rarest entries */
     },
     ribHall: { x: 450, z: 900, yaw: 1.8, cages: 2, w: 36, poolR: [44, 26], shafts: 9 },   /* update 89: the drowned ribs between the camp and the Great Skull */
@@ -940,6 +942,12 @@ export const CFG = {
     camp: { x: 300, z: 1110, yaw: 2.2, r: 9 },
     dens: [{ x: 960, z: 1250, yaw: 2.6 }, { x: 1200, z: 480, yaw: -2.2 }, { x: 640, z: 860, yaw: 0.8 }], denScale: 0.3, denR: 14, denSafeR: 12,
     chestCount: 14, digCount: 14, stoneCount: 20, majungaCount: 8,
+    /* update 95: every bone chest's place is WRITTEN here [x, z, yaw] - they were rolled on the valley's shared dice, so anything built before them moved them.
+       Eleven stand exactly where they stood in v94. Three of the four round Hendrik's tent were moved out over the valley (4th, 10th and 12th line). */
+    chestSpots: [[1229.6787522415066, 532.110287105716, 4.5921108072885595], [255.57704146838608, 1142.085196963551, 5.317434298615381], [957.5432084107508, 830.586248333839, 3.1263255015302343],
+      [640, 970, 0.5923712491789407], [1242.136046353791, 435.06464790323037, 1.0206044941890295], [943.1766460375752, 616.0368808061056, 5.77836556502739], [1226.010965254163, 716.0884048957789, 2.990861066235399],
+      [378.2450806089887, 923.4898554177441, 5.375319602963321], [1166.353408483953, 1072.621540833554, 1.5464556177181852], [500, 1180, 3.9646737160202172], [1113.168972733975, 950.6929293790333, 0.3441974256389123],
+      [740, 1220, 3.425142412501712], [1136.2132880828406, 743.2865991738097, 4.957045436107735], [928.4398533471115, 801.1963596759347, 3.6599987661094615]],
     pachyHerds: [[640, 1252], [690, 772], [1139, 905], [763, 625]], pachyPerHerd: 3,   // update 82: the herds graze at the tunnel mouths
     majungaZone: { x: 1120, z: 740, r: 230 },   // update 82: the hunters keep to the spine ridge and the skull caves, where the veins are
     denTrees: 4, denModel: "sv_mouthcave",   // update 82: tall dead trees the keeper feeds on; the den is a mouth in the rock
@@ -964,6 +972,9 @@ export const CFG = {
     mentor: { home: 275, walk: 1.5, chase: 4.6, sightR: 45, cone: 0.92, coneChase: 2.3, sense: 4.5, senseSneak: 2.2, shadowD: 12, crouchCover: 1.3, grace: 1.0, alertT: 1.4, loseT: 3.5, spearTel: 1.0, spearCd: 9, spearSpeed: 30, spearDmg: 30, handsTel: 1.2, handsCd: 14, holdT: 3, slamTel: 0.5, slamCd: 4, slamDmg: 55, wallCd: 22, wallT: 6 },
     safeS: 352, coverLat: 4.3, coverR: 2.1, covers: [[130, 1], [154, -1], [178, 1], [202, -1], [220, -1], [247, 1], [277, -1], [307, 1], [338, 1]],   /* the mine behind the bone gate is safe; the skull heaps to hide behind: [arc length, side] */
     amberNodes: 6, amberFrom: 372, amberTo: 428, amberTwoChance: 0.4, mineTime: 2.6, chestS: 442, breadS: 10,
+    /* update 95: with two climbing anchors you climb out through the crack in the tunnel's end wall. You come out at the foot of the east mountain wall
+       (land: where you stand on the sand; the crack is in the rock east of it, crackH metres up). One way: there is nothing to climb into from outside. */
+    exit: { land: [1263, 1124], crackH: 6, reach: 5.5 },   /* open sand north of the giant skeleton that lies under the wall */
     // the great chest: two rolls on this table (the useful eighty, the rare twenty), plus three garlic breads
     loot: [["potion_healing", 6], ["potion_silence", 6], ["potion_predator", 6], ["potion_regen", 6], ["potion_thickskin", 6], ["potion_stamina", 6], ["cooked_trex", 6], ["super_energy_drink", 6], ["bandage", 6], ["silver_arrow", 6], ["potion_nightvision", 5], ["potion_superantidote", 5], ["potion_invis", 5], ["potion_immortal", 4],
       ["crossbow", 4], ["goggles", 4], ["death_compass", 4], ["bone_spear", 4], ["amber_lantern", 4], ["grey_cloak", 1]],

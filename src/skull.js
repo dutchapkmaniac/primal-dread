@@ -11,17 +11,17 @@
 // hundred, one in fifty with the fossil pickaxe); sand mounds are dug with the spade (bones, a Majungasaurus tooth, the
 // same fossil roll).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=94";
-import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=94";   /* update 91 */
-import { STR } from "../strings.js?v=94";
-import { pickWeighted } from "./rng.js?v=94";
-import { iconUrl } from "./items.js?v=94";
-import { Inventory } from "./items.js?v=94";
-import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, boneAt, pointInPoly } from "./skull_shape.js?v=94";
-import { SkullDungeon } from "./skulldungeon.js?v=94";
-import { SkullCave } from "./skullcave.js?v=94";   /* update 93 */   /* update 91 */
-import { ClipAnimator } from "./skeletal.js?v=94";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=94";   /* update 85 */
+import { CFG } from "./config.js?v=95";
+import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=95";   /* update 91 */
+import { STR } from "../strings.js?v=95";
+import { pickWeighted } from "./rng.js?v=95";
+import { iconUrl } from "./items.js?v=95";
+import { Inventory } from "./items.js?v=95";
+import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, boneAt, pointInPoly } from "./skull_shape.js?v=95";
+import { SkullDungeon } from "./skulldungeon.js?v=95";
+import { SkullCave } from "./skullcave.js?v=95";   /* update 93 */   /* update 91 */
+import { ClipAnimator } from "./skeletal.js?v=95";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=95";   /* update 85 */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 const MAP_PAD = 60;   /* update 94: the map layer reaches the world's edge (the valley's mountains stand 53 m inside it) */
 
@@ -77,9 +77,9 @@ export class SkullValley {
     const w = this.w, hill = w.hill, G = hill.G, S = K();
     const B = this.bounds(), x0 = Math.floor((B.x0 - (S.westPad || 60)) / G), x1 = Math.ceil((B.x1 + 85) / G), z0 = Math.floor((B.z0 - 60) / G), z1 = Math.ceil((B.z1 + (S.southPad || 85) + 5) / G);
     const NX = x1 - x0 + 1, NZ = z1 - z0 + 1;
-    const pos = new Float32Array(NX * NZ * 3), uv = new Float32Array(NX * NZ * 2), hs = new Float32Array(NX * NZ), rk = new Float32Array(NX * NZ);
+    const pos = new Float32Array(NX * NZ * 3), uv = new Float32Array(NX * NZ * 2), hs = new Float32Array(NX * NZ), rk = new Float32Array(NX * NZ), fo = new Float32Array(NX * NZ), ff = new Float32Array(NX * NZ), inFloor = (x, z) => { for (const [a, b, c, d] of w.floorRects || []) if (x >= a && x <= c && z >= b && z <= d) return 1; return 0; };   /* fo (update 95): how much FOREST FLOOR a node wears - all of it at the range's outer foot, none from 7 m up */
     const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, ix = x0 + i, iz = z0 + j, x = ix * G, z = iz * G, sh = skullH(x, z), h = skullNode(ix, iz, G, hill.at); pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 14; uv[k * 2 + 1] = -z / 14; hs[k] = sh; rk[k] = this.inside(x, z) ? sm(0.05, 2.6, sh) : 1; }
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, ix = x0 + i, iz = z0 + j, x = ix * G, z = iz * G, sh = skullH(x, z), h = skullNode(ix, iz, G, hill.at); pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 14; uv[k * 2 + 1] = -z / 14; hs[k] = sh; rk[k] = this.inside(x, z) ? sm(0.05, 2.6, sh) : 1; fo[k] = this.inside(x, z) || (w.desert && w.desert.inDesert(x, z)) ? 0 : 1 - sm(0.4, 7, sh); ff[k] = fo[k] > 0 ? inFloor(x, z) : 0; }   /* ff: 1 where the forest beside it is brown floor, 0 where it is grass */
     const idx = [];
     for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
       if (!skullCell(x0 + i, z0 + j, G)) continue;
@@ -97,24 +97,28 @@ export class SkullValley {
       idx.push(a, b, d, b, c, d);
     }
     const sandMat = w.mat("t_bonesand", 1, 1, K().floorColor); sandMat.roughness = 1;
-    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setAttribute("rk", new THREE.BufferAttribute(rk, 1)); geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
-    const rockMap = this.darkMat.map, sandTint = new THREE.Color(K().floorColor), rockTint = this.darkMat.color.clone();
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setAttribute("rk", new THREE.BufferAttribute(rk, 1)); geo.setAttribute("fo", new THREE.BufferAttribute(fo, 1)); geo.setAttribute("ff", new THREE.BufferAttribute(ff, 1)); geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
+    const rockMap = this.darkMat.map, sandTint = new THREE.Color(K().floorColor), rockTint = this.darkMat.color.clone(), grassMap = (w.grassMat && w.grassMat.map) || rockMap, grassK = w.grassMat && w.grassMat.map ? 1 : 0, grassRep = w.grassMat && w.grassMat.map ? w.grassMat.map.repeat.x : 0.175, floorMap = (w.ffMat && w.ffMat.map) || grassMap, floorRep = w.ffMat && w.ffMat.map ? w.ffMat.map.repeat.x : grassRep;
     if (sandMat.map && rockMap) {
       sandMat.color.set(0xffffff);
       sandMat.onBeforeCompile = (sh) => {
-        sh.uniforms.rockMap = { value: rockMap }; sh.uniforms.sandTint = { value: sandTint }; sh.uniforms.rockTint = { value: rockTint };
-        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float rk;\nvarying float vRk;\nvarying vec3 vWp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRk = rk;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
+        sh.uniforms.rockMap = { value: rockMap }; sh.uniforms.sandTint = { value: sandTint }; sh.uniforms.rockTint = { value: rockTint }; sh.uniforms.grassMap = { value: grassMap }; sh.uniforms.grassK = { value: grassK }; sh.uniforms.grassRep = { value: grassRep }; sh.uniforms.floorMap = { value: floorMap }; sh.uniforms.floorRep = { value: floorRep };
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float rk;\nattribute float fo;\nattribute float ff;\nvarying float vFf;\nvarying float vRk;\nvarying float vFo;\nvarying vec3 vWp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRk = rk;\nvFo = fo;\nvFf = ff;\nvWp = (modelMatrix * vec4(position, 1.0)).xyz;");
         sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-uniform sampler2D rockMap; uniform vec3 sandTint; uniform vec3 rockTint; varying float vRk; varying vec3 vWp;
+uniform sampler2D rockMap; uniform sampler2D grassMap; uniform sampler2D floorMap; uniform float grassK; uniform float grassRep; uniform float floorRep; varying float vFf; uniform vec3 sandTint; uniform vec3 rockTint; varying float vRk; varying float vFo; varying vec3 vWp;
 float svH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float svN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(svH(i), svH(i + vec2(1.0, 0.0)), f.x), mix(svH(i + vec2(0.0, 1.0)), svH(i + vec2(1.0, 1.0)), f.x), f.y); }`).replace("#include <map_fragment>", `
 vec4 svSand = texture2D(map, vMapUv); vec4 svRock = texture2D(rockMap, vMapUv);
 float svn = svN(vWp.xz * 0.16) * 0.5 + svN(vWp.xz * 0.55) * 0.3 + svN(vWp.xz * 2.1) * 0.2;
 float svVein = 1.0 - abs(svN(vWp.xz * 0.33 + 17.0) - 0.5) * 2.0;   // thin lines where two noise cells meet: the veins
 float svW = smoothstep(0.34, 0.66, vRk + (svn - 0.5) * 0.85 + (svVein - 0.72) * 0.55 * (1.0 - abs(vRk - 0.45) * 1.6));
-diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0.5, vRk)), svRock.rgb * rockTint, svW);`);
+vec3 svCol = mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0.5, vRk)), svRock.rgb * rockTint, svW);
+// update 95: outside the valley the range stands in the forest - its foot wears the forest's own grass (the same picture at the same
+// size, so the two grounds are one at the edge), and the grass climbs the rock in tongues the noise draws, never along the cells
+float svF = grassK * smoothstep(0.3, 0.7, vFo + ((svn - 0.5) * 1.5 + (svVein - 0.72) * 0.5) * 4.0 * vFo * (1.0 - vFo));
+diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * grassRep).rgb, texture2D(floorMap, vec2(vWp.x, -vWp.z) * floorRep).rgb, clamp(vFf, 0.0, 1.0)), svF);`);
       };
-      sandMat.customProgramCacheKey = () => "skullblend";
+      sandMat.customProgramCacheKey = () => "skullblend95b";
       const m = new THREE.Mesh(geo, sandMat); m.receiveShadow = true; this.g.scene.add(m);
     } else {
       const m = new THREE.Mesh(geo, this.darkMat); m.receiveShadow = true; this.g.scene.add(m);
@@ -136,7 +140,7 @@ diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0
     for (let k = 0; k < 60; k++) {
       const x = zone ? zone.x + (rng() * 2 - 1) * zone.r : B.x0 + rng() * (B.x1 - B.x0), z = zone ? zone.z + (rng() * 2 - 1) * zone.r : B.z0 + rng() * (B.z1 - B.z0);
       if (!this.inside(x, z) || skullH(x, z) > 0.2 || !this.reachable(x, z) || this.inTent(x, z) || Math.hypot(x - S.camp.x, z - S.camp.z) < 20) continue;
-      if (Math.abs(x) > CFG.world.square - 12 || Math.abs(z) > CFG.world.square - 12) continue;
+      if (Math.abs(x) > CFG.world.laySquare - 12 || Math.abs(z) > CFG.world.laySquare - 12) continue;
       if (S.dens.some((D) => Math.hypot(x - D.x, z - D.z) < S.denR + 4)) continue;
       return [x, z];
     }
@@ -190,7 +194,7 @@ diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0
       const h = skullH(x, z); if (onRock === true && h < 3) continue; if (onRock === false && h > 0.3) continue;
       if (S.flats.some(([fx, fz, r]) => Math.hypot(x - fx, z - fz) < r + 6)) continue;
       if (T.some(([a, b]) => segDist(x, z, a[0], a[1], b[0], b[1]) < S.tunnelHw + 10)) continue;
-      if (this.w.desert.riverDist(x, z) < 26 || Math.abs(x) > CFG.world.square - 30 || Math.abs(z) > CFG.world.square - 30) continue;
+      if (this.w.desert.riverDist(x, z) < 26 || Math.abs(x) > CFG.world.laySquare - 30 || Math.abs(z) > CFG.world.laySquare - 30) continue;
       if (list.some((o) => Math.hypot(o.x - x, o.z - z) < minGap)) continue;
       return [x, z, h];
     }
@@ -273,7 +277,7 @@ diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0
       if ([S.ribcage, S.spine, S.skeleton].some((L) => Math.hypot(x - L.x, z - L.z) < minLand)) continue;
       if (S.dens.some((D) => Math.hypot(x - D.x, z - D.z) < 34)) continue;
       if (this.bones && this.bones.some((o) => Math.hypot(o.x - x, o.z - z) < o.h * 0.6 + 2)) continue;
-      if (this.w.desert.riverDist(x, z) < 26 || Math.abs(x) > CFG.world.square - 20 || Math.abs(z) > CFG.world.square - 20) continue;
+      if (this.w.desert.riverDist(x, z) < 26 || Math.abs(x) > CFG.world.laySquare - 20 || Math.abs(z) > CFG.world.laySquare - 20) continue;
       return [x, z];
     }
     return [S.camp.x + 30, S.camp.z + 30];
@@ -301,7 +305,7 @@ diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0
     const cell = o.cell || 0.8, r = o.r || cell * 0.62, w = this.w, lo = o.lo !== undefined ? o.lo : 0.3, hi = o.hi !== undefined ? o.hi : 1.85, inv = 1 / cell;
     const all = this.solidSeen || (this.solidSeen = new Map()), tag = cell + "@" + (o.cy0 !== undefined ? Math.round(o.cy0) : "g"); let seen = all.get(tag); if (!seen) all.set(tag, seen = new Set());
     const gcache = new Map(); let n = 0;
-    obj.updateMatrixWorld(true);
+    obj.updateWorldMatrix(true, true);   /* update 95: parents too. A bone inside a group that was not yet placed laid its colliders at the world's origin: an invisible wall beside the apple tree south of the temple. */
     const a = new THREE.Vector3();
     const bb = new THREE.Box3().setFromObject(obj); let gMin = 1e9, gMax = -1e9;
     if (!o.abs) for (const [x, z] of [[bb.min.x, bb.min.z], [bb.max.x, bb.min.z], [bb.min.x, bb.max.z], [bb.max.x, bb.max.z], [(bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2]]) { const gy = w.groundHeight(x, z, 999); gMin = Math.min(gMin, gy); gMax = Math.max(gMax, gy); }
@@ -399,7 +403,8 @@ diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0
   // ---------------- bone chests, stones, dig mounds ----------------
   buildChests() {
     const S = K(), w = this.w;
-    for (let i = 0; i < S.chestCount; i++) { const [x, z] = this.spot(14); const m = this.place("sv_chest", x, z, this.rng() * Math.PI * 2, 1); w.chests.push({ x, z, y: 0, opened: false, knife: false, snake: false, treasure: true, bone: true, mesh: m }); }
+    /* update 95: the dice are still thrown (so everything rolled after the chests stays where it is), but a chest stands at its written place */
+    for (let i = 0; i < S.chestCount; i++) { const rolled = this.spot(14), ryaw = this.rng() * Math.PI * 2, fx = S.chestSpots && S.chestSpots[i], x = fx ? fx[0] : rolled[0], z = fx ? fx[1] : rolled[1]; const m = this.place("sv_chest", x, z, fx ? fx[2] : ryaw, 1); w.chests.push({ x, z, y: 0, opened: false, knife: false, snake: false, treasure: true, bone: true, mesh: m }); }
   }
   addStone(x, z, y, vein = false) {
     const b = this.g.assets.glb.boulder; let m = null;
@@ -597,7 +602,6 @@ diffuseColor.rgb *= mix(svSand.rgb * sandTint * mix(1.0, 0.86, smoothstep(0.0, 0
     this.cullT = (this.cullT || 0) - dt;
     if (this.cullT <= 0) { this.cullT = 0.3; const cam = g.camera.position, far = (g.scene.fog ? g.scene.fog.far : 400) + 20, f2 = far * far; for (const o of this.bones) if (o.mesh) o.mesh.visible = (o.x - cam.x) ** 2 + (o.z - cam.z) ** 2 < f2 + o.h * o.h; for (const o of this.rocks) if (o.mesh) o.mesh.visible = (o.x - cam.x) ** 2 + (o.z - cam.z) ** 2 < f2; }
     if (this.whistleT > 0) this.whistleT -= dt;
-    if (g.dizzyT > 0) g.dizzyT -= dt;
     // the amulet re-arms once the hunter that would have killed you has lost you (no chase within 60 m for four seconds)
     if (this.amuletLock) { const chased = g.creatures.some((c) => !c.dead && c.state === "chase" && Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z) < 60) || g.wolves.some((c) => !c.dead && c.state === "chase" && Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z) < 60); this.amuletOpenT = chased ? 0 : this.amuletOpenT + dt; if (this.amuletOpenT > 4 && p.inv.has("amber_amulet")) { this.amuletLock = false; g.ui.toast(STR.skull.amuletReady); } }
     // the fires flicker

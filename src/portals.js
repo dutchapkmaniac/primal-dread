@@ -13,8 +13,8 @@
 // and the day's chests reset. An awake portal carries you to any named place
 // you have discovered, and to any portal you have found. One-way.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=94";
-import { STR } from "../strings.js?v=94";
+import { CFG } from "./config.js?v=95";
+import { STR } from "../strings.js?v=95";
 
 const P = () => CFG.portals;
 export const PORTAL_IDS = ["red", "green", "yellow", "blue", "white"];
@@ -355,7 +355,7 @@ export class PortalSystem {
     cand.push([L.x, L.z]);
     for (const r of [5, 9, 14, 20]) for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; cand.push([L.x + Math.cos(a) * r, L.z + Math.sin(a) * r]); }
     for (const [x, z] of cand) {
-      if (Math.abs(x) > CFG.world.square - 3 || Math.abs(z) > CFG.world.square - 3) continue;
+      if (Math.abs(x) > CFG.world.laySquare - 3 || Math.abs(z) > CFG.world.laySquare - 3) continue;
       const y = w.groundHeight(x, z, 40);
       if (w.desert.inRiver(x, z) || w.desert.inOasisWater(x, z) || w.lakePenetration(x, z) > -1) continue;
       const c = w.collide(x, z, 0.45, y);

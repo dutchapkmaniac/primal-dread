@@ -11,13 +11,13 @@
 // sampled once on a grid (floor and roof heights too); the walls are the field's zero line, traced cell by cell, and every
 // stretch of wall gets its colliders. floorAt reads the same grid, so what is drawn is what you stand on.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=94";
-import { STR } from "../strings.js?v=94";
-import { skullToLocal, skullToWorld } from "./skull_shape.js?v=94";
-import { pickWeighted } from "./rng.js?v=94";
-import { mergeAt } from "./bones.js?v=94";
-import { riggedCreature, driveCreature, ClipAnimator } from "./skeletal.js?v=94";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=94";
+import { CFG } from "./config.js?v=95";
+import { STR } from "../strings.js?v=95";
+import { skullToLocal, skullToWorld } from "./skull_shape.js?v=95";
+import { pickWeighted } from "./rng.js?v=95";
+import { mergeAt } from "./bones.js?v=95";
+import { riggedCreature, driveCreature, ClipAnimator } from "./skeletal.js?v=95";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=95";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const V = () => CFG.skull.cave;
@@ -268,14 +268,17 @@ export class SkullCave {
   interact(consider, p) {
     if (p.pos.y > -2) return; const g = this.g, S = STR.cave, sel = p.inv.selected(), food = sel && VEG(sel.id) ? sel.id : null;
     for (const pl of this.plants) { if (!pl.left || Math.hypot(p.pos.x - pl.x, p.pos.z - pl.z) > 2.8) continue; consider(pl.x, pl.z, pl.y, `${S.pick} [${STR.interact}]`, () => { if (!p.inv.add("pinanga", 1)) { g.ui.toast(STR.inventoryFull); g.audio.sDeny(); return; } pl.left = false; pl.fruit.visible = false; g.audio.sPickup(); g.ui.renderHotbar(p.inv); g.ui.toast(S.picked); }); }
-    for (const k of this.koros) { if (Math.hypot(p.pos.x - k.pos.x, p.pos.z - k.pos.z) > 3.6 || k.state === "flee") continue;
-      if (k.rico) consider(k.pos.x, k.pos.z, k.pos.y, food ? `${S.feedRico} [${STR.interact}]` : S.ricoHint, () => { if (!food) { g.ui.toast(S.ricoHint); return; } this.rideMenu(food); });
-      else if (k.fedDay === g.dayNum) consider(k.pos.x, k.pos.z, k.pos.y, S.koroFull, () => g.ui.toast(S.koroFull));
-      else consider(k.pos.x, k.pos.z, k.pos.y, food ? `${S.feedKoro} [${STR.interact}]` : S.koroHint, () => { if (!food) { g.ui.toast(S.koroHint); return; } this.feed(k, food); }); }
+    /* update 95: you feed one from in front of it. It is 7 m long and its place is the middle of its body, so the prompt (2.6 m) only reached it from INSIDE the animal. The prompt's point now lies a step from YOU toward it, for as far as its head can be from its middle. */
+    for (const k of this.koros) { const kd = Math.hypot(p.pos.x - k.pos.x, p.pos.z - k.pos.z); if (kd > V().koro.feedR || Math.abs(p.pos.y - k.pos.y) > 2.4) continue;
+      const kr = Math.min(kd, 0.9 + kd * 0.12), kx = p.pos.x + (k.pos.x - p.pos.x) / (kd || 1) * kr, kz = p.pos.z + (k.pos.z - p.pos.z) / (kd || 1) * kr;
+      if (k.rico) consider(kx, kz, p.pos.y, food ? `${S.feedRico} [${STR.interact}]` : S.ricoHint, () => { if (!food) { g.ui.toast(S.ricoHint); return; } this.rideMenu(food); });
+      else if (k.fedDay === g.dayNum) consider(kx, kz, p.pos.y, S.koroFull, () => g.ui.toast(S.koroFull));
+      else consider(kx, kz, p.pos.y, food ? `${S.feedKoro} [${STR.interact}]` : S.koroHint, () => { if (!food) { g.ui.toast(S.koroHint); return; } this.feed(k, food); }); }
     /* she is 7 m tall: you speak to her from where you stand, not from her ankle (the prompt pass reaches 2.6 m) */
     const R = this.ricanda, rd = R ? Math.hypot(p.pos.x - R.x, p.pos.z - R.z) : 99; if (R && rd < 7.5) consider(p.pos.x + (R.x - p.pos.x) / (rd || 1) * 1.5, p.pos.z + (R.z - p.pos.z) / (rd || 1) * 1.5, p.pos.y, `${STR.bone.talk.replace("%n", S.ricName)} [${STR.interact}]`, () => this.talkRicanda());
   }
   feed(k, food) {
+    if (k.state === "flee") { k.state = "idle"; k.tm = 2; k.target = null; }   /* update 95: food offered to one that bolted - it stops and takes it */
     const g = this.g, p = g.player, S = STR.cave; if (!p.inv.has(food)) return; p.inv.removeOne(food); k.fedDay = g.dayNum; k.lick(p);
     p.heal(V().lickHeal);
     const [id, , n] = pickWeighted(Math.random, CFG.chestLoot.filter((e) => e[1] >= V().giftMinWeight)); if (!p.inv.add(id, n || 1)) g.spawnDrop(id, n || 1, p.pos.x, p.pos.z, p.pos.y);
@@ -328,15 +331,21 @@ class Koro {
     if (this.state === "flee") { if (!this.target || Math.hypot(this.target.x - this.pos.x, this.target.z - this.pos.z) < 1.2) this.target = d < K.fleeR * 1.6 ? this.pick(8, 16, toP + Math.PI) : null; if (!this.target || this.tm <= 0 && d > K.fleeR) { this.state = "idle"; this.tm = 2 + this.cave.rng() * 2; } else sp = K.run; }
     else if (this.state === "lick") { want = toP; neck = 0.35 + 0.25 * Math.sin(this.cave.t * 9); if (this.tm <= 0) { this.state = "idle"; this.tm = 3; } }
     else if (this.rico && d < K.ricoR && Math.abs(p.pos.y - this.pos.y) < 6) {   // Rico comes to you
-      if (d > 2.9) { this.target = { x: p.pos.x - Math.sin(toP) * 2.3, z: p.pos.z - Math.cos(toP) * 2.3 }; this.state = "come"; sp = d > 9 ? K.walk * 2.2 : K.walk * 1.4; }
+      if (d > K.standoff + 0.7) { this.target = { x: p.pos.x - Math.sin(toP) * K.standoff, z: p.pos.z - Math.cos(toP) * K.standoff }; this.state = "come"; sp = d > 11 ? K.walk * 2.2 : K.walk * 1.4; }   /* update 95: he stops with his head a step or two in front of you (he came on until it was past you) */
       else { this.state = "greet"; this.target = null; want = toP; neck = 0.15 + 0.1 * Math.sin(this.cave.t * 2.2); this.greetT -= dt; if (this.greetT <= 0 && !this.cave.g.menuOpen) { this.greetT = 50; this.cave.g.ui.toast(STR.cave.ricoLick); this.lickT = 1.6; } }
     }
     else if (this.state === "idle" || this.state === "greet" || this.state === "come") { this.state = "idle"; neck = this.graze ? 0.55 : 0; if (d < 7 && !this.rico) { want = toP; neck = 0; } if (this.tm <= 0) { const t = this.pick(5, 15); if (t && Math.hypot(t.x - this.home.x, t.z - this.home.z) < K.roam) { this.target = t; this.state = "wander"; this.tm = 14; } else { this.tm = 2 + this.cave.rng() * 4; this.graze = this.cave.rng() < 0.6; } } }
     else if (this.state === "wander") { if (!this.target || this.tm <= 0 || Math.hypot(this.target.x - this.pos.x, this.target.z - this.pos.z) < 0.9) { this.state = "idle"; this.tm = 2 + this.cave.rng() * 5; this.graze = this.cave.rng() < 0.6; this.target = null; } else sp = K.walk; }
     if (this.lickT > 0) { this.lickT -= dt; neck = 0.35 + 0.25 * Math.sin(this.cave.t * 9); }
+    /* update 95: walk into one and it turns to you and gives ground, so it stays in front of you where you can see it */
+    const crowd = this.state !== "flee" && d < K.keep && Math.abs(p.pos.y - this.pos.y) < 3; if (crowd) { sp = 0; this.target = null; if (this.state === "wander" || this.state === "come") { this.state = "idle"; this.tm = 2; } }
     if (this.target && sp > 0) want = Math.atan2(this.target.x - this.pos.x, this.target.z - this.pos.z);
+    if (crowd) want = toP;
     let dy = want - this.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; const tr = (sp > K.walk * 1.5 ? 4.2 : 2.2) * dt; this.yaw += Math.max(-tr, Math.min(tr, dy));
-    let moved = 0; if (sp > 0 && Math.abs(dy) < 1.3) { const st = sp * dt, nx = this.pos.x + Math.sin(this.yaw) * st, nz = this.pos.z + Math.cos(this.yaw) * st; if (this.ok(nx, nz) && (Math.hypot(nx - p.pos.x, nz - p.pos.z) > 1.6 || d < 1.6)) { this.pos.x = nx; this.pos.z = nz; moved = sp; } else { this.target = null; if (this.state !== "flee") { this.state = "idle"; this.tm = 1; } } }
+    let moved = 0; if (sp > 0 && Math.abs(dy) < 1.3) { const st = sp * dt, nx = this.pos.x + Math.sin(this.yaw) * st, nz = this.pos.z + Math.cos(this.yaw) * st; const nd = Math.hypot(nx - p.pos.x, nz - p.pos.z); if (this.ok(nx, nz) && (this.state === "flee" || nd > K.keep || nd >= d)) { this.pos.x = nx; this.pos.z = nz; moved = sp; } else { this.target = null; if (this.state !== "flee") { this.state = "idle"; this.tm = 1; } } }
+    if (crowd && d > 0.05) { const st = Math.min(6.5, (K.keep - d) * 5 + 0.6) * dt, bx = this.pos.x - Math.sin(toP) * st, bz = this.pos.z - Math.cos(toP) * st; if (this.ok(bx, bz)) { this.pos.x = bx; this.pos.z = bz; moved = Math.max(moved, Math.min(K.walk, st / dt)); } }
+    /* update 95: and it is a body. With its back to the rock it cannot give ground - then it is you who is stopped, a nose's length in front of it */
+    if (Math.abs(p.pos.y - this.pos.y) < 3) { const ex = p.pos.x - this.pos.x, ez = p.pos.z - this.pos.z, e = Math.hypot(ex, ez), kb = this.state === "flee" ? K.bodyRun : K.body; if (e < kb && e > 0.01) { const px = this.pos.x + ex / e * kb, pz = this.pos.z + ez / e * kb; if (this.cave.fieldW(px, pz) >= 0.08 && this.cave.floorW(px, pz) !== null) { const cc = this.cave.w.collide(px, pz, 0.4, p.pos.y, 1.7); if (Math.hypot(cc.x - px, cc.z - pz) < 0.02) { p.pos.x = px; p.pos.z = pz; } } } }
     this.speed += (moved - this.speed) * Math.min(1, dt * 6); this.neck += (neck - this.neck) * Math.min(1, dt * 3);
     const f = this.cave.floorW(this.pos.x, this.pos.z); if (f !== null) this.pos.y += (f - this.pos.y) * Math.min(1, dt * 10);
     this.group.position.copy(this.pos); this.group.rotation.y = this.yaw + (CFG.modelYaw.koreanoRun || 0);

@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=94";
-import { inFarm, inPasture } from "./farm.js?v=94";
-import { STR } from "../strings.js?v=94";
-import { icons } from "./items.js?v=94";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=94";
+import { CFG } from "./config.js?v=95";
+import { inFarm, inPasture } from "./farm.js?v=95";
+import { STR } from "../strings.js?v=95";
+import { icons } from "./items.js?v=95";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=95";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,7 +16,7 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside, skullH } from "./skull_shape.js?v=94";   // update 81
+import { skullInside, skullH } from "./skull_shape.js?v=95";   // update 81
 const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri"]);
 export class Creature {
   constructor(type, asset, x, z, ctx, opts = {}) {
@@ -353,6 +353,8 @@ export class Creature {
     if (this.type === "pachy" && this.home) { for (let i = 0; i < 10; i++) { const a = rng() * Math.PI * 2, dd = rng() * CFG.pachy.homeR; const x = this.home[0] + Math.cos(a) * dd, z = this.home[1] + Math.sin(a) * dd; if (skullInside(x, z)) return [x, z]; } return [this.home[0], this.home[1]]; }
     if (this.type === "theri" && this.den) { const a = rng() * Math.PI * 2, dd = 2 + rng() * (CFG.skull.denR - 5); return [this.den.x + Math.cos(a) * dd, this.den.z + Math.sin(a) * dd]; }
     if (this.type === "trex") {
+      // update 95: a leg of up to CFG.trex.legR from where it stands, anywhere a hunter may go - no home ground, no ring, no circle
+      { const t = this.ctx.world.randomHuntNear(rng, this.pos.x, this.pos.z, this.cfg.legR || 260) || this.ctx.world.randomHuntGround(rng); return t; }
       // update 38: the ten extra hunters roam anywhere OUTSIDE the old circle
       if (this.zone === "outside") return this.ctx.world.randomOutsideForest(rng, CFG.trex.extraMinR);
       // update 28: frontier hunters patrol the SQUARE outer band — polar

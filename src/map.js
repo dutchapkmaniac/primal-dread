@@ -1,6 +1,6 @@
-import { CFG, ASSET_V } from "./config.js?v=94";
-import { skullInside, skullH } from "./skull_shape.js?v=94";   // update 81
-import { STR } from "../strings.js?v=94";
+import { CFG, ASSET_V } from "./config.js?v=95";
+import { skullInside, skullH } from "./skull_shape.js?v=95";   // update 81
+import { STR } from "../strings.js?v=95";
 
 // Top-down expedition map: the full parchment map (pause menu) and the small
 // living minimap in the HUD corner. Terrain is always drawn; NAMED landmarks
@@ -120,7 +120,7 @@ export class GameMap {
       c.strokeStyle = "rgba(28,36,24,.55)"; c.lineWidth = 0.7; c.stroke();
     };
     for (let i = 0; i < 2900; i++) {   // update 38: more glyphs for the bigger square
-      const x = (rnd() * 2 - 1) * (W.square - 8), z = (rnd() * 2 - 1) * (W.square - 8);
+      const x = (rnd() * 2 - 1) * (W.laySquare - 8), z = (rnd() * 2 - 1) * (W.laySquare - 8);
       const r = Math.hypot(x, z);
       const wooded = (r > W.treeMinR && r < W.treeMaxR)
         || (r > CFG.newArea.treeMinR && r < CFG.ring10.treeMaxR)   // update 38; update 80: ring10
@@ -134,13 +134,19 @@ export class GameMap {
       if (Math.abs(x - CFG.farm.x) < CFG.farm.hw + 4 && Math.abs(z - CFG.farm.z) < CFG.farm.hd + 4) continue;   // update 29
       tree(x, z, 4.2 + rnd() * 3.4);
     }
+    { const keep = seed, LQ = W.laySquare - 8, NQ = W.square - 8; seed = 9517;   /* update 95: the new ring is wooded on the map too */
+      for (let i = 0; i < 420; i++) { const t = (rnd() * 2 - 1) * NQ, d = LQ + rnd() * (NQ - LQ), side = Math.floor(rnd() * 4), x = side === 0 ? d : side === 1 ? -d : t, z = side === 2 ? d : side === 3 ? -d : t, r = 4.2 + rnd() * 3.4;
+        if (this.game.world.inMountain(x, z) || this.game.world.desert.inDesert(x, z) || this.game.world.desert.riverDist(x, z) < 20) continue;
+        if (CFG.skull && (skullInside(x, z) || skullH(x, z) > 0.3)) continue;
+        tree(x, z, r); }
+      seed = keep; }
     // the mountain: hatched ridgelines + a snow-capped peak
     const M = CFG.mountain;
     c.lineWidth = 1.2;
     for (let i = 0; i < 160; i++) {
       const a = rnd() * Math.PI * 2, d = M.wallD * 0.4 + rnd() * (M.r - M.wallD * 0.4 - 10);   // update 74: the whole circle
       const x = M.cx + Math.cos(a) * d, z = M.cz + Math.sin(a) * d;
-      if (Math.abs(x) > W.square - 6 || Math.abs(z) > W.square - 6) continue;
+      if (Math.abs(x) > W.laySquare - 6 || Math.abs(z) > W.laySquare - 6) continue;
       const px = tx(x), py = ty(z), l = 3 + rnd() * 5;
       c.beginPath(); c.moveTo(px - l, py + l * 0.55); c.lineTo(px, py - l * 0.65); c.lineTo(px + l, py + l * 0.55);
       c.strokeStyle = "#4e514b"; c.stroke();

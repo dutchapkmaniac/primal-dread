@@ -5,9 +5,9 @@
 // turns it into the silver dagger (holy water) or the EVIL DAGGER (unholy water) that makes every werewolf a friend to talk
 // to and feed.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=94";
-import { ItemDrop } from "./entities.js?v=94";
-import { STR } from "../strings.js?v=94";
+import { CFG } from "./config.js?v=95";
+import { ItemDrop } from "./entities.js?v=95";
+import { STR } from "../strings.js?v=95";
 
 const V = () => CFG.volcano;
 
@@ -69,7 +69,7 @@ export class Volcano {
     const tryPlace = (d0, d1) => {
       for (let k = 0; k < 400; k++) {
         const a = rng() * Math.PI * 2, d = d0 + rng() * (d1 - d0), x = M.cx + Math.cos(a) * d, z = M.cz + Math.sin(a) * d;
-        if (Math.abs(x) > CFG.world.square - 6 || Math.abs(z) > CFG.world.square - 6) continue;
+        if (Math.abs(x) > CFG.world.laySquare - 6 || Math.abs(z) > CFG.world.laySquare - 6) continue;
         if (w.inDungeon(x, z) || Math.hypot(x - M.cave.x, z - M.cave.z) < 16 || Math.hypot(x - M.hut.x, z - M.hut.z) < 16) continue;
         if (this.embers.some((e) => Math.hypot(e.x - x, e.z - z) < 12)) continue;
         if (w.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < 2.2)) continue;

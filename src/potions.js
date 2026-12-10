@@ -4,10 +4,10 @@
 // of more than one), every potion drunk like food, and the running effects: scent, silence, thick skin, regeneration, poison
 // immunity, immortality, night vision, the stamina stride and the Dread potion's footprints. Chests add herbs, vials and potions.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=94";
-import { STR } from "../strings.js?v=94";
-import { iconUrl } from "./items.js?v=94";
-import { cityFlatten } from "./eternius.js?v=94";
+import { CFG } from "./config.js?v=95";
+import { STR } from "../strings.js?v=95";
+import { iconUrl } from "./items.js?v=95";
+import { cityFlatten } from "./eternius.js?v=95";
 
 const FX = () => CFG.potionFx;
 const fmt = (t) => { t = Math.max(0, Math.ceil(t)); const m = Math.floor(t / 60), s = t % 60; return `${m}:${s < 10 ? "0" : ""}${s}`; };
@@ -27,14 +27,14 @@ export class Potions {
     const g = this.g, w = g.world, des = w.desert, H = CFG.herbs.aloe, W = CFG.world, C = CFG.desert;
     if (!des || !des.inDesert) return;
     let seed = 7331; const rng = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-    const X0 = -W.square - (C.edgePad || 4), X1 = C.bounds.x1, Z0 = C.bounds.z0, Z1 = W.square + (C.edgePad || 4);
+    const X0 = -W.laySquare - (C.edgePad || 4), X1 = C.bounds.x1, Z0 = C.bounds.z0, Z1 = W.laySquare + (C.edgePad || 4);
     const L = new THREE.TextureLoader(); const t = L.load("./assets/tex/spr_aloe.png"); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const mat = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9, metalness: 0 });
     const geoA = new THREE.PlaneGeometry(H.w, H.h), geoB = new THREE.PlaneGeometry(H.w, H.h); geoA.translate(0, H.h / 2 - 0.03, 0); geoB.translate(0, H.h / 2 - 0.03, 0); geoB.rotateY(Math.PI / 2);
     let guard = 0;
     while (this.aloes.length < H.count && guard++ < 40000) {
       const x = X0 + 10 + rng() * (X1 - X0 - 20), z = Z0 + 10 + rng() * (Z1 - Z0 - 20);
-      if (!des.inDesert(x, z) || des.riverDist(x, z) < 30) continue;
+      if (!des.inDesertL(x, z) || des.riverDist(x, z) < 30) continue;
       if (des.oasis && Math.hypot(x - des.oasis.x, z - des.oasis.z) < 26) continue;
       if (des.tent && Math.hypot(x - des.tent.x, z - des.tent.z) < 22) continue;
       if (cityFlatten(x, z) < 1) continue;

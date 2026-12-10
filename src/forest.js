@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=94";
-import { STR } from "../strings.js?v=94";
-import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=94";
+import { CFG } from "./config.js?v=95";
+import { STR } from "../strings.js?v=95";
+import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=95";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { Creature, ItemDrop } from "./entities.js?v=94";
-import { hiddenLakeR } from "./hidden.js?v=94";
-import { riverProfileY } from "./desert.js?v=94";   // update 80   // update 79: the hidden lake is a bowl in the hills
-import { iconUrl } from "./items.js?v=94";
+import { Creature, ItemDrop } from "./entities.js?v=95";
+import { hiddenLakeR } from "./hidden.js?v=95";
+import { riverProfileY } from "./desert.js?v=95";   // update 80   // update 79: the hidden lake is a bowl in the hills
+import { iconUrl } from "./items.js?v=95";
 
 // ============================================================================
 // update 69 (prompt37, update 1): the forest dressed up. Mild hills (makeHills, used by World.groundHeight and the forest
@@ -32,12 +32,15 @@ export function makeHills(world) {
   const hash = (ix, iz) => { let h = (Math.imul(ix, 374761393) + Math.imul(iz, 668265263) + 1013904223) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
   const vn = (x, z, w) => { const gx = x / w, gz = z / w, ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz); const a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1); return (a + (b - a) * sx) * (1 - sz) + (c + (d - c) * sx) * sz; };
   // the forest-edge mask: nine samples round an 8 m cell, then blended between cells (no steps)
-  const cellMask = new Map();
+  const cellMask = new Map(), LQ = CFG.world.laySquare;
   const cellM = (kx, kz) => {
     const key = kx * 200003 + kz; let m = cellMask.get(key); if (m !== undefined) return m;
     const cx = kx * 8, cz = kz * 8; let out = 0;
-    for (let i = 0; i < 9; i++) { const sx = i === 0 ? cx : cx + Math.cos(i * Math.PI / 4) * H.edge, sz = i === 0 ? cz : cz + Math.sin(i * Math.PI / 4) * H.edge; if (!world.inForest(sx, sz)) out++; }
-    m = 1 - out / 9; cellMask.set(key, m); return m;
+    for (let i = 0; i < 9; i++) { const sx = i === 0 ? cx : cx + Math.cos(i * Math.PI / 4) * H.edge, sz = i === 0 ? cz : cz + Math.sin(i * Math.PI / 4) * H.edge; if (!world.inForestL(sx, sz)) out++; }
+    m = 1 - out / 9;
+    /* update 95: the new ring has hills of its own. They begin 36 m outside the old edge, so that no height inside the old square changes by a millimetre */
+    if (Math.max(Math.abs(cx), Math.abs(cz)) > LQ - 30) { let inB = 0; for (let i = 0; i < 9; i++) { const sx = i === 0 ? cx : cx + Math.cos(i * Math.PI / 4) * H.edge, sz = i === 0 ? cz : cz + Math.sin(i * Math.PI / 4) * H.edge; if (Math.max(Math.abs(sx), Math.abs(sz)) > LQ + 36 && world.inForest(sx, sz)) inB++; } m = Math.min(1, m + inB / 9); }
+    cellMask.set(key, m); return m;
   };
   const maskAt = (x, z) => {
     const gx = x / 8, gz = z / 8, kx = Math.floor(gx), kz = Math.floor(gz), fx = gx - kx, fz = gz - kz;
@@ -94,13 +97,13 @@ export class Forest {
 
   // ---------------- fallen trunks ----------------
   buildTrunks() {
-    const w = this.world, F = CFG.forest.trunks, rng = this.rng, S = CFG.world.square - 60;
+    const w = this.world, F = CFG.forest.trunks, rng = this.rng, S = CFG.world.laySquare - 60;
     const geo = new THREE.CylinderGeometry(0.42, 0.5, 1, 10); geo.rotateZ(Math.PI / 2);   // along +x, unit length
     const mat = w.mat("t_bark", 3, 1, 0x4a3b2a); const dummy = new THREE.Object3D(); const mats = [];
     let guard = 0;
     while (this.trunks.length < F.count && guard++ < 40000) {
       const x = (rng() * 2 - 1) * S, z = (rng() * 2 - 1) * S; if (Math.hypot(x, z) < F.minR) continue;
-      if (!w.inForest(x, z) || w.distToPath(x, z) < 8 || w.inNewLandmark(x, z, 10)) continue;
+      if (!w.inForestL(x, z) || w.distToPath(x, z) < 8 || w.inNewLandmark(x, z, 10)) continue;
       const L = F.len[0] + rng() * (F.len[1] - F.len[0]), yaw = rng() * Math.PI * 2, ux = Math.cos(yaw), uz = -Math.sin(yaw);
       let clear = true; for (let k = -1; k <= 1 && clear; k++) { const px = x + ux * k * L / 2, pz = z + uz * k * L / 2; for (const t of w.treesNear(px, pz)) if (Math.hypot(t.x - px, t.z - pz) < 3.2) { clear = false; break; } if (!w.inForest(px, pz)) clear = false; }
       if (!clear || this.trunks.some((t) => Math.hypot(t.x - x, t.z - z) < 14)) continue;
@@ -130,14 +133,14 @@ export class Forest {
     return { cap, gill, stem, capM, stemM, gillM };
   }
   buildPickups() {
-    const w = this.world, F = CFG.forest.pickups, rng = this.rng, S = CFG.world.square - 40;
+    const w = this.world, F = CFG.forest.pickups, rng = this.rng, S = CFG.world.laySquare - 40;
     const kinds = [["mushroom", null, F.mushrooms, 0, 0], ["yellow_flower", "spr_yellow_flower", F.yellow, 0.7, 0.62], ["white_flower", "spr_white_flower", F.white, 0.7, 0.62], ["rosemary", "spr_rosemary", F.rosemary, 1.05, 1.0], ["belladonna", "spr_belladonna", F.belladonna, 1.0, 1.15]];
     const dummy = new THREE.Object3D(); this.pickDummy = dummy;
     for (const [kind, sprite, count, wd, ht] of kinds) {
       const spots = []; let guard = 0;
       while (spots.length < count && guard++ < 60000) {
         const x = (rng() * 2 - 1) * S, z = (rng() * 2 - 1) * S; if (Math.hypot(x, z) < F.minR) continue;
-        if (!w.inForest(x, z) || w.distToPath(x, z) < 4 || w.inNewLandmark(x, z, 6) || w.inHidden(x, z)) continue;   // update 76: the ordinary flowers and mushrooms never grow inside the hidden forest's line
+        if (!w.inForestL(x, z) || w.distToPath(x, z) < 4 || w.inNewLandmark(x, z, 6) || w.inHidden(x, z)) continue;   // update 76: the ordinary flowers and mushrooms never grow inside the hidden forest's line
         let ok = true; for (const t of w.treesNear(x, z)) if (Math.hypot(t.x - x, t.z - z) < 1.8) { ok = false; break; } if (!ok) continue;
         if (this.pickups.some((p) => Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5 && Math.hypot(p.x - x, p.z - z) < 5)) continue;
         const y = w.groundHeight(x, z, 0);

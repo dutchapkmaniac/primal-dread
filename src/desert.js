@@ -16,13 +16,13 @@
 // and the map painting. The two Alioramus live in entities.js and only ask
 // this module where the desert is.
 import * as THREE from "three";
-import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=94";   /* update 91: the bone bridge */
-import { CFG } from "./config.js?v=94";
-import { cityFlatten, cityLakeDip } from "./eternius.js?v=94";   // update 39
-import { STR } from "../strings.js?v=94";
+import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=95";   /* update 91: the bone bridge */
+import { CFG } from "./config.js?v=95";
+import { cityFlatten, cityLakeDip } from "./eternius.js?v=95";   // update 39
+import { STR } from "../strings.js?v=95";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { ClipAnimator } from "./skeletal.js?v=94";
+import { ClipAnimator } from "./skeletal.js?v=95";
 
 const D = () => CFG.desert;
 
@@ -116,8 +116,9 @@ export class Desert {
   riverDist(x, z) { return this.riverInfo(x, z).d; }
   inRiver(x, z) { return this.riverInfo(x, z).d < D().river.halfW; }
   // the desert: the river's south-west bank, inside the world's edge
-  inDesert(x, z) {
-    const sq = CFG.world.square - 1;
+  inDesertL(x, z) { return this.inDesert(x, z, CFG.world.laySquare); }   /* update 95: the desert as every seeded placement saw it (their boxes reach 330 m past the edge) */
+  inDesert(x, z, edge) {
+    const sq = (edge || CFG.world.square) - 1;
     if (Math.abs(x) > sq || Math.abs(z) > sq) return false;
     const R = this.riverInfo(x, z);
     return R.side > 0 && R.d >= D().river.halfW;
@@ -225,7 +226,7 @@ export class Desert {
     const C = D(), W = CFG.world;
     const w = this.world;
     // --- the sand: a heightfield over the south-west, hidden where the forest is
-    const X0 = -W.square - (C.edgePad || 4), X1 = C.padX1 || C.bounds.x1, Z0 = C.bounds.z0, Z1 = W.square + (C.edgePad || 4);   /* update 91: east past the gorge */   // update 38: 260 m past the edge
+    const X0 = -W.laySquare - (C.edgePad || 4), X1 = C.padX1 || C.bounds.x1, Z0 = C.bounds.z0, Z1 = W.laySquare + (C.edgePad || 4);   /* update 91: east past the gorge */   // update 38: 260 m past the edge
     const nx = Math.ceil((X1 - X0) / 4), nz = Math.ceil((Z1 - Z0) / 4);
     const geo = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, nx, nz);
     geo.rotateX(-Math.PI / 2);
@@ -251,6 +252,14 @@ export class Desert {
     const sand = new THREE.Mesh(geo, sandMat);
     sand.receiveShadow = true;
     scene.add(sand);
+    /* update 95: the river runs on north-west past the sand's box (north of z = 150): the desert's last corner at the west edge had no sand at all -
+       you walked one to four metres in the air there. The new ring makes that corner larger, so it gets a strip of sand of its own, on the big
+       field's own lattice: the two meet vertex for vertex along z = 150. */
+    { const dx = (X1 - X0) / nx, dz = 4, i0 = Math.max(0, Math.floor((-W.square - 60 - X0) / dx)), i1 = Math.ceil((-1150 - X0) / dx), rows = 64, cols = i1 - i0, pv = [], uvs = [], ind = [], des = [];
+      for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const x = X0 + (i0 + i) * dx, z = Z0 - j * dz, R = this.riverInfo(x, z), on = R.side > 0; des.push(on ? 1 : 0); pv.push(x, on ? (R.d >= C.river.halfW ? this.duneH(x, z) : C.dune.base - 0.1 - (C.river.halfW - R.d) * 0.12) : -3, z); uvs.push((x - X0) / (X1 - X0), 1 - (z - Z0) / (Z1 - Z0)); }
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + 1, c2 = a + cols + 1, d2 = c2 + 1; if (!(des[a] || des[b] || des[c2] || des[d2])) continue; ind.push(a, b, c2, b, d2, c2); }
+      const g2 = new THREE.BufferGeometry(); g2.setAttribute("position", new THREE.Float32BufferAttribute(pv, 3)); g2.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); g2.setIndex(ind); g2.computeVertexNormals();
+      const s2 = new THREE.Mesh(g2, sandMat); s2.receiveShadow = true; scene.add(s2); }
     // --- the river: a dark bed, the water, a sand beach on the forest bank
     const ribbon = (inner, outer, y, mat, sideOnly = 0, uvLen = 12) => {
       const g = new THREE.BufferGeometry();
@@ -422,7 +431,7 @@ export class Desert {
       let guard = 0;
       while (this.cacti.length < C.cactusCount && guard++ < 40000) {
         const x = X0 + 10 + rng() * (X1 - X0 - 20), z = Z0 + 10 + rng() * (Z1 - Z0 - 20);
-        if (!this.inDesert(x, z) || this.riverDist(x, z) < 30) continue;
+        if (!this.inDesertL(x, z) || this.riverDist(x, z) < 30) continue;
         if (Math.hypot(x - this.oasis.x, z - this.oasis.z) < 26) continue;
         if (Math.hypot(x - this.tent.x, z - this.tent.z) < 22) continue;
         if (cityFlatten(x, z) < 1) continue;   // update 39: not in the city
@@ -488,7 +497,7 @@ export class Desert {
         const x = X0 + 12 + rng() * (X1 - X0 - 24), z = Z0 + 12 + rng() * (Z1 - Z0 - 24);
         const outer = Math.abs(x) > oldSq || Math.abs(z) > oldSq;
         if (spots.length < C.chestCount ? outer : !outer) continue;
-        if (!this.inDesert(x, z) || this.riverDist(x, z) < 26) continue;
+        if (!this.inDesertL(x, z) || this.riverDist(x, z) < 26) continue;
         if (Math.hypot(x - this.oasis.x, z - this.oasis.z) < 22) continue;
         if (Math.hypot(x - this.tent.x, z - this.tent.z) < 18) continue;
         if (cityFlatten(x, z) < 1) continue;   // update 39
@@ -504,8 +513,8 @@ export class Desert {
     const C = CFG[kind], W = CFG.world, out = [];
     let guard = 0;
     while (out.length < count && guard++ < 40000) {
-      const x = -W.square + 20 + rng() * (D().bounds.x1 + W.square - 40), z = D().bounds.z0 + 10 + rng() * (W.square - D().bounds.z0 - 20);
-      if (!this.inDesert(x, z)) continue;
+      const x = -W.laySquare + 20 + rng() * (D().bounds.x1 + W.laySquare - 40), z = D().bounds.z0 + 10 + rng() * (W.laySquare - D().bounds.z0 - 20);
+      if (!this.inDesertL(x, z)) continue;
       const rd = this.riverDist(x, z);
       if (kind === "remotus" ? (rd < 28 || rd > C.riverBand) : rd < C.riverMin) continue;
       if (Math.hypot(x - this.tent.x, z - this.tent.z) < 45) continue;
@@ -673,7 +682,7 @@ export class DesertSystem {
     if (!mini) {
       c.strokeStyle = "rgba(120,88,40,.35)"; c.lineWidth = 1;
       for (let k = 0; k < 40; k++) {
-        const x = -W.square + 20 + ((k * 137) % (W.square - 40)), z = 320 + ((k * 89) % (W.square - 340));
+        const x = -W.laySquare + 20 + ((k * 137) % (W.laySquare - 40)), z = 320 + ((k * 89) % (W.laySquare - 340));
         if (!des.inDesert(x, z) || des.riverDist(x, z) < 30) continue;
         c.beginPath(); c.moveTo(tx(x - 14), ty(z + 3)); c.quadraticCurveTo(tx(x), ty(z - 4), tx(x + 14), ty(z + 3)); c.stroke();
       }

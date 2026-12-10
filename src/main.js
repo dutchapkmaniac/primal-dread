@@ -1,28 +1,28 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=94";
-import { STR } from "../strings.js?v=94";
+import { CFG, ASSET_V } from "./config.js?v=95";
+import { STR } from "../strings.js?v=95";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=94";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=94";
-import { Forest } from "./forest.js?v=94";   // update 69
-import { Potions } from "./potions.js?v=94";   // update 73
-import { Volcano } from "./volcano.js?v=94";   // update 74
-import { HiddenForest } from "./hidden.js?v=94";
-import { SkullValley } from "./skull.js?v=94";   // update 81
-import { BoneTunnel } from "./bonetunnel.js?v=94";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=94";
-import { AudioMan } from "./audio.js?v=94";
-import { UI } from "./ui.js?v=94";
-import { World } from "./world.js?v=94";
-import { Player } from "./player.js?v=94";
-import { Creature, ItemDrop } from "./entities.js?v=94";
-import { GameMap } from "./map.js?v=94";
-import { FarmGame } from "./farmgame.js?v=94";
-import { ElisiaSystem } from "./elisia.js?v=94";   // update 35
-import { DesertSystem } from "./desert.js?v=94";
-import { PortalSystem } from "./portals.js?v=94";
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=94";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=95";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=95";
+import { Forest } from "./forest.js?v=95";   // update 69
+import { Potions } from "./potions.js?v=95";   // update 73
+import { Volcano } from "./volcano.js?v=95";   // update 74
+import { HiddenForest } from "./hidden.js?v=95";
+import { SkullValley } from "./skull.js?v=95";   // update 81
+import { BoneTunnel } from "./bonetunnel.js?v=95";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=95";
+import { AudioMan } from "./audio.js?v=95";
+import { UI } from "./ui.js?v=95";
+import { World } from "./world.js?v=95";
+import { Player } from "./player.js?v=95";
+import { Creature, ItemDrop } from "./entities.js?v=95";
+import { GameMap } from "./map.js?v=95";
+import { FarmGame } from "./farmgame.js?v=95";
+import { ElisiaSystem } from "./elisia.js?v=95";   // update 35
+import { DesertSystem } from "./desert.js?v=95";
+import { PortalSystem } from "./portals.js?v=95";
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=95";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -438,6 +438,10 @@ class Game {
       // update 39: two Imperators among the thirty, each a random one
       const imps = new Set();
       while (imps.size < Math.min(CFG.trex.imperatorCount || 1, specs.length)) imps.add(Math.floor(this.rng() * specs.length));
+      /* update 95: every one of the thirty is born somewhere in the whole forest, each spot as likely as another (seven stood round
+         the temple, three on the frontier, twenty outside the old circle). Their own dice: the game's dice above still fall as they
+         did, so nothing else that is placed after them moves. Not within 90 m of where you wake up. */
+      { const tr = mulberry32((CFG.seed ^ 0x7e3a95) >>> 0); for (const s of specs) { const [x, z] = this.world.randomHuntGround(tr, CFG.ruin.spawn, 90); s[0] = x; s[1] = z; s[2] = {}; } }
       specs.forEach(([x, z, o], i) => {
         const isImp = imps.has(i);
         this.creatures.push(new Creature("trex", (isImp && this.assets.glb.imperator) || this.assets.glb.trex, x, z, ctx, { ...o, imperator: isImp }));
@@ -488,7 +492,7 @@ class Game {
       // and each one now grazes only its OWN patch (see pickWanderTarget)
       // update 74: round the WHOLE volcano, never on Jabb's pad or the cave mouth
       let a = (i + 0.5) / CFG.trike.count * Math.PI * 2, d = i % 2 ? 234 : 276, tx = MT.cx + Math.cos(a) * d, tz = MT.cz + Math.sin(a) * d;
-      for (let k = 0; k < 8 && (Math.hypot(tx - MT.hut.x, tz - MT.hut.z) < 24 || Math.hypot(tx - MT.cave.x, tz - MT.cave.z) < 20 || Math.abs(tx) > CFG.world.square - 6 || Math.abs(tz) > CFG.world.square - 6); k++) { a += 0.09; tx = MT.cx + Math.cos(a) * d; tz = MT.cz + Math.sin(a) * d; }
+      for (let k = 0; k < 8 && (Math.hypot(tx - MT.hut.x, tz - MT.hut.z) < 24 || Math.hypot(tx - MT.cave.x, tz - MT.cave.z) < 20 || Math.abs(tx) > CFG.world.laySquare - 6 || Math.abs(tz) > CFG.world.laySquare - 6); k++) { a += 0.09; tx = MT.cx + Math.cos(a) * d; tz = MT.cz + Math.sin(a) * d; }
       this.creatures.push(new Creature("trike", this.assets.glb.trike, tx, tz, ctx));
     }
     // the DUNGEON PACK: ten shadows spread sparse through the tunnels —
@@ -1196,7 +1200,9 @@ class Game {
     if (this.bone) this.bone.update(dt);   // update 82
     // update 82: the grey cloak - carried at night, the hunters barely see you and only loud noise close by gives you away
     { const k = this.world.nightK || 0, p = this.player; this.cloakNight = k > 0.2 && p.inv.has("grey_cloak"); if (this.cloakNight) { p.sightMult *= CFG.greyCloak.sightMult; p.noiseMult *= CFG.greyCloak.noiseMult; } }
-    if (this.dizzyT > 0) { this.dizzyT -= dt; this.ui.setDizzy(this.dizzyT); if (this.dizzyT <= 0 && this.drunkT <= 0) this.ui.setDrunk(0); }   // update 81
+    /* update 95: ONE countdown (skull.js counted it too, so it could pass zero unseen and "DIZZY 1s" stayed on screen), at the speed it always ran; and the label is taken down whenever the dizziness is over, however it ended */
+    if (this.dizzyT > 0) { this.dizzyT -= dt * 2; this.dizzyOn = true; this.ui.setDizzy(this.dizzyT / 2); if (this.dizzyT <= 0 && this.drunkT <= 0) this.ui.setDrunk(0); }
+    else if (this.dizzyOn) { this.dizzyOn = false; if (!(this.drunkT > 0)) this.ui.setDizzy(0); }
     this.updateExpansion(dt);
     // update 80: creatures far from you (160 m) tick every other frame with a doubled step - the same motion, half the work
     this._creTick = (this._creTick || 0) + 1;
@@ -1259,7 +1265,7 @@ class Game {
     // the world lights up, the fog pulls back, the screen washes green
     const sel = this.player.inv.selected();
     const cloakSee = !!(this.player.inv.has("grey_cloak") && k > 0.2);   // update 82: the grey cloak sees the night in orange
-    const nvg = !!(((sel && sel.id === "goggles") || (this.potions && this.potions.fx.nightvision > 0)) && k > 0.2) || cloakSee;   // update 73: the night vision potion
+    const nvg = !!((sel && sel.id === "goggles") || ((this.potions && this.potions.fx.nightvision > 0) && k > 0.2)) || cloakSee;   /* update 95: the goggles work at any hour, anywhere (a dark dungeon by day too) */   // update 73: the night vision potion
     // the dungeon keeps its OWN hour: crystal dusk — darker than day,
     // never as black as the night outside
     const inDun = this.world.inDungeon(this.player.pos.x, this.player.pos.z);

@@ -18,8 +18,8 @@
 // Mystic apples at night. The explorer sells a map for four plants: read once, the hidden area shows on the world map.
 // The lag: the 3,773 lanterns were 28,000-triangle meshes, never culled - now 1,500 triangles each in 64 m cells.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=94";
-import { STR } from "../strings.js?v=94";
+import { CFG } from "./config.js?v=95";
+import { STR } from "../strings.js?v=95";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const D2R = Math.PI / 180;
@@ -453,7 +453,7 @@ export class HiddenForest {
     this.addLight(V.x, this.villageY + 2.6, V.z, 0x6a7cff, 26, 22); this.addLight(this.field.x, this.field.y + 2.0, this.field.z, 0xff5a4a, 10, 12);
     // ---- the moonstone rocks: mossy boulders by day, moonstone at the turning
     { this.stones = []; let guard = 0; const b = this.bounds();
-      while (this.stones.length < C.spawn.moonstone && guard++ < 20000) { const x = b.x0 + rng() * (b.x1 - b.x0), z = b.z0 + rng() * (b.z1 - b.z0); if (!this.inside(x, z) || this.lakePen2(x, z) > -8 || this.inVillage(x, z) || w.distToPath(x, z) < 5 || hiddenPathDist(x, z) < 4 || !w.inForest(x, z)) continue; if (w.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < 2.2)) continue; if (this.stones.some((s) => Math.hypot(s.x - x, s.z - z) < 18)) continue;
+      while (this.stones.length < C.spawn.moonstone && guard++ < 20000) { const x = b.x0 + rng() * (b.x1 - b.x0), z = b.z0 + rng() * (b.z1 - b.z0); if (!this.inside(x, z) || this.lakePen2(x, z) > -8 || this.inVillage(x, z) || w.distToPath(x, z) < 5 || hiddenPathDist(x, z) < 4 || !w.inForestL(x, z)) continue; if (w.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < 2.2)) continue; if (this.stones.some((s) => Math.hypot(s.x - x, s.z - z) < 18)) continue;
         const y = w.groundHeight(x, z, 40), yaw = rng() * 6.28; let boulder; const ba = A.glb.boulder; if (ba) { boulder = ba.model.clone(); boulder.scale.multiplyScalar(0.7); } else { boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 1), new THREE.MeshStandardMaterial({ color: 0x6a6f64, roughness: 1 })); boulder.position.y = 0.5; }
         boulder.position.x = x; boulder.position.z = z; boulder.position.y += y; boulder.rotation.y = yaw; g.scene.add(boulder);
         const rock = this.plantMesh("hf_moonrock", "moonstone", 10, 10); rock.position.set(x, y, z); rock.rotation.y = yaw; rock.visible = false; g.scene.add(rock);
@@ -494,7 +494,8 @@ export class HiddenForest {
   }
   isMysticApple(a) { return this.k > 0.35 && this.mysticTrees && this.mysticTrees.has(a.tree); }
   buildMoon() {
-    const tex = new THREE.TextureLoader().load("./assets/tex/spr_moon.png"); tex.colorSpace = THREE.SRGBColorSpace;
+    /* update 95: the glow round the moon reached the picture's square edge, and night vision showed that square. The glow now dies out in a circle inside it; the moon itself is untouched. */
+    const tex = new THREE.TextureLoader().load("./assets/tex/spr_moon.png", (t) => { const im = t.image, cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height; const c = cv.getContext("2d"); c.drawImage(im, 0, 0); const R = im.width / 2, gr = c.createRadialGradient(R, R, R * 0.79, R, R, R * 0.985); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(0.35, "rgba(0,0,0,0.55)"); gr.addColorStop(0.7, "rgba(0,0,0,0.18)"); gr.addColorStop(1, "rgba(0,0,0,0)"); c.globalCompositeOperation = "destination-in"; c.fillStyle = gr; c.fillRect(0, 0, cv.width, cv.height); t.image = cv; t.needsUpdate = true; }); tex.colorSpace = THREE.SRGBColorSpace;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0, fog: false })); this.g.scene.add(sp); this.moon = sp;
   }
 
@@ -541,7 +542,7 @@ export class HiddenForest {
   spawnPickups() {
     const g = this.g, w = this.w, S = H().spawn, rng = g.rng; this.clearPickups();
     const b = this.bounds();
-    const place = (kind, n, mkMesh) => { let guard = 0; const spots = []; while (spots.length < n && guard++ < 20000) { const x = b.x0 + rng() * (b.x1 - b.x0), z = b.z0 + rng() * (b.z1 - b.z0); if (!this.inside(x, z) || this.lakePen2(x, z) > -6 || this.inVillage(x, z) || w.distToPath(x, z) < 4 || hiddenPathDist(x, z) < 2.5 || !w.inForest(x, z)) continue; if (w.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < 1.5)) continue; if (this.pick.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue; const y = w.groundHeight(x, z, 40); const grp = mkMesh(); grp.position.set(x, y, z); grp.rotation.y = rng() * Math.PI * 2; g.scene.add(grp); const p = { kind, x, z, y, grp, taken: false, left: 0 }; this.pick.push(p); spots.push(p); } };
+    const place = (kind, n, mkMesh) => { let guard = 0; const spots = []; while (spots.length < n && guard++ < 20000) { const x = b.x0 + rng() * (b.x1 - b.x0), z = b.z0 + rng() * (b.z1 - b.z0); if (!this.inside(x, z) || this.lakePen2(x, z) > -6 || this.inVillage(x, z) || w.distToPath(x, z) < 4 || hiddenPathDist(x, z) < 2.5 || !w.inForestL(x, z)) continue; if (w.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < 1.5)) continue; if (this.pick.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue; const y = w.groundHeight(x, z, 40); const grp = mkMesh(); grp.position.set(x, y, z); grp.rotation.y = rng() * Math.PI * 2; g.scene.add(grp); const p = { kind, x, z, y, grp, taken: false, left: 0 }; this.pick.push(p); spots.push(p); } };
     place("starflower", S.starflower, () => this.plantMesh("hf_starflower", "starflower", 7, 7));
     place("magic_mushroom", S.magic_mushroom, () => this.plantMesh("hf_magicmush", "magic_mushroom", 7, 7));
     const nv = S.void_bloom[0] + Math.floor(rng() * (S.void_bloom[1] - S.void_bloom[0] + 1)); this.voidMax = nv;

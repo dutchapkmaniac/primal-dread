@@ -7,13 +7,13 @@
 // mouth; lose him there or behind the arches and the lanterns go back to orange. Past him: the amber mine and the great
 // chest, once a day. Giant garlic bread lies at the mouth (he likes it).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=94";
-import { STR } from "../strings.js?v=94";
-import { pickWeighted } from "./rng.js?v=94";
-import { ClipAnimator } from "./skeletal.js?v=94";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=94";   /* update 85: a living driver for rest-pose Meshy rigs */
+import { CFG } from "./config.js?v=95";
+import { STR } from "../strings.js?v=95";
+import { pickWeighted } from "./rng.js?v=95";
+import { ClipAnimator } from "./skeletal.js?v=95";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=95";   /* update 85: a living driver for rest-pose Meshy rigs */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=94";   /* update 91 */
+import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=95";   /* update 91 */
 const BLACK = new THREE.Color(0x000000);
 
 const B = () => CFG.bone;
@@ -36,6 +36,7 @@ export class BoneTunnel {
     this.buildPrisoners();
     this.buildMentor();
     this.buildDeep();
+    this.buildExit();   /* update 95 */
     { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q of this.pts) { a = Math.min(a, q.x); b = Math.max(b, q.x); c = Math.min(c, q.z); d = Math.max(d, q.z); } this.bb = [a, b, c, d]; }
     this.w.boneFloor = (x, z, y) => this.floorAt(x, z, y);
     if (!CFG.locations.some((l) => l.id === "bonetunnel")) CFG.locations.push({ id: "bonetunnel", x: C.path[0][0], z: C.path[0][1], r: 18 });
@@ -92,6 +93,21 @@ export class BoneTunnel {
     }
     const mk = (v, uv, idx, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.group.add(m); return m; };
     { const fm = mk(floorV, floorUV, floorI, bone); fm.geometry.setAttribute("color", new THREE.Float32BufferAttribute(floorC, 3)); } mk(wallV, wallUV, wallI, rock);
+    /* update 95: the bore ENDS in rock. It had no end at all: a black hole you walked out of, onto the mountain 59 m above and off the map.
+       A rough face of the walls' own stone closes the arch, and it is solid from wall to wall. A crack runs up its middle (the way out, with two anchors). */
+    {
+      const p = this.pts[N - 1], t = this.tan[N - 1], nx = -t.z, nz = t.x, ev = [], eu = [], ei = [], NU = 18, NV = 10;
+      for (let a = 0; a <= NU; a++) { const lat = -A + 2 * A * a / NU, top = this.archY(lat) + 0.6; for (let b = 0; b <= NV; b++) { const y = -0.6 + (top + 0.6) * b / NV, edge = Math.sin(Math.PI * a / NU) * Math.sqrt(Math.sin(Math.PI * b / NV)); const bump = Math.abs(lat) < 1.3 && y > 0.3 && y < 10.5 ? 0.5 : (0.55 + 0.4 * Math.sin(lat * 0.9 + 1.3) * Math.cos(y * 0.7) + 0.25 * Math.sin(lat * 2.3 + y * 1.7)) * edge * 1.1, d = 0.4 - bump; ev.push(p.x + nx * lat + t.x * d, p.y + y, p.z + nz * lat + t.z * d); eu.push(lat / 8, y / 8); } }
+      for (let a = 0; a < NU; a++) for (let b = 0; b < NV; b++) { const e = a * (NV + 1) + b, f = e + 1, g2 = e + NV + 1, h2 = g2 + 1; ei.push(e, g2, f, f, g2, h2); }
+      this.endWall = mk(ev, eu, ei, rock);
+      for (let l = -(hw + 2); l <= hw + 2.01; l += 2) { const x = p.x + nx * l + t.x * 0.9, z = p.z + nz * l + t.z * 0.9; w.addBox(x - 1.7, x + 1.7, p.y - 2, p.y + H + 4, z - 1.7, z + 1.7); }
+      const yawN = Math.atan2(-nz, nx), shape = (pts) => { const s = new THREE.Shape(); pts.forEach(([a, b], k) => (k ? s.lineTo(a, b) : s.moveTo(a, b))); return new THREE.ShapeGeometry(s); };
+      const crack = new THREE.Mesh(shape([[0, 0.25], [0.8, 1.2], [0.55, 3], [0.9, 5], [0.34, 7.5], [0.05, 9.7], [-0.3, 7.2], [-0.72, 5.2], [-0.45, 3.1], [-0.85, 1.4]]), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
+      crack.position.set(p.x - t.x * 0.16, p.y, p.z - t.z * 0.16); crack.rotation.y = yawN; this.group.add(crack);
+      const glow = new THREE.Mesh(shape([[0.04, 7.0], [0.2, 7.6], [0.1, 8.8], [0.03, 9.5], [-0.1, 8.4], [-0.12, 7.4]]), new THREE.MeshBasicMaterial({ color: 0xa9c0d2, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
+      glow.position.set(p.x - t.x * 0.2, p.y, p.z - t.z * 0.2); glow.rotation.y = yawN; this.group.add(glow); this.exitGlow = glow;
+      this.endAt = { x: p.x, z: p.z, y: p.y };
+    }
     // the rock face the bore is cut into: it closes the porch under the rings, with the arch open in it
     {
       const p = this.pts[i0], t = this.tan[i0], nx = -t.z, nz = t.x, W2 = 26.8, HT = 35.8, fv = [], fu = [], fi = [];
@@ -156,6 +172,7 @@ export class BoneTunnel {
         {   // a stack of skulls, two or three high, facing the way (update 89: the vertebra chains read as a blobby mess - skulls only)
           const n = 2 + (rng() < 0.5 ? 1 : 0);
           this.w.addTree(x, z, 1.1, "bone", p.y - 1, p.y + 7);   /* update 91: what you see is solid */
+          (this.stacks || (this.stacks = [])).push({ s, side, list: [] });
           for (let k = 0; k < n; k++) { const m = sk.model.clone(); const sc = (2.3 + rng() * 1.1) / 28; m.scale.multiplyScalar(sc); m.position.set(x + (rng() - 0.5) * 0.6, p.y + k * 2.5, z + (rng() - 0.5) * 0.6); m.rotation.y = Math.atan2(-nx * side, -nz * side) + (rng() - 0.5) * 1.4; this.group.add(m); this.ribs.push({ m, s }); }
         }
       }
@@ -205,15 +222,47 @@ export class BoneTunnel {
   // ---------------- the deep end: amber, the great chest, the bread at the mouth ----------------
   buildDeep() {
     const C = B(), A = this.g.assets.glb, hw = C.halfW;
-    const amberMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff7a10, emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.92 });
-    const bld = A.boulder;
+    /* update 95: the amber is CRYSTAL grown out of the stone wall - a cluster of six-sided points rooted in a knot of the wall's own rock.
+       (They were round boulders painted amber, standing a metre and a half off the wall, some of them inside a skull.) The same six, the same mining.
+       Each one keeps its stretch of wall, and slides along it only as far as it must to stand clear of every skull, rib and bone that is drawn there. */
+    // a cluster in its own frame: +X out of the wall, +Y up, +Z along it. Returns the mesh's geometry and each crystal as a segment [base, direction, length, radius] for the clearance test.
+    const crystal = (seed) => {
+      let sd = seed; const rnd = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; };
+      const items = [], segs = [], M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), sg = rnd() < 0.5 ? 1 : -1;
+      for (let j = 0; j < 9; j++) {
+        const cls = j === 0 ? 0 : j < 3 ? 1 : j < 6 ? 2 : 3, L = [3.6 + rnd() * 0.3, 2.3 + rnd() * 0.6, 1.3 + rnd() * 0.5, 0.6 + rnd() * 0.45][cls], r = [0.5, 0.33 + rnd() * 0.05, 0.21 + rnd() * 0.05, 0.12 + rnd() * 0.05][cls];
+        const el = cls === 0 ? 0.52 : 0.2 + rnd() * 0.75, alt = (j % 2 ? 1 : -1) * sg, az = cls === 0 ? 0.1 * sg : alt * [0, 0.2 + rnd() * 0.25, 0.25 + rnd() * 0.4, 0.3 + rnd() * 0.6][cls];
+        d.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).normalize(); q.setFromUnitVectors(up, d);
+        const base = new THREE.Vector3(-0.3, cls === 0 ? 0 : (rnd() - 0.5) * 0.7, cls === 0 ? 0 : alt * (0.12 + rnd() * 0.3));
+        const shaft = new THREE.CylinderGeometry(r * 0.78, r, L * 0.8, 6, 1); shaft.translate(0, L * 0.4, 0); const tip = new THREE.ConeGeometry(r * 0.78, L * 0.2, 6, 1); tip.translate(0, L * 0.9, 0);
+        const spin = rnd() * 6.28; shaft.rotateY(spin); tip.rotateY(spin); M4.compose(base, q, one); items.push([shaft, M4.clone()], [tip, M4.clone()]);
+        segs.push([base.x, base.y, base.z, d.x, d.y, d.z, L, r]);
+      }
+      // amber glows: the crystal is drawn in its own light, every facet its own shade (as if lit from above and in front), deeper at the root, brighter at the point
+      const geo = mergeAt(items), P = geo.attributes.position, Nn = geo.attributes.normal, col = new Float32Array(P.count * 3);
+      for (let f = 0; f < P.count; f += 3) { const k = (0.5 + 0.5 * Math.max(0, Nn.getX(f) * 0.45 + Nn.getY(f) * 0.8 + Nn.getZ(f) * 0.39)) * (0.9 + 0.2 * rnd()); for (let e = 0; e < 3; e++) { const out = Math.max(0, Math.min(1, (P.getX(f + e) + 0.3) / 2.6)), i3 = (f + e) * 3; col[i3] = Math.min(1, (0.9 + 0.1 * out) * k * 1.1); col[i3 + 1] = Math.min(1, (0.27 + 0.27 * out) * k * k); col[i3 + 2] = (0.01 + 0.07 * out) * k * k; } }
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); return { geo, segs };
+    };
+    const crystalMat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
+    const knotGeo = new THREE.IcosahedronGeometry(1, 1); { const P = knotGeo.attributes.position; for (let i = 0; i < P.count; i++) { const k = 1 + 0.22 * Math.sin(P.getX(i) * 5.1 + P.getY(i) * 3.3) * Math.cos(P.getZ(i) * 4.7); P.setXYZ(i, P.getX(i) * 0.55 * k, P.getY(i) * 1.0 * k, P.getZ(i) * 1.2 * k); } knotGeo.computeVertexNormals(); }
+    // every drawn bone along this stretch of wall as points [along, out from the wall, height]: each vertex, and the middle of each triangle (the way is straight down here)
+    const v3 = new THREE.Vector3(), va = new THREE.Vector3(), vb = new THREE.Vector3(), near = (s, side) => {
+      const out = [], i0 = Math.min(this.pts.length - 1, Math.round(s / this.step)), p0 = this.pts[i0], t0 = this.tan[i0];
+      const add = (v) => { const dx = v.x - p0.x, dz = v.z - p0.z, al = dx * t0.x + dz * t0.z; if (al > 9.5 || al < -9.5 || v.y - p0.y > 5.2) return; const off = hw + 0.4 - (-dx * t0.z + dz * t0.x) * side; if (off > 4.4 || off < -0.8) return; out.push(i0 * this.step + al, off, v.y - p0.y); };
+      for (const rb of this.ribs || []) { if (Math.abs(rb.s - s) > 28 || !rb.m) continue; rb.m.updateWorldMatrix(true, true); rb.m.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, I = o.geometry.index; for (let i = 0; i < P.count; i++) add(v3.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)); const nT = I ? I.count : P.count; for (let k = 0; k < nT; k += 3) { v3.fromBufferAttribute(P, I ? I.getX(k) : k); va.fromBufferAttribute(P, I ? I.getX(k + 1) : k + 1); vb.fromBufferAttribute(P, I ? I.getX(k + 2) : k + 2); add(v3.add(va).add(vb).multiplyScalar(1 / 3).applyMatrix4(o.matrixWorld)); } }); }
+      return out; };
+    // the least room any crystal of the cluster has from any bone point, with the cluster's root at arc length c
+    const room = (segs, pts, c, side) => { let m = 9; for (let e = 0; e < pts.length; e += 3) { const z = (pts[e] - c) * side; if (z > 3.2 || z < -3.2) continue; const x = pts[e + 1], y = pts[e + 2] - 1.0; for (const [bx, by, bz, dx, dy, dz, L, r] of segs) { const u = Math.max(0, Math.min(L, (x - bx) * dx + (y - by) * dy + (z - bz) * dz)), gap = Math.hypot(x - bx - dx * u, y - by - dy * u, z - bz - dz * u) - r; if (gap < m) m = gap; } } return m; };
     for (let k = 0; k < C.amberNodes; k++) {
-      const s = C.amberFrom + k * ((C.amberTo - C.amberFrom) / (C.amberNodes - 1)), side = k % 2 ? 1 : -1;
-      const i = Math.min(this.pts.length - 1, Math.round(s / this.step)), p = this.pts[i], t = this.tan[i], nx = -t.z, nz = t.x;
-      const x = p.x + nx * (hw - 1.6) * side, z = p.z + nz * (hw - 1.6) * side;
-      let m = null; if (bld) { m = bld.model.clone(); m.traverse((o) => { if (o.isMesh) o.material = amberMat; }); m.scale.multiplyScalar(0.7); m.position.set(x, p.y + 0.2, z); this.group.add(m); }
-      const l = new THREE.PointLight(0xffa040, 1.2, 9, 2); l.position.set(x, p.y + 1.4, z); this.group.add(l);
-      this.amber.push({ x, z, y: p.y, mesh: m, light: l, left: 1, day: -99 }); this.w.addTree(x, z, 0.8, "rock", p.y - 1, p.y + 3);
+      const s0 = C.amberFrom + k * ((C.amberTo - C.amberFrom) / (C.amberNodes - 1)), side = k % 2 ? 1 : -1, pts = near(s0, side), shapes = [0, 1, 2, 3, 4].map((v) => crystal(977 + k * 131 + v * 7919));
+      let s = s0, best = -9, cr = shapes[0], size = 1; for (const sc of [1, 0.85, 0.72, 0.6]) { if (best >= 0.25) break; for (let j = 0; j <= 48 && best < 0.25; j++) { const c = s0 + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 0.25; for (const sh of shapes) { const m = room(sh.segs.map((g) => [g[0] * sc, g[1] * sc, g[2] * sc, g[3], g[4], g[5], g[6] * sc, g[7] * sc]), pts, c, side); if (m > best) { best = m; s = c; cr = sh; size = sc; } if (best >= 0.25) break; } } }   /* where the bones stand close, a smaller cluster */   /* five shapes of cluster at each place: the first that clears every bone by a hand's width */
+      const i = Math.min(this.pts.length - 2, Math.floor(s / this.step)), f = s / this.step - i, pa = this.pts[i], pb = this.pts[i + 1], t = this.tan[i], nx = -t.z, nz = t.x;
+      const cx = pa.x + (pb.x - pa.x) * f, cz = pa.z + (pb.z - pa.z) * f, py = pa.y + (pb.y - pa.y) * f, at = (lat) => [cx + nx * lat * side, cz + nz * lat * side];
+      const [wx, wz] = at(hw + 0.4), [x, z] = at(hw - 0.9), [bx, bz] = at(hw - 0.45), [b2x, b2z] = at(hw - 1.75), [lx, lz] = at(hw - 2.3), yaw = Math.atan2(nz * side, -nx * side);
+      const knot = new THREE.Mesh(knotGeo, this.rockMat); knot.position.set(wx, py + 1.0, wz); knot.rotation.y = yaw; this.group.add(knot);
+      const m = new THREE.Mesh(cr.geo, crystalMat); m.position.set(wx, py + 1.0, wz); m.rotation.y = yaw; m.scale.setScalar(size); this.group.add(m);
+      const l = new THREE.PointLight(0xffa040, 1.2, 9, 2); l.position.set(lx, py + 2.6, lz); this.group.add(l);
+      this.amber.push({ x, z, y: py, mesh: m, light: l, left: 1, day: -99, s, side, room: best }); this.w.addTree(bx, bz, 0.8, "rock", py - 1, py + 3); this.w.addTree(b2x, b2z, 0.6, "rock", py - 1, py + 3.4);
     }
     { const i = Math.min(this.pts.length - 1, Math.round(C.chestS / this.step)), p = this.pts[i], t = this.tan[i]; const ch = A.sv_chest; if (ch) { const m = ch.model.clone(); m.scale.multiplyScalar(2.4); m.position.set(p.x, p.y, p.z); m.rotation.y = Math.atan2(t.x, t.z) + Math.PI; this.group.add(m); } this.chest = { x: p.x, z: p.z, y: p.y }; this.w.addTree(p.x, p.z, 1.6, "chest", p.y - 1, p.y + 5); }
     {   // update 91: the bread is the loaf itself, lying on the porch's sand (it was a floating icon sunk in the ground)
@@ -250,7 +299,22 @@ export class BoneTunnel {
     const pick = sel && (sel.id === "pickaxe" || sel.id === "et_pickaxe" || sel.id === "fossil_pickaxe") ? sel.id : null;
     for (const a of this.amber) { if (a.left <= 0 || Math.hypot(p.pos.x - a.x, p.pos.z - a.z) > 3.4) continue; if (pick) consider(a.x, a.z, a.y, `${this.mining && this.mining.a === a ? S.mining.replace("%n", Math.round(100 * this.mining.t / this.mining.need)) : S.minePrompt} [${STR.interact}]`, () => { if (!(this.mining && this.mining.a === a)) this.mining = { a, pick, t: 0, need: pick === "fossil_pickaxe" ? B().mineTime / 2 : B().mineTime, swingT: 0 }; }); else consider(a.x, a.z, a.y, STR.skull.needPick, () => { g.ui.toast(STR.skull.needPick); g.audio.sDeny(); }); }
     if (this.breadLeft && this.breadMesh && Math.hypot(p.pos.x - this.breadSpot.x, p.pos.z - this.breadSpot.z) < 3.4) consider(this.breadSpot.x, this.breadSpot.z, this.breadSpot.y, `${S.takeBread} [${STR.interact}]`, () => { if (!p.inv.add("garlic_bread", 1)) { g.ui.toast(STR.inventoryFull); g.audio.sDeny(); return; } this.breadLeft = false; this.breadMesh.visible = false; g.audio.sPickup(); g.ui.renderHotbar(p.inv); g.ui.toast(S.breadGot); });   /* update 91 */
+    if (this.endAt && B().exit) { const q = this.where(p.pos.x, p.pos.z); if (q.s > this.length - B().exit.reach && Math.abs(q.lat) < 4.5 && Math.abs(p.pos.y - q.y) < 4) { const anchors = p.inv.slots.reduce((n, sl) => n + (sl && sl.id === "climbing_anchor" ? sl.count : 0), 0), ok = !!(sel && sel.id === "climbing_anchor" && anchors >= CFG.climbAnchorsNeeded); consider(p.pos.x, p.pos.z, p.pos.y, ok ? `${S.exitClimb} [${STR.interact}]` : S.exitNeed, () => { if (!ok) { g.ui.toast(S.exitNeed); g.audio.sDeny(); return; } this.climbOut(); }); } }   /* update 95 */
     if (this.chest && Math.hypot(p.pos.x - this.chest.x, p.pos.z - this.chest.z) < 4.2) consider(this.chest.x, this.chest.z, this.chest.y, this.chestDay === g.dayNum ? S.chestDone : `${S.openChest} [${STR.interact}]`, () => this.openChest());
+  }
+  /* update 95: out through the crack. You are set down on the sand under it, facing the valley; nothing out there lets you back in. */
+  async climbOut() { const g = this.g, p = g.player, E = this.exitSpot; if (!E || g.menuOpen) return; g.menuOpen = true; await g.ui.fade(true, 700); p.pos.set(E.x, this.w.groundHeight(E.x, E.z, 30) + 0.2, E.z); p.vel.set(0, 0, 0); p.yaw = E.yaw; g.ui.toast(STR.bone.exitDone); await g.ui.fade(false, 600); g.menuOpen = false; }
+  // the crack as it shows outside: a dark split in the rock of the east wall, between two slabs, too high to reach from the sand
+  buildExit() {
+    const E = B().exit; if (!E) return; const w = this.w, [ex, ez] = E.land; let cx = ex; while (cx < ex + 40 && w.groundHeight(cx, ez, 999) < E.crackH) cx += 0.25;
+    const cy = w.groundHeight(cx, ez, 999), slope = Math.atan2(w.groundHeight(cx + 1.5, ez, 999) - w.groundHeight(cx - 1.5, ez, 999), 3);
+    this.exitSpot = { x: ex, z: ez, yaw: Math.PI / 2, crack: [cx, cy, ez] };
+    const grp = new THREE.Group(); grp.position.set(cx, cy - 0.5, ez); grp.rotation.set(-Math.min(0.75, slope * 0.7), -Math.PI / 2, 0, "YXZ");
+    const s = new THREE.Shape(); [[0, 0], [0.62, 0.9], [0.5, 2.2], [0.12, 3.3], [-0.38, 2.4], [-0.58, 1.0]].forEach(([a, b], k) => (k ? s.lineTo(a, b) : s.moveTo(a, b)));
+    const hole = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide })); hole.position.z = 0.42; grp.add(hole);
+    const rockMat = (this.g.skull && this.g.skull.darkMat) || this.rockMat, slab = new THREE.IcosahedronGeometry(1, 1); { const P = slab.attributes.position; for (let i = 0; i < P.count; i++) { const k = 1 + 0.2 * Math.sin(P.getX(i) * 4.3 + P.getY(i) * 2.9) * Math.cos(P.getZ(i) * 3.7); P.setXYZ(i, P.getX(i) * k, P.getY(i) * k, P.getZ(i) * k); } slab.computeVertexNormals(); }
+    for (const [px, py, pz, sx, sy, sz, rz] of [[-1.05, 1.5, 0, 0.75, 2.3, 0.8, 0.16], [1.1, 1.45, 0, 0.8, 2.2, 0.8, -0.2], [0.05, 3.75, -0.1, 1.7, 0.75, 0.85, 0.06], [0, -0.35, 0.1, 1.5, 0.5, 0.8, 0]]) { const m = new THREE.Mesh(slab, rockMat); m.position.set(px, py, pz); m.scale.set(sx, sy, sz); m.rotation.z = rz; grp.add(m); }
+    this.g.scene.add(grp); this.exitGroup = grp; w.addTree(cx, ez, 1.7, "rock", cy - 3, cy + 6);
   }
   talk(pr) {
     const g = this.g, S = STR.bone; const lines = [pr.lines[Math.floor(g.rng() * pr.lines.length)]];
@@ -272,6 +336,7 @@ export class BoneTunnel {
   update(dt) {
     const g = this.g, p = g.player, C = B();
     this.t += dt;
+    if (this.exitGlow) this.exitGlow.material.opacity = 0.08 + 0.45 * Math.max(0, 1 - (this.w.nightK || 0) * 1.3);   /* update 95: daylight far up the crack, by day */
     if (g.dayNum !== this.day) { this.day = g.dayNum; for (const a of this.amber) if (a.left <= 0 && g.dayNum > a.day) { a.left = 1; if (a.mesh) a.mesh.visible = true; a.light.intensity = 1.2; } this.spawnBread(); }
     const d0 = Math.hypot(p.pos.x - this.pts[0].x, p.pos.z - this.pts[0].z);
     this.group.visible = d0 < 520;

@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=94";   // update 40: the grass has a hole under the castle lake
+import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=95";   // update 40: the grass has a hole under the castle lake
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CFG } from "./config.js?v=94";
-import { Desert } from "./desert.js?v=94";   // update 36
-import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=94";
+import { CFG } from "./config.js?v=95";
+import { Desert } from "./desert.js?v=95";   // update 36
+import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=95";
 
 // World geometry, colliders, zones and day/night environment.
 // North = -Z. Three-floor roman ruin at the origin; a winding sandy path
@@ -11,9 +11,9 @@ import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=94";
 
 const V = { x: 0, z: 0 };
 
-import { makeHills } from "./forest.js?v=94";
-import { pointInPoly, hiddenPathDist } from "./hidden.js?v=94";   // update 75   // update 69: the forest's mild hills
-import { skullInside, skullH, skullCell, skullGround } from "./skull_shape.js?v=94";   // update 81: Skull Valley's floor and cliffs
+import { makeHills } from "./forest.js?v=95";
+import { pointInPoly, hiddenPathDist } from "./hidden.js?v=95";   // update 75   // update 69: the forest's mild hills
+import { skullInside, skullH, skullCell, skullGround } from "./skull_shape.js?v=95";   // update 81: Skull Valley's floor and cliffs
 
 export class World {
   constructor(scene, assets, rng) {
@@ -272,7 +272,7 @@ export class World {
 
   // update 38: a random forest spot outside the old circle (the frontier), for the extra hunters
   randomOutsideForest(rng, minR) {
-    const sq = CFG.world.square - 40;
+    const sq = CFG.world.laySquare - 40;
     for (let i = 0; i < 4000; i++) {
       const x = (rng() * 2 - 1) * sq, z = (rng() * 2 - 1) * sq;
       const r = Math.hypot(x, z);
@@ -283,6 +283,27 @@ export class World {
       return [x, z];
     }
     return [sq * 0.7, 0];
+  }
+
+  // update 95: where a T-Rex may stand - the WHOLE forest, one rule for all thirty (the user: "equal chance anywhere").
+  // The seven of the old map chose targets by angle and radius round the temple, which packs them at the centre.
+  huntGround(x, z) {
+    if (Math.max(Math.abs(x), Math.abs(z)) > CFG.world.square - 40) return false;
+    if (this.inMountain(x, z) || this.inNewLandmark(x, z, 20)) return false;
+    if (this.desert.inDesert(x, z) || this.desert.riverDist(x, z) < 40) return false;
+    if (Math.hypot(x - CFG.lake.x, z - CFG.lake.z) < CFG.lake.r + 30) return false;
+    return true;
+  }
+  randomHuntGround(rng, keepFrom, keepR = 0) {
+    const sq = CFG.world.square - 40;
+    for (let i = 0; i < 4000; i++) { const x = (rng() * 2 - 1) * sq, z = (rng() * 2 - 1) * sq; if (!this.huntGround(x, z)) continue; if (keepFrom && Math.hypot(x - keepFrom[0], z - keepFrom[1]) < keepR) continue; return [x, z]; }
+    return [sq * 0.7, 0];
+  }
+  // the next leg of a wander: any allowed spot within R of where it stands, every spot as likely as another (a walk like this
+  // spreads the hunters evenly over the ground; targets drawn from the whole map would crowd them toward its middle)
+  randomHuntNear(rng, x, z, R) {
+    for (let i = 0; i < 30; i++) { const a = rng() * Math.PI * 2, d = R * Math.sqrt(rng()), tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d; if (d > 25 && this.huntGround(tx, tz)) return [tx, tz]; }
+    return null;
   }
 
   // ---------- construction ----------
@@ -386,7 +407,7 @@ export class World {
     // update 37: the new band's 30 apple trees and 40 chests — seeded once, clear of everything
     this.ring8Apples = []; this.ring8Chests = [];
     {
-      const R8 = CFG.ring8, sq = CFG.world.square - 14;
+      const R8 = CFG.ring8, sq = CFG.world.laySquare - 14;
       const ok = (x, z, minOwn, list) => Math.abs(x) < sq && Math.abs(z) < sq && !this.inMountain(x, z) && !this.inNewLandmark(x, z, 8)
         && !this.desert.inDesert(x, z) && this.desert.riverDist(x, z) > 26 && !list.some(([px, pz]) => Math.hypot(px - x, pz - z) < minOwn);
       let g8 = 0;
@@ -411,7 +432,7 @@ export class World {
     // update 39: twenty more apple trees — each one goes to the emptiest stretch of forest left
     {
       const all = [...CFG.world.appleTrees, ...CFG.appleTrees2, ...this.ring8Apples];
-      const sqA = CFG.world.square - 20, F = CFG.farm;
+      const sqA = CFG.world.laySquare - 20, F = CFG.farm;
       const okA = (x, z) => Math.hypot(x, z) > CFG.world.treeMinR + 10 && Math.abs(x) < sqA && Math.abs(z) < sqA
         && !this.inMountain(x, z) && !this.inNewLandmark(x, z, 12) && !this.desert.inDesert(x, z) && this.desert.riverDist(x, z) > 30
         && Math.hypot(x - CFG.lake.x, z - CFG.lake.z) > CFG.lake.r + CFG.lake.beach + 12
@@ -521,10 +542,11 @@ export class World {
   // update 35: "the forest" — anywhere among the trees: outside the open field,
   // inside the map's edge, and not in a landmark, the farm, the camp, the
   // mountain, the dungeon or the lake. Elisia is only ever met here.
-  inForest(x, z) {
+  inForestL(x, z) { return this.inForest(x, z, CFG.world.laySquare); }   /* update 95: the forest as every seeded placement and the hills saw it */
+  inForest(x, z, edge) {
     const W = CFG.world;
     if (Math.hypot(x, z) < W.treeMinR) return false;
-    if (Math.max(Math.abs(x), Math.abs(z)) > W.square - 8) return false;
+    if (Math.max(Math.abs(x), Math.abs(z)) > (edge || W.square) - 8) return false;
     if (this.inMountain(x, z) || this.inNewLandmark(x, z, 10)) return false;
     if (inFarm(x, z) || this.inCamp(x, z)) return false;
     if (this.dungeon && this.inDungeon(x, z)) return false;
@@ -1579,7 +1601,7 @@ export class World {
       const a = rng() * Math.PI * 2;
       const d = 115 + rng() * 175;
       const x = M.cx + Math.cos(a) * d, z = M.cz + Math.sin(a) * d;
-      if (Math.abs(x) > CFG.world.square - 4 || Math.abs(z) > CFG.world.square - 4) continue;
+      if (Math.abs(x) > CFG.world.laySquare - 4 || Math.abs(z) > CFG.world.laySquare - 4) continue;
       if (Math.hypot(x - M.hut.x, z - M.hut.z) < 14) continue;
       if (Math.hypot(x - M.cave.x, z - M.cave.z) < 15) continue;
       if (this.inDungeon(x, z)) continue;   // update 74
@@ -2546,8 +2568,8 @@ export class World {
   // cell outside one that carries any hill, becomes real mesh at the hill's height (brown floor / grass) with the same triangle
   // split hill.h interpolates on - what you see is exactly what you stand on. Flat grass cells keep the flat grass plane below.
   buildHillGround(ffMat) {
-    const hill = this.hill, G = hill.G, CH = 48, S = CFG.world.square, n0 = Math.floor(-S / G) - 1, n1 = Math.ceil(S / G) + 1;
-    const rects = this.floorRects;
+    const hill = this.hill, G = hill.G, CH = 48, S = CFG.world.square, LQ = CFG.world.laySquare, FILL = S + 40, n0 = Math.floor(-LQ / G) - 1 - CH * Math.ceil((FILL - LQ) / G / CH), n1 = Math.ceil(FILL / G) + 1;   /* update 95: the chunks start a whole chunk further out, so the old ones keep their cells */
+    const rects = this.floorRects; this.ffMat = ffMat;   /* update 95: Skull Valley's range wears it at its foot */
     const inRect = (x, z) => { for (const [x0, z0, x1, z1] of rects) if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return true; return false; };
     let cells = 0, meshes = 0;
     const NC = n1 - n0, covered = new Uint8Array(NC * NC);   // update 72: 255 where the hill mesh covers a cell
@@ -2559,7 +2581,7 @@ export class World {
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const ix = cx + i, iz = cz + j, floor = inRect((ix + 0.5) * G, (iz + 0.5) * G);
         if (skullCell(ix, iz, G)) { covered[(iz - n0) * NC + (ix - n0)] = 255; continue; }   // update 81: Skull Valley draws its own ground on these cells
-        if (!floor && hill.at(ix, iz) === 0 && hill.at(ix + 1, iz) === 0 && hill.at(ix, iz + 1) === 0 && hill.at(ix + 1, iz + 1) === 0) continue;
+        if (!floor && hill.at(ix, iz) === 0 && hill.at(ix + 1, iz) === 0 && hill.at(ix, iz + 1) === 0 && hill.at(ix + 1, iz + 1) === 0) { const mx = (ix + 0.5) * G, mz = (iz + 0.5) * G, e = Math.max(Math.abs(mx), Math.abs(mz)); if (e <= LQ || e > FILL || this.desert.riverInfo(mx, mz).side > 0) continue; }   /* update 95: the flat grass plane ends at 1300 m - in the new ring a level cell is real grass too (not on the desert's bank: the sand lies there) */
         const a = j * W1 + i, b = (j + 1) * W1 + i, c = (j + 1) * W1 + i + 1, d = j * W1 + i + 1;
         (floor ? lists.floor : lists.grass).push(a, b, d, b, c, d); cells++; covered[(iz - n0) * NC + (ix - n0)] = 255;
       }
@@ -3051,7 +3073,7 @@ export class World {
 
     // update 16: THE WORLD IS A SQUARE — wild forest floods the three corners
     // beyond the old circle. The fourth corner belongs to the mountain.
-    const SQ = W.square - 6;
+    const SQ = W.laySquare - 6;
     let guard5 = 0, cornerN = 0;
     while (cornerN < 5400 && guard5++ < 1100000) {   // update 38: the corners grew with the square
       const x = (rng() * 2 - 1) * SQ;
@@ -3079,7 +3101,7 @@ export class World {
         const rr = radius + rng() * 3;
         const x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr;
         // update 30: the square is the frontier now (the farm's screen lies past the old circle)
-        if (Math.abs(x) > CFG.world.square - 4 || Math.abs(z) > CFG.world.square - 4) continue;
+        if (Math.abs(x) > CFG.world.laySquare - 4 || Math.abs(z) > CFG.world.laySquare - 4) continue;
         if (this.distToPath(x, z) < W.pathClearance) continue;
         positions.push([x, z, 0.9 + rng() * 0.4, rng() * Math.PI * 2]);
       }
@@ -3115,11 +3137,27 @@ export class World {
       let added = 0, guardH = 0;
       while (added < CFG.hidden.extraTrees && guardH++ < 60000) {
         const x = x0 + rng() * (x1 - x0), z = z0 + rng() * (z1 - z0);
-        if (!pointInPoly(HP, x, z) || !this.inForest(x, z) || this.distToPath(x, z) < W.pathClearance || this.inNewLandmark(x, z, 2)) continue;   // update 76: never in the lake, the village or on the path
+        if (!pointInPoly(HP, x, z) || !this.inForestL(x, z) || this.distToPath(x, z) < W.pathClearance || this.inNewLandmark(x, z, 2)) continue;   // update 76: never in the lake, the village or on the path
         if (positions.some(([px, pz]) => Math.abs(px - x) < 6 && Math.abs(pz - z) < 6 && Math.hypot(x - px, z - pz) < W.treeSpacing * 0.75)) continue;
         positions.push([x, z, treeScale(), rng() * Math.PI * 2]); added++;
       }
     }
+    // update 95: the square grew 5% (1398 -> 1468 m). The new ring gets forest of its own, as dense as the old outer forest (one tree to some 850 m2),
+    // from its OWN dice: the world's dice are not touched, so no tree, chest or stone that stood before stands anywhere else now.
+    { const LQ = W.laySquare, NQ = W.square - 6; let sd = (CFG.seed ^ 0x5eed95) >>> 0;
+      const br = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const okB = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > LQ + 2 && !this.inMountain(x, z) && !this.inNewLandmark(x, z) && !this.desert.inDesert(x, z) && this.desert.riverDist(x, z) >= 20 && !(CFG.skull && (skullInside(x, z) || skullH(x, z) > 0));
+      let cellsB = 0; for (let x = -NQ; x <= NQ; x += 10) for (let z = -NQ; z <= NQ; z += 10) if (okB(x, z)) cellsB++;
+      const want = Math.round(cellsB * 100 / 850), grid = new Map(), gk = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4); let nB = 0, guardB = 0;
+      while (nB < want && guardB++ < 200000) {
+        const t = (br() * 2 - 1) * NQ, d = LQ + 2 + br() * (NQ - LQ - 2), side = Math.floor(br() * 4), x = side === 0 ? d : side === 1 ? -d : t, z = side === 2 ? d : side === 3 ? -d : t;
+        if (!okB(x, z)) continue;
+        let clear = true; for (let a = -1; a <= 1 && clear; a++) for (let b = -1; b <= 1 && clear; b++) { const arr = grid.get(gk(x + a * 4, z + b * 4)); if (arr) for (const q of arr) if (Math.hypot(q[0] - x, q[1] - z) < W.treeSpacing) { clear = false; break; } }
+        if (!clear) continue;
+        const u = br(), sc = u < 0.14 ? 1.55 + br() * 0.55 : u < 0.3 ? 0.55 + br() * 0.22 : 0.85 + br() * 0.55, p4 = [x, z, sc, br() * Math.PI * 2];
+        positions.push(p4); const k = gk(x, z); let arr = grid.get(k); if (!arr) grid.set(k, arr = []); arr.push(p4); nB++;
+      }
+      this.bandTrees = nB; }
     const treeAsset = this.assets.glb.tree;
     const dummy = new THREE.Object3D();
     if (treeAsset) {
@@ -3127,7 +3165,7 @@ export class World {
       treeAsset.model.traverse((o) => { if (o.isMesh) meshes.push(o); });
       // one whole-world InstancedMesh can never be culled — bucket the forest
       // into 64m grid cells so cells off-screen or past the fog wall cost nothing
-      const CELL = 64, HALF = CFG.world.square + 6;
+      const CELL = 64, HALF = CFG.world.laySquare + 6;
       const cells = new Map();
       // the CLIMBABLE trees (update 27) — actual forest trunks, never the
       // rocks and posts that also live in the collision grid

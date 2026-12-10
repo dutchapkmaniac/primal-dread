@@ -8,10 +8,10 @@
 // behind the left eye socket, with one round window cut through the back of the socket (the user's example picture). From
 // outside the skull is a skull: a dark socket and the fire's light in it.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=94";
-import { STR } from "../strings.js?v=94";
-import { skullToLocal, skullToWorld } from "./skull_shape.js?v=94";
-import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=94";
+import { CFG } from "./config.js?v=95";
+import { STR } from "../strings.js?v=95";
+import { skullToLocal, skullToWorld } from "./skull_shape.js?v=95";
+import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=95";
 
 const D = () => CFG.skull.dungeon;
 const V_REL = 4.2;   // head room over the stair to the deep
@@ -152,7 +152,9 @@ export class SkullDungeon {
         const ga = this.fy(nb, az), gb = this.fy(nb, bz), ha = this.cy(nb, az), hb = this.cy(nb, bz);
         // a step between the two floors: drawn once (from the higher side), solid for whoever stands on the lower one
         if (fa - ga > 0.05 || fb - gb > 0.05) {
-          if (vis) quad([ax, Math.min(ga, fa), az], [bx, Math.min(gb, fb), bz], [bx, fb, bz], [ax, fa, az]);
+          /* update 95: beside a stair the side wall follows the TREADS (it followed the ramp under them, so a saw-tooth of open triangles stood between the wall and each tread) */
+          if (vis && Array.isArray(r.y) && nx !== 0) { const up = r.y[1] > r.y[0]; for (let h = 0; h < 2; h++) { const za = j + h * 0.5, zb = za + 0.5, yt = up ? this.fy(r, zb) : this.fy(r, za), g0 = Math.min(this.fy(nb, za), yt), g1 = Math.min(this.fy(nb, zb), yt); if (yt - Math.min(g0, g1) > 0.01) quad([ax, g0, za], [ax, g1, zb], [ax, yt, zb], [ax, yt, za]); } }
+          else if (vis) quad([ax, Math.min(ga, fa), az], [bx, Math.min(gb, fb), bz], [bx, fb, bz], [ax, fa, az]);
           if (Math.max(fa - ga, fb - gb) > 0.62) for (const t of [0.17, 0.5, 0.83]) solid(ax + (bx - ax) * t - nx * 0.42, az + (bz - az) * t - nz * 0.42, Math.min(ga, gb) - 0.4, Math.min(fa, fb) - 0.3);
         }
         // a drop between the two ceilings: the lintel over the opening, drawn from the higher side
@@ -278,12 +280,17 @@ export class SkullDungeon {
     { const fm = bone.clone(); fm.color.set(0x9c8f7c); const fp = [...this.W(cx, fy, cz)], fu = [0, 0], fi = [], N = 40, k = Math.sqrt(Math.max(0.05, 1 - (E.cy / ry) ** 2)) + 0.06; for (let n = 0; n < N; n++) { const a = n / N * Math.PI * 2, lx = cx + Math.cos(a) * rx * k, lz = cz + Math.sin(a) * rz * k; fp.push(...this.W(lx, fy, lz)); fu.push(Math.cos(a) * 2, Math.sin(a) * 2); fi.push(0, 1 + (n + 1) % N, 1 + n); } mk(fp, fu, fi, fm); this.eyeFloorR = [rx * (k - 0.06), rz * (k - 0.06)]; }
     // the window's reveal: a ring of bone from the shell out to the scan, fitted by rays from in front; and behind the
     // scan's cut edge a flange, so the bore's rim is bone wherever the triangles were dropped
-    { const rc = new THREE.Raycaster(); rc.far = 40; const [ax, az] = skullToWorld(0, 0), [bx, bz] = skullToWorld(0, 1), back = new THREE.Vector3(ax - bx, 0, az - bz).normalize(), N = 72, rp = [], ru = [], ri = [], rf = [], zs = [];
+    { const rc = new THREE.Raycaster(); rc.far = 40; const [ax, az] = skullToWorld(0, 0), [bx, bz] = skullToWorld(0, 1), back = new THREE.Vector3(ax - bx, 0, az - bz).normalize(), N = 72, rp = [], ru = [], ri = [], rf = [], zs = [], zm = [], zf = [];
       /* the rays are cast at the part of the scan round the socket only: against the whole scan (30,000 triangles, 3 ms a ray) they took a second of the loading */
       const nearM = (() => { const pos = [], v3 = new THREE.Vector3(), tri = []; mesh.traverse((o) => { if (!o.isMesh) return; const Pa = o.geometry.attributes.position, Ia = o.geometry.index, cnt = Ia ? Ia.count : Pa.count, flip = o.matrixWorld.determinant() < 0;
           for (let k = 0; k < cnt; k += 3) { tri.length = 0; let ok = false; for (const q of flip ? [0, 2, 1] : [0, 1, 2]) { v3.fromBufferAttribute(Pa, Ia ? Ia.getX(k + q) : k + q).applyMatrix4(o.matrixWorld); tri.push(v3.x, v3.y, v3.z); const [lx, lz] = skullToLocal(v3.x, v3.z); if (lz > cz && Math.hypot(lx - cx, v3.y - wy) < wr + 3.5) ok = true; } if (ok) pos.push(...tri); } });
         const ge = new THREE.BufferGeometry(); ge.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); return new THREE.Mesh(ge, new THREE.MeshBasicMaterial()); })();
-      for (let n = 0; n < N; n++) { const a = n / N * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), wr = R(a), wr0 = wr; let h = null; for (let dr = 0.2; dr < 1.4 && !h; dr += 0.15) { rc.set(new THREE.Vector3(...this.W(cx + (wr0 + dr) * ca, wy + (wr0 + dr) * sa, 30)), back); h = rc.intersectObject(nearM, false)[0]; } zs.push(Math.max(cz + rz + 0.3, Math.min(E.win.zMax - 0.4, h ? 30 - h.distance : cz + rz + 2))); }
+      for (let n = 0; n < N; n++) { const a = n / N * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), wr = R(a), wr0 = wr; let h = null; for (let dr = 0.2; dr < 1.4 && !h; dr += 0.15) { rc.set(new THREE.Vector3(...this.W(cx + (wr0 + dr) * ca, wy + (wr0 + dr) * sa, 30)), back); h = rc.intersectObject(nearM, false)[0]; } zs.push(Math.max(cz + rz + 0.3, Math.min(E.win.zMax - 0.4, h ? 30 - h.distance : cz + rz + 2)));
+        /* update 95: and where the socket's own surface stands 0.9 m and 1.9 m outside the rim (it climbs two metres toward the nose) */
+        for (const [dr, list] of [[0.9, zm], [1.9, zf]]) { rc.set(new THREE.Vector3(...this.W(cx + (wr0 + dr) * ca, wy + (wr0 + dr) * sa, 30)), back); const h2 = rc.intersectObject(nearM, false)[0]; list.push(h2 ? 30 - h2.distance : null); } }
+      /* the flange behind the scan's cut edge was FLAT (at the bore's own depth): on the nose side the socket's wall rises two metres in front of it, and from the
+         left you looked between the two, through the hollow skull, at the sky - a bright sliver in the eye. Now it follows the socket's own surface, just behind it. */
+      const sm3 = (list, n, fb) => { let s = 1e9; for (const d of [-2, -1, 0, 1, 2]) { const v = list[(n + d + N) % N]; if (v !== null) s = Math.min(s, v); } return s < 1e8 ? s : fb; };   /* the deepest of the five round it: an average stood out through the socket beside the nose as a dark patch */
       /* update 94: the reveal no longer starts inside the room (a second rim) and no longer leaves sky between itself and the shell's edge:
          it starts just behind the shell's rim, and behind the shell a flange backs the rim all round. Six points per angle:
          flange far, flange near, the reveal's start, the scan, and the two of the flange behind the scan's cut edge */
@@ -291,8 +298,8 @@ export class SkullDungeon {
       for (let n = 0; n < N; n++) { const a = n / N * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), wr = R(a), sill = wy + (wr + 0.03) * sa < fy + 0.15, zo = (zs[n] + zs[(n + 1) % N] + zs[(n + N - 1) % N]) / 3;
         const at = (dr, off) => { let x = cx + (wr + dr) * ca, y = wy + (wr + dr) * sa; const k = inE(x, y); x = cx + (x - cx) * k; y = cyc + (y - cyc) * k; const z = zOn(x, y), nx = (x - cx) / (rx * rx), ny = (y - cyc) / (ry * ry), nz = (z - cz) / (rz * rz), nl = Math.hypot(nx, ny, nz) || 1; return this.W(x + nx / nl * off, y + ny / nl * off, z + nz / nl * off); };   /* off the shell along its own normal: straight back along z it came through the wall where the wall is steep (thin slivers over the window) */
         const c0 = this.W(cx + wr * ca, wy + wr * sa, zOn(cx + wr * ca, wy + wr * sa));   /* exactly the rim the wall itself is drawn onto: a start beside it stood through the wall's bumps as thin slivers */
-        rp.push(...at(0.5, 0.32), ...at(0.14, 0.32), ...c0, ...this.W(cx + (wr + 0.12) * ca, wy + (wr + 0.12) * sa, zo + 0.15), ...this.W(cx + (wr + 0.12) * ca, wy + (wr + 0.12) * sa, zo - 0.3), ...this.W(cx + (wr + 1.7) * ca, wy + (wr + 1.7) * sa, zo - 0.45)); const u = n / N * 6; ru.push(u, -0.6, u, -0.3, u, 0, u, 1, u, 1.1, u, 1.6);
-        const o = n * 6, o2 = ((n + 1) % N) * 6; for (const k of [0, 1, 2, 4]) (k < 2 ? rf : ri).push(o + k, o2 + k, o + k + 1, o + k + 1, o2 + k, o2 + k + 1); }
+        rp.push(...at(0.5, 0.32), ...at(0.14, 0.32), ...c0, ...this.W(cx + (wr + 0.12) * ca, wy + (wr + 0.12) * sa, zo + 0.15), ...this.W(cx + (wr + 0.12) * ca, wy + (wr + 0.12) * sa, zo - 0.3), ...this.W(cx + (wr + 0.9) * ca, wy + (wr + 0.9) * sa, Math.max(zo, sm3(zm, n, zo)) - 0.45), ...this.W(cx + (wr + 1.9) * ca, wy + (wr + 1.9) * sa, Math.max(zo, Math.min(sm3(zf, n, sm3(zm, n, zo)), sm3(zm, n, zo) + 1.2)) - 0.7)); const u = n / N * 6; ru.push(u, -0.6, u, -0.3, u, 0, u, 1, u, 1.1, u, 1.6, u, 2.2);
+        const o = n * 7, o2 = ((n + 1) % N) * 7; for (const k of [0, 1, 2, 4, 5]) (k < 2 ? rf : ri).push(o + k, o2 + k, o + k + 1, o + k + 1, o2 + k, o2 + k + 1); }
       const rb = bone.clone(); rb.color.set(0x77766a); mk(rp, ru, ri, rb); mk(rp, ru, rf, bone); this.winZ = zs; nearM.geometry.dispose(); nearM.material.dispose(); }   /* the backing behind the wall in the wall's own bone: where the wall's edge cuts a corner it is not seen */   /* the skull's own grey: from outside the bore must not read as a pale ring in the socket */
     // the door: a frame of bone where the stair comes in
     { const items = [], M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), zd = cz - rz * Math.sqrt(1 - (1.5 / rx) ** 2) + 0.2; for (const s of [-1, 1]) { e.set(0, 0, s * 0.04); q.setFromEuler(e); items.push([boneGeo(3.7, 0.3, 8), M4.clone().compose(new THREE.Vector3(cx + s * 1.72, fy + 1.75, zd), q, one)]); } e.set(0, 0, Math.PI / 2); q.setFromEuler(e); items.push([boneGeo(4.3, 0.3, 8), M4.clone().compose(new THREE.Vector3(cx, fy + 3.5, zd), q, one)]); const fr = new THREE.Mesh(mergeAt(items), bone); const p0 = this.W(0, 0, 0); fr.position.set(p0[0], 0, p0[2]); fr.rotation.y = yaw; scene.add(fr); }
