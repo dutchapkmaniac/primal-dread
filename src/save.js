@@ -10,7 +10,7 @@
 // What is NOT saved, on purpose: the animals (they are back at their places), things lying loose on the ground, and
 // anything in the middle of happening (a chase, a cutscene).
 import * as THREE from "three";
-import { ASSET_V } from "./config.js?v=96";
+import { ASSET_V } from "./config.js?v=97";
 
 const KEY = "pdSave", FORMAT = 1, MARK = "primal-dread-save";
 const THREE_CTORS = new Set(Object.values(THREE).filter((v) => typeof v === "function"));

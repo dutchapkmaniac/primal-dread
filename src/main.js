@@ -1,29 +1,29 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=96";
-import { SaveSystem } from "./save.js?v=96";
-import { STR } from "../strings.js?v=96";
+import { CFG, ASSET_V } from "./config.js?v=97";
+import { SaveSystem } from "./save.js?v=97";
+import { STR } from "../strings.js?v=97";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=96";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=96";
-import { Forest } from "./forest.js?v=96";   // update 69
-import { Potions } from "./potions.js?v=96";   // update 73
-import { Volcano } from "./volcano.js?v=96";   // update 74
-import { HiddenForest } from "./hidden.js?v=96";
-import { SkullValley } from "./skull.js?v=96";   // update 81
-import { BoneTunnel } from "./bonetunnel.js?v=96";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=96";
-import { AudioMan } from "./audio.js?v=96";
-import { UI } from "./ui.js?v=96";
-import { World } from "./world.js?v=96";
-import { Player } from "./player.js?v=96";
-import { Creature, ItemDrop } from "./entities.js?v=96";
-import { GameMap } from "./map.js?v=96";
-import { FarmGame } from "./farmgame.js?v=96";
-import { ElisiaSystem } from "./elisia.js?v=96";   // update 35
-import { DesertSystem } from "./desert.js?v=96";
-import { PortalSystem } from "./portals.js?v=96";
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=96";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=97";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=97";
+import { Forest } from "./forest.js?v=97";   // update 69
+import { Potions } from "./potions.js?v=97";   // update 73
+import { Volcano } from "./volcano.js?v=97";   // update 74
+import { HiddenForest } from "./hidden.js?v=97";
+import { SkullValley } from "./skull.js?v=97";   // update 81
+import { BoneTunnel } from "./bonetunnel.js?v=97";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=97";
+import { AudioMan } from "./audio.js?v=97";
+import { UI } from "./ui.js?v=97";
+import { World } from "./world.js?v=97";
+import { Player } from "./player.js?v=97";
+import { Creature, ItemDrop } from "./entities.js?v=97";
+import { GameMap } from "./map.js?v=97";
+import { FarmGame } from "./farmgame.js?v=97";
+import { ElisiaSystem } from "./elisia.js?v=97";   // update 35
+import { DesertSystem } from "./desert.js?v=97";
+import { PortalSystem } from "./portals.js?v=97";
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=97";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -450,7 +450,7 @@ class Game {
       /* update 96: three more, born round the temple (CFG.trex.centreSpawns). Ordinary T-Rexes in every rule. They are made with
          their own dice, so the game's dice fall as before and nothing else that is placed moves. */
       { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x3c96a1) >>> 0);
-        for (const [x, z] of CFG.trex.centreSpawns || []) this.creatures.push(new Creature("trex", this.assets.glb.trex, x, z, ctx, { imperator: false }));
+        for (const [x, z] of CFG.trex.centreSpawns || []) this.creatures.push(new Creature("trex", this.assets.glb.trex, x, z, ctx, { imperator: false, centre: true }));
         ctx.rng = keep; }
     }
     // update 81: Skull Valley's own: eight Majungasaurus (T-Rexes in every rule, held to the valley), four herds of three

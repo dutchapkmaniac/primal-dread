@@ -14,10 +14,10 @@
 // the dark form; this module holds everything that is hers alone: the daily
 // placement, her state machine, the mist, the kiss cinematic and the fireballs.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=96";
-import { STR } from "../strings.js?v=96";
-import { Creature } from "./entities.js?v=96";
-import { ClipAnimator } from "./skeletal.js?v=96";
+import { CFG } from "./config.js?v=97";
+import { STR } from "../strings.js?v=97";
+import { Creature } from "./entities.js?v=97";
+import { ClipAnimator } from "./skeletal.js?v=97";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const E = () => CFG.elisia;

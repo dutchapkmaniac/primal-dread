@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=96";
-import { inFarm, inPasture } from "./farm.js?v=96";
-import { STR } from "../strings.js?v=96";
-import { icons } from "./items.js?v=96";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=96";
+import { CFG } from "./config.js?v=97";
+import { inFarm, inPasture } from "./farm.js?v=97";
+import { STR } from "../strings.js?v=97";
+import { icons } from "./items.js?v=97";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=97";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,7 +16,7 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside, skullH } from "./skull_shape.js?v=96";   // update 81
+import { skullInside, skullH } from "./skull_shape.js?v=97";   // update 81
 const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri"]);
 export class Creature {
   constructor(type, asset, x, z, ctx, opts = {}) {
@@ -25,7 +25,7 @@ export class Creature {
     // update 35: Elisia carries her OWN cfg copy — her height changes when she turns
     if (type === "elisia") { this.cfg = { ...CFG.elisia }; this.form = "good"; }
     this.wild = !!opts.wild;   // wild chickens roam free (not pen-bound)
-    this.outer = !!opts.outer; // update 28: frontier T-Rexes patrol the outer ring
+    this.centre = !!opts.centre; this.outer = !!opts.outer; // update 28: frontier T-Rexes patrol the outer ring
     this.zone = opts.zone || null;   // update 38: "outside" — the extra hunters keep to the frontier beyond the old circle
     this.chain = opts.chained || null;   // update 39: {x, z, r} — the city's beast is held to its post
     // update 38: the Imperator — a T-Rex in every rule, with its own numbers
@@ -354,6 +354,8 @@ export class Creature {
     if (this.type === "theri" && this.den) { const a = rng() * Math.PI * 2, dd = 2 + rng() * (CFG.skull.denR - 5); return [this.den.x + Math.cos(a) * dd, this.den.z + Math.sin(a) * dd]; }
     if (this.type === "trex") {
       // update 95: a leg of up to CFG.trex.legR from where it stands, anywhere a hunter may go - no home ground, no ring, no circle
+      /* update 97: the three born round the temple keep to the middle - their next spot lies within CFG.trex.centreR of the temple (the walk itself, the senses, the hunt: as every other) */
+      if (this.centre) { const w = this.ctx.world, R = this.cfg.centreR || 220; for (let i = 0; i < 30; i++) { const a = rng() * Math.PI * 2, d = 20 + rng() * (R - 20), x = Math.cos(a) * d, z = Math.sin(a) * d; if (w.huntGround(x, z) && !w.inRuin(x, z) && Math.hypot(x - this.pos.x, z - this.pos.z) > 25) return [x, z]; } }
       { const t = this.ctx.world.randomHuntNear(rng, this.pos.x, this.pos.z, this.cfg.legR || 260) || this.ctx.world.randomHuntGround(rng); return t; }
       // update 38: the ten extra hunters roam anywhere OUTSIDE the old circle
       if (this.zone === "outside") return this.ctx.world.randomOutsideForest(rng, CFG.trex.extraMinR);
