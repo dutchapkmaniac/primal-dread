@@ -1,6 +1,6 @@
-import { STR } from "../strings.js?v=95";
-import { CFG } from "./config.js?v=95";
-import { iconUrl } from "./items.js?v=95";
+import { STR } from "../strings.js?v=96";
+import { CFG } from "./config.js?v=96";
+import { iconUrl } from "./items.js?v=96";
 
 const $ = (s) => document.querySelector(s);
 
@@ -625,15 +625,20 @@ export class UI {
          <p class="sub" id="mapHint">${STR.mapHint}</p>
          <p class="sub">${this.keycaps(STR.invMoveHint)}</p>`
       : `<p>${STR.intro}</p>`;
+    /* update 96: a saved game puts Continue and New game on the start screen */
+    const sv = this.saveApi, saved = !resume && sv ? sv.info() : null;
     const s = this.screen(`
       <h1 ${resume ? 'style="font-size:28px;margin-bottom:2px"' : ""}>${STR.title}</h1>
       ${resume ? "" : `<h2>${STR.subtitle}</h2>`}
       ${mapBlock}
       <div class="btnRow">
-        <button id="playBtn">${resume ? STR.resume : STR.play}</button>
+        <button id="playBtn">${resume ? STR.resume : saved ? STR.saveContinue : STR.play}</button>
+        ${saved ? `<button id="newBtn" style="background:linear-gradient(180deg,#3c4438,#252b21);color:#cdd3c8;border-color:#5a6350">${STR.saveNew}</button>` : ""}
         <button id="ctrlBtn" style="background:linear-gradient(180deg,#3c4438,#252b21);color:#cdd3c8;border-color:#5a6350">${STR.controlsBtn}</button>
         <button id="gfxBtn" style="background:linear-gradient(180deg,#3c4438,#252b21);color:#cdd3c8;border-color:#5a6350">${STR.gfxBtn}</button>
+        ${sv ? `<button id="saveBtn" style="background:linear-gradient(180deg,#3c4438,#252b21);color:#cdd3c8;border-color:#5a6350">${STR.saveBtn}</button>` : ""}
       </div>
+      ${saved ? `<p class="sub" id="saveLine">${this.saveLine(saved)}</p>` : ""}
       ${this.soundRowHtml()}
       <p class="sub">${this.keycaps("[↑] [↓] navigate · [Enter] choose · [Esc] back")}</p>`);
     if (resume) {
@@ -644,14 +649,63 @@ export class UI {
       if (this.drawMap) this.drawMap(cnv);
     }
     this.bindSoundRow(s);
-    s.querySelector("#playBtn").addEventListener("click", () => {
-      this.closeScreen();
-      this.wantLock = !this.isTouch;
-      if (this.wantLock) this.requestLock();
-      onPlay();
-    });
+    const go = () => { this.closeScreen(); this.wantLock = !this.isTouch; if (this.wantLock) this.requestLock(); onPlay(); };
+    s.querySelector("#playBtn").addEventListener("click", () => { if (saved) sv.cont(); go(); });
+    if (saved) s.querySelector("#newBtn").addEventListener("click", () => this.confirmPanel(STR.saveNewAsk, STR.saveNewYes, () => { sv.erase(); go(); }, () => this.menu(onPlay, resume)));
+    if (sv) s.querySelector("#saveBtn").addEventListener("click", () => this.savePanel(() => this.menu(onPlay, resume), resume));
     s.querySelector("#ctrlBtn").addEventListener("click", () => this.controlsPanel(() => this.menu(onPlay, resume)));
     s.querySelector("#gfxBtn").addEventListener("click", () => this.gfxPanel(() => this.menu(onPlay, resume)));
+  }
+
+  // update 96: the saved game. "Day 3, saved 5 minutes ago"
+  saveLine(info) {
+    const m = Math.max(0, Math.round((Date.now() - (info.at || 0)) / 60000));
+    const ago = m < 1 ? STR.saveAgoNow : m < 60 ? STR.saveAgoMin.replace("%n", m) : m < 2880 ? STR.saveAgoHour.replace("%n", Math.round(m / 60)) : STR.saveAgoDay.replace("%n", Math.round(m / 1440));
+    return STR.saveLine.replace("%d", info.day || 1).replace("%t", ago);
+  }
+  confirmPanel(text, yes, onYes, onBack) {
+    const s = this.screen(`
+      <h1 style="font-size:26px">${STR.saveSure}</h1>
+      <p style="max-width:520px">${text}</p>
+      <div class="btnRow">
+        <button id="cfNo">${STR.billBack || "Back"}</button>
+        <button id="cfYes" style="background:linear-gradient(180deg,#7a3326,#4a1d15);color:#f0dcd4;border-color:#a8523f">${yes}</button>
+      </div>`);
+    s.querySelector("#cfNo").addEventListener("click", onBack);
+    s.querySelector("#cfYes").addEventListener("click", onYes);
+  }
+  // inGame: opened from the pause menu (there is a run to save); else from the start screen
+  savePanel(onBack, inGame) {
+    const sv = this.saveApi, info = sv.info(), again = () => this.savePanel(onBack, inGame);
+    const grey = 'style="background:linear-gradient(180deg,#3c4438,#252b21);color:#cdd3c8;border-color:#5a6350"';
+    const red = 'style="background:linear-gradient(180deg,#7a3326,#4a1d15);color:#f0dcd4;border-color:#a8523f"';
+    const s = this.screen(`
+      <h1 style="font-size:26px">${STR.saveTitle}</h1>
+      <p class="sub" style="max-width:560px">${STR.saveExplain}</p>
+      <p id="saveState" style="max-width:560px">${sv.fault() ? STR.saveFault : info ? this.saveLine(info) : STR.saveNone}</p>
+      <div class="btnRow">
+        ${inGame ? `<button id="svNow">${STR.saveNow}</button>` : ""}
+        ${inGame || info ? `<button id="svDown" ${grey}>${STR.saveDownload}</button>` : ""}
+        <button id="svUp" ${grey}>${STR.saveUpload}</button>
+      </div>
+      <p class="sub" style="max-width:560px">${STR.saveMoveHint}</p>
+      <div class="btnRow">
+        ${inGame || info ? `<button id="svReset" ${red}>${inGame ? STR.saveStartOver : STR.saveReset}</button>` : ""}
+        <button id="pnlClose" ${grey}>${STR.billBack || "Back"}</button>
+      </div>
+      <input id="svFile" type="file" accept=".json,application/json" style="display:none">`);
+    const note = (t) => { const e = s.querySelector("#saveState"); if (e) e.textContent = t; };
+    s.querySelector("#pnlClose").addEventListener("click", onBack);
+    if (inGame) s.querySelector("#svNow").addEventListener("click", () => { note(sv.saveNow() ? this.saveLine(sv.info()) : sv.can() ? STR.saveFault : STR.saveBusy); });
+    const down = s.querySelector("#svDown"); if (down) down.addEventListener("click", () => { note(sv.download() ? STR.saveDownloaded : STR.saveFault); });
+    const file = s.querySelector("#svFile");
+    s.querySelector("#svUp").addEventListener("click", () => file.click());
+    file.addEventListener("change", async () => {
+      const f = file.files && file.files[0]; if (!f) return;
+      const load = async () => { if (await sv.importFile(f)) sv.reload(); else { again(); const e = document.querySelector("#saveState"); if (e) e.textContent = STR.saveBadFile; } };
+      if (inGame || info) this.confirmPanel(STR.saveLoadAsk, STR.saveLoadYes, load, again); else load();
+    });
+    const rs = s.querySelector("#svReset"); if (rs) rs.addEventListener("click", () => this.confirmPanel(inGame ? STR.saveStartOverAsk : STR.saveResetAsk, inGame ? STR.saveStartOver : STR.saveReset, () => { sv.erase(); if (inGame) sv.reload(); else onBack(); }, again));
   }
 
   // Graphics settings: render scale (live) + MSAA (context flag — next load).

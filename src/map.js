@@ -1,6 +1,6 @@
-import { CFG, ASSET_V } from "./config.js?v=95";
-import { skullInside, skullH } from "./skull_shape.js?v=95";   // update 81
-import { STR } from "../strings.js?v=95";
+import { CFG, ASSET_V } from "./config.js?v=96";
+import { skullInside, skullH } from "./skull_shape.js?v=96";   // update 81
+import { STR } from "../strings.js?v=96";
 
 // Top-down expedition map: the full parchment map (pause menu) and the small
 // living minimap in the HUD corner. Terrain is always drawn; NAMED landmarks

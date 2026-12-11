@@ -1,28 +1,29 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=95";
-import { STR } from "../strings.js?v=95";
+import { CFG, ASSET_V } from "./config.js?v=96";
+import { SaveSystem } from "./save.js?v=96";
+import { STR } from "../strings.js?v=96";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=95";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=95";
-import { Forest } from "./forest.js?v=95";   // update 69
-import { Potions } from "./potions.js?v=95";   // update 73
-import { Volcano } from "./volcano.js?v=95";   // update 74
-import { HiddenForest } from "./hidden.js?v=95";
-import { SkullValley } from "./skull.js?v=95";   // update 81
-import { BoneTunnel } from "./bonetunnel.js?v=95";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=95";
-import { AudioMan } from "./audio.js?v=95";
-import { UI } from "./ui.js?v=95";
-import { World } from "./world.js?v=95";
-import { Player } from "./player.js?v=95";
-import { Creature, ItemDrop } from "./entities.js?v=95";
-import { GameMap } from "./map.js?v=95";
-import { FarmGame } from "./farmgame.js?v=95";
-import { ElisiaSystem } from "./elisia.js?v=95";   // update 35
-import { DesertSystem } from "./desert.js?v=95";
-import { PortalSystem } from "./portals.js?v=95";
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=95";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=96";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=96";
+import { Forest } from "./forest.js?v=96";   // update 69
+import { Potions } from "./potions.js?v=96";   // update 73
+import { Volcano } from "./volcano.js?v=96";   // update 74
+import { HiddenForest } from "./hidden.js?v=96";
+import { SkullValley } from "./skull.js?v=96";   // update 81
+import { BoneTunnel } from "./bonetunnel.js?v=96";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=96";
+import { AudioMan } from "./audio.js?v=96";
+import { UI } from "./ui.js?v=96";
+import { World } from "./world.js?v=96";
+import { Player } from "./player.js?v=96";
+import { Creature, ItemDrop } from "./entities.js?v=96";
+import { GameMap } from "./map.js?v=96";
+import { FarmGame } from "./farmgame.js?v=96";
+import { ElisiaSystem } from "./elisia.js?v=96";   // update 35
+import { DesertSystem } from "./desert.js?v=96";
+import { PortalSystem } from "./portals.js?v=96";
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=96";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -446,6 +447,11 @@ class Game {
         const isImp = imps.has(i);
         this.creatures.push(new Creature("trex", (isImp && this.assets.glb.imperator) || this.assets.glb.trex, x, z, ctx, { ...o, imperator: isImp }));
       });
+      /* update 96: three more, born round the temple (CFG.trex.centreSpawns). Ordinary T-Rexes in every rule. They are made with
+         their own dice, so the game's dice fall as before and nothing else that is placed moves. */
+      { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x3c96a1) >>> 0);
+        for (const [x, z] of CFG.trex.centreSpawns || []) this.creatures.push(new Creature("trex", this.assets.glb.trex, x, z, ctx, { imperator: false }));
+        ctx.rng = keep; }
     }
     // update 81: Skull Valley's own: eight Majungasaurus (T-Rexes in every rule, held to the valley), four herds of three
     // dome-heads, one Therizinosaurus per den
@@ -701,8 +707,17 @@ class Game {
     this.dev = new URLSearchParams(location.search).has("dev");
     if (this.dev) document.getElementById("dev").style.display = "block";
 
+    /* update 96: the save - the fresh world is read ONCE here, before anything is played */
+    this.save = new SaveSystem(this); this.save.index();
+    this.ui.saveApi = {
+      info: () => SaveSystem.info(), fault: () => this.save.fault, cont: () => this.loadSave(), saveNow: () => this.save.now(), download: () => this.save.download(),
+      importFile: async (f) => { const was = this.save.ready; this.save.ready = false; const ok = await SaveSystem.importFile(f); if (!ok) this.save.ready = was; return ok; },
+      erase: () => SaveSystem.erase(), reload: () => { this.save.ready = false; location.reload(); }, can: () => this.save.canSave(),
+    };
+    addEventListener("pagehide", () => this.save.now());
+    document.addEventListener("visibilitychange", () => { if (document.hidden) this.save.now(); });
     // menu → play
-    this.ui.menu(() => this.resume());
+    this.ui.menu(() => { this.save.live = true; this.resume(); });
 
     // fixed-timestep loop
     const STEP = 1 / 60;
@@ -723,6 +738,7 @@ class Game {
       this.render(now);
       this.perfLog(now);
       this.adaptive(now);
+      this.save.tick(now);
       if (this.dev) {
         frames++;
         if (now - fpsAt >= 500) {
@@ -770,6 +786,7 @@ class Game {
 
   pause() {
     if (this.menuOpen) return;
+    this.save.now();   /* update 96: every pause saves */
     this.menuOpen = true;
     this.ui.pauseInv = this.player.inv; // the pack is editable while paused
     this.ui.setInvEdit(true);           // lift the hotbar ABOVE the overlay
@@ -783,6 +800,43 @@ class Game {
     this.playing = true;
     this.audio.unlock();
     this.ui.renderHotbar(this.player.inv);
+  }
+
+  /* update 96: Continue. The save is laid over the fresh world, then the few things that hang on a saved value are set right. */
+  loadSave() {
+    const s = SaveSystem.read(); if (!s) return false;
+    const n = this.save.apply(s), p = this.player, x = s.x || {};
+    if (p.vel) p.vel.set(0, 0, 0);
+    if (this.questTimo === 3) this.timoJoinsCamp();
+    // the things that only exist once they have happened
+    try {
+      if (x.bag && Array.isArray(x.bag.slots)) {   // the sack you left where you died
+        const b = x.bag, sack = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshStandardMaterial({ color: 0x4e4030, roughness: 1 }));
+        sack.scale.y = 0.75; sack.position.set(b.x, b.y + 0.3, b.z); this.scene.add(sack);
+        this.deathBag = { slots: b.slots, x: b.x, z: b.z, y: b.y, mesh: sack, ttl: b.ttl };
+      }
+      for (const rc of x.rockChests || []) {   // a treasure chest that lay open to the sky under a broken rock
+        const r = (this.world.trikeRocks || []).find((q) => Math.abs(q.x - rc.x) < 0.06 && Math.abs(q.z - rc.z) < 0.06); if (!r || !r.broken || r.chest) continue;
+        const chA = this.assets.glb.chest, c = { x: r.x, z: r.z, y: r.y, opened: !!rc.opened, knife: false, snake: false, treasure: true };
+        if (chA) { c.mesh = chA.model.clone(); c.mesh.position.set(r.x, r.y + 0.02, r.z); this.scene.add(c.mesh); }
+        this.world.chests.push(c); r.chest = c;
+      }
+      for (const r of this.world.trikeRocks || []) if (r.broken && !r.chest && !(r.respawnT > 0)) r.respawnT = CFG.trikeRocks.respawn;
+      if (x.egg || this.carriedEgg) {   // an egg in your arms or on the ground is back in the nest
+        this.carriedEgg = false; this.droppedEgg = null;
+        const hid = this.world.nestEggs.find((m) => !m.visible); if (hid) { hid.visible = true; hid.userData.hideT = undefined; }
+      }
+    } catch (e) { /* the rest of the save stands */ }
+    this.ui.renderHotbar(p.inv);
+    return n > 0;
+  }
+  saveExtras() {
+    const x = {}, b = this.deathBag;
+    if (b) x.bag = { slots: b.slots, x: b.x, z: b.z, y: b.y, ttl: b.ttl };
+    const rc = []; for (const r of this.world.trikeRocks || []) if (r.broken && r.chest) rc.push({ x: r.x, z: r.z, opened: !!r.chest.opened });
+    if (rc.length) x.rockChests = rc;
+    if (this.carriedEgg || this.droppedEgg) x.egg = 1;
+    return x;
   }
 
   get escorting() { return this.questTimo === 2; }
@@ -2866,6 +2920,7 @@ class Game {
     await this.ui.fade(false, 900);
     this.menuOpen = false;
     this.ui.toast(STR.slept);
+    this.save.now();   /* update 96: a night's sleep saves */
   }
 
   tryCook(src, fireOnly) {

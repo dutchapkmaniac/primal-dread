@@ -3,7 +3,7 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=95";
+export const ASSET_V = "?v=96";
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -466,6 +466,7 @@ export const CFG = {
     // outer ring and pick their wander targets along it (never the mountain);
     // update 29 moved them out to the ring6 band
     // update 36: the band moved out with the map; the south-west corner is desert now and a T-Rex never enters it
+    centreSpawns: [[0, 150], [113, -65], [-110, 0]],   // update 96: three more, round the temple (north, south-east, west)
     outerSpawns: [[935, 79], [-79, -935], [924, -924]],   // update 38: out with the map again
     outerBand: [869, 990],
     // update 38: ten more hunters, born and wandering OUTSIDE the old circle (r > boundaryR)

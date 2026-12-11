@@ -11,17 +11,17 @@
 // hundred, one in fifty with the fossil pickaxe); sand mounds are dug with the spade (bones, a Majungasaurus tooth, the
 // same fossil roll).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=95";
-import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=95";   /* update 91 */
-import { STR } from "../strings.js?v=95";
-import { pickWeighted } from "./rng.js?v=95";
-import { iconUrl } from "./items.js?v=95";
-import { Inventory } from "./items.js?v=95";
-import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, boneAt, pointInPoly } from "./skull_shape.js?v=95";
-import { SkullDungeon } from "./skulldungeon.js?v=95";
-import { SkullCave } from "./skullcave.js?v=95";   /* update 93 */   /* update 91 */
-import { ClipAnimator } from "./skeletal.js?v=95";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=95";   /* update 85 */
+import { CFG } from "./config.js?v=96";
+import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=96";   /* update 91 */
+import { STR } from "../strings.js?v=96";
+import { pickWeighted } from "./rng.js?v=96";
+import { iconUrl } from "./items.js?v=96";
+import { Inventory } from "./items.js?v=96";
+import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, boneAt, pointInPoly } from "./skull_shape.js?v=96";
+import { SkullDungeon } from "./skulldungeon.js?v=96";
+import { SkullCave } from "./skullcave.js?v=96";   /* update 93 */   /* update 91 */
+import { ClipAnimator } from "./skeletal.js?v=96";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=96";   /* update 85 */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 const MAP_PAD = 60;   /* update 94: the map layer reaches the world's edge (the valley's mountains stand 53 m inside it) */
 
