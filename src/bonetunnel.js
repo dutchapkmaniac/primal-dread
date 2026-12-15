@@ -7,13 +7,13 @@
 // mouth; lose him there or behind the arches and the lanterns go back to orange. Past him: the amber mine and the great
 // chest, once a day. Giant garlic bread lies at the mouth (he likes it).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=97";
-import { STR } from "../strings.js?v=97";
-import { pickWeighted } from "./rng.js?v=97";
-import { ClipAnimator } from "./skeletal.js?v=97";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=97";   /* update 85: a living driver for rest-pose Meshy rigs */
+import { CFG } from "./config.js?v=98";
+import { STR } from "../strings.js?v=98";
+import { pickWeighted } from "./rng.js?v=98";
+import { ClipAnimator } from "./skeletal.js?v=98";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=98";   /* update 85: a living driver for rest-pose Meshy rigs */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=97";   /* update 91 */
+import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=98";   /* update 91 */
 const BLACK = new THREE.Color(0x000000);
 
 const B = () => CFG.bone;
@@ -56,14 +56,14 @@ export class BoneTunnel {
     for (let i = 0; i < this.pts.length; i++) { const p = this.pts[i], d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (d < bd) { bd = d; bi = i; } }
     const p = this.pts[bi], t = this.tan[bi]; const dx = x - p.x, dz = z - p.z;
     const along = dx * t.x + dz * t.z, lat = -dx * t.z + dz * t.x;
-    return { s: bi * this.step + along, lat, y: p.y + (this.tan[bi].y || 0) * along, i: bi };
+    return { s: bi * this.step + along, lat, y: p.y + (bi === this.pts.length - 1 && along > 0 ? 0 : (this.tan[bi].y || 0) * along), i: bi };   /* update 98: level beyond the last sample - the round end's floor */
   }
-  inside(x, z, margin = 0) { const q = this.where(x, z); return q.s > -2 && q.s < this.length + 2 && Math.abs(q.lat) < B().halfW + margin; }
+  inside(x, z, margin = 0) { const q = this.where(x, z); return q.s > -2 && q.s < this.length + (this.apseD || 0) + 2 && Math.abs(q.lat) < B().halfW + margin; }
   /* update 94: IN the tunnel means under its roof. The footprint alone made the mountain 40 m over it as dark as the tunnel, and let the Mentor see you up there. */
-  insideP(p, margin = 0) { const q = this.where(p.pos.x, p.pos.z); return q.s > -2 && q.s < this.length + 2 && Math.abs(q.lat) < B().halfW + margin && p.pos.y <= q.y + 9.5; }
+  insideP(p, margin = 0) { const q = this.where(p.pos.x, p.pos.z); return q.s > -2 && q.s < this.length + (this.apseD || 0) + 2 && Math.abs(q.lat) < B().halfW + margin && p.pos.y <= q.y + 9.5; }
   /* the tunnel's floor under a point of its footprint (null outside): for world.liftSurfaceColliders */
-  under(x, z, r = 0) { if (x < this.bb[0] - 14 || x > this.bb[1] + 14 || z < this.bb[2] - 14 || z > this.bb[3] + 14) return null; const q = this.where(x, z); return q.s > (this.faceS || 0) + 1 && q.s < this.length + 3 && Math.abs(q.lat) < B().halfW + 2 + r ? q.y : null; }
-  floorAt(x, z, y) { const q = this.where(x, z); if (q.s < (this.faceS || 0) - 0.2 || q.s > this.length + 1 || Math.abs(q.lat) > B().halfW + 0.6) return null; if (y < q.y - 4 || y > q.y + 9) return null; return q.y; }
+  under(x, z, r = 0) { if (x < this.bb[0] - 14 || x > this.bb[1] + 14 || z < this.bb[2] - 14 || z > this.bb[3] + 14) return null; const q = this.where(x, z); return q.s > (this.faceS || 0) + 1 && q.s < this.length + (this.apseD || 0) + 3 && Math.abs(q.lat) < B().halfW + 2 + r ? q.y : null; }
+  floorAt(x, z, y) { const q = this.where(x, z); if (q.s < (this.faceS || 0) - 0.2 || q.s > this.length + (this.apseD || 0) + 1 || Math.abs(q.lat) > B().halfW + 0.6) return null; if (y < q.y - 4 || y > q.y + 9) return null; return q.y; }
   darkHere(x, z) { const q = this.where(x, z); return this.inside(x, z, 2) && q.s < B().darkLen; }
   // ---------------- the tube: a floor ribbon, rock walls, a roof of ribs, colliders ----------------
   // update 91: the bore's cross-section is an ARCH (a squarish one), not a box: half-width a at the floor, height H at the crown
@@ -96,16 +96,24 @@ export class BoneTunnel {
     /* update 95: the bore ENDS in rock. It had no end at all: a black hole you walked out of, onto the mountain 59 m above and off the map.
        A rough face of the walls' own stone closes the arch, and it is solid from wall to wall. A crack runs up its middle (the way out, with two anchors). */
     {
-      const p = this.pts[N - 1], t = this.tan[N - 1], nx = -t.z, nz = t.x, ev = [], eu = [], ei = [], NU = 18, NV = 10;
-      for (let a = 0; a <= NU; a++) { const lat = -A + 2 * A * a / NU, top = this.archY(lat) + 0.6; for (let b = 0; b <= NV; b++) { const y = -0.6 + (top + 0.6) * b / NV, edge = Math.sin(Math.PI * a / NU) * Math.sqrt(Math.sin(Math.PI * b / NV)); const bump = Math.abs(lat) < 1.3 && y > 0.3 && y < 10.5 ? 0.5 : (0.55 + 0.4 * Math.sin(lat * 0.9 + 1.3) * Math.cos(y * 0.7) + 0.25 * Math.sin(lat * 2.3 + y * 1.7)) * edge * 1.1, d = 0.4 - bump; ev.push(p.x + nx * lat + t.x * d, p.y + y, p.z + nz * lat + t.z * d); eu.push(lat / 8, y / 8); } }
-      for (let a = 0; a < NU; a++) for (let b = 0; b < NV; b++) { const e = a * (NV + 1) + b, f = e + 1, g2 = e + NV + 1, h2 = g2 + 1; ei.push(e, g2, f, f, g2, h2); }
+      /* update 98: the end is ROUND - the bore's own arch swept half round, a dome like an apse (it was a flat face). The crack
+         (the way out, with two anchors) runs up the back of the dome. */
+      const p = this.pts[N - 1], t = this.tan[N - 1], nx = -t.z, nz = t.x, ev = [], eu = [], ei = [], NP = 18, HS = SEG / 2;
+      this.apseD = A;
+      for (let f = 0; f <= NP; f++) { const ph = -Math.PI / 2 + Math.PI * f / NP, sp = Math.sin(ph), cp = Math.cos(ph);
+        for (let k = 0; k <= HS; k++) { const [lat, y] = ring[k]; ev.push(p.x + nx * lat * sp + t.x * lat * cp, p.y + y - (k === 0 ? 0.3 : 0), p.z + nz * lat * sp + t.z * lat * cp); eu.push(lat * (ph + Math.PI / 2) / 8, k * 3.2 / 8); } }
+      for (let f = 0; f < NP; f++) for (let k = 0; k < HS; k++) { const e = f * (HS + 1) + k, g2 = e + HS + 1; ei.push(e, g2, e + 1, e + 1, g2, g2 + 1); }
       this.endWall = mk(ev, eu, ei, rock);
-      for (let l = -(hw + 2); l <= hw + 2.01; l += 2) { const x = p.x + nx * l + t.x * 0.9, z = p.z + nz * l + t.z * 0.9; w.addBox(x - 1.7, x + 1.7, p.y - 2, p.y + H + 4, z - 1.7, z + 1.7); }
-      const yawN = Math.atan2(-nz, nx), shape = (pts) => { const s = new THREE.Shape(); pts.forEach(([a, b], k) => (k ? s.lineTo(a, b) : s.moveTo(a, b))); return new THREE.ShapeGeometry(s); };
-      const crack = new THREE.Mesh(shape([[0, 0.25], [0.8, 1.2], [0.55, 3], [0.9, 5], [0.34, 7.5], [0.05, 9.7], [-0.3, 7.2], [-0.72, 5.2], [-0.45, 3.1], [-0.85, 1.4]]), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
-      crack.position.set(p.x - t.x * 0.16, p.y, p.z - t.z * 0.16); crack.rotation.y = yawN; this.group.add(crack);
-      const glow = new THREE.Mesh(shape([[0.04, 7.0], [0.2, 7.6], [0.1, 8.8], [0.03, 9.5], [-0.1, 8.4], [-0.12, 7.4]]), new THREE.MeshBasicMaterial({ color: 0xa9c0d2, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
-      glow.position.set(p.x - t.x * 0.2, p.y, p.z - t.z * 0.2); glow.rotation.y = yawN; this.group.add(glow); this.exitGlow = glow;
+      { const fv = [p.x, p.y, p.z], fu = [p.x / 14, -p.z / 14], fc = [colB.r, colB.g, colB.b], fi = [], R0 = hw + 0.6;
+        for (let f = 0; f <= NP; f++) { const ph = -Math.PI / 2 + Math.PI * f / NP, x = p.x + (nx * Math.sin(ph) + t.x * Math.cos(ph)) * R0, z = p.z + (nz * Math.sin(ph) + t.z * Math.cos(ph)) * R0; fv.push(x, p.y, z); fu.push(x / 14, -z / 14); fc.push(colB.r, colB.g, colB.b); if (f) fi.push(0, f, f + 1); }
+        const fm = mk(fv, fu, fi, bone); fm.geometry.setAttribute("color", new THREE.Float32BufferAttribute(fc, 3)); }
+      for (let f = 0; f <= 14; f++) { const ph = -Math.PI / 2 + Math.PI * f / 14, rr = hw + 2.0, x = p.x + (nx * Math.sin(ph) + t.x * Math.cos(ph)) * rr, z = p.z + (nz * Math.sin(ph) + t.z * Math.cos(ph)) * rr; w.addBox(x - 1.7, x + 1.7, p.y - 2, p.y + H + 4, z - 1.7, z + 1.7); }
+      const latAt = (y) => { const q = Math.max(0, Math.min(1, y / H)), th = Math.asin(Math.pow(q, 1 / EX)); return A * Math.pow(Math.cos(th), EX); };
+      const yawN = Math.atan2(-nz, nx), bent = (pts, inset) => { const sh = new THREE.Shape(); pts.forEach(([a, b], k) => (k ? sh.lineTo(a, b) : sh.moveTo(a, b))); const g = new THREE.ShapeGeometry(sh), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, -(latAt(P.getY(i)) - inset)); g.computeVertexNormals(); return g; };
+      const crack = new THREE.Mesh(bent([[0, 0.25], [0.8, 1.2], [0.55, 3], [0.9, 5], [0.34, 7.5], [0.05, 9.7], [-0.3, 7.2], [-0.72, 5.2], [-0.45, 3.1], [-0.85, 1.4]], 0.16), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
+      crack.position.set(p.x, p.y, p.z); crack.rotation.y = yawN; this.group.add(crack);
+      const glow = new THREE.Mesh(bent([[0.04, 7.0], [0.2, 7.6], [0.1, 8.8], [0.03, 9.5], [-0.1, 8.4], [-0.12, 7.4]], 0.2), new THREE.MeshBasicMaterial({ color: 0xa9c0d2, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
+      glow.position.set(p.x, p.y, p.z); glow.rotation.y = yawN; this.group.add(glow); this.exitGlow = glow;
       this.endAt = { x: p.x, z: p.z, y: p.y };
     }
     // the rock face the bore is cut into: it closes the porch under the rings, with the arch open in it
@@ -344,13 +352,22 @@ export class BoneTunnel {
     if (this.shades) { const q = this.where(p.pos.x, p.pos.z), tin = this.insideP(p, 1) ? clamp01((q.s - this.faceS) / 24) : 0, vis = tin < 0.97 && d0 < 260; this.shadeMat.opacity = 0.24 * (1 - tin); for (const m of this.shades) m.visible = vis; }   /* update 91 */
     if (this.ribs) { const qs = this.where(p.pos.x, p.pos.z).s; for (const rb of this.ribs) rb.m.visible = Math.abs(rb.s - qs) < 100; }   /* update 85: only the cages within 130 m along the way are drawn */
     // mining
-    if (this.mining) { const M = this.mining, held = g.ui.held && g.ui.held.has("KeyF"), sel = p.inv.selected(); if (!held || g.menuOpen || !sel || sel.id !== M.pick || Math.hypot(p.pos.x - M.a.x, p.pos.z - M.a.z) > 3.8) this.mining = null; else { M.t += dt; M.swingT += dt; if (M.swingT > 0.6) { M.swingT = 0; g.audio.sHit(); } if (M.t >= M.need) { const a = M.a; this.mining = null; a.left = 0; a.day = g.dayNum; if (a.mesh) a.mesh.visible = false; a.light.intensity = 0; const n = 1 + (Math.random() < C.amberTwoChance ? 1 : 0); if (!p.inv.add("amber", n)) g.spawnDrop("amber", n, a.x, a.z, a.y); g.audio.sPickup(); g.ui.renderHotbar(p.inv); g.ui.toast(STR.bone.amberGot.replace("%n", n)); } } }
+    if (this.mining) { const M = this.mining, held = g.mineHeld(), sel = p.inv.selected(); if (!held || g.menuOpen || !sel || sel.id !== M.pick || Math.hypot(p.pos.x - M.a.x, p.pos.z - M.a.z) > 3.8) this.mining = null; else { M.t += dt; M.swingT += dt; if (M.swingT > 0.6) { M.swingT = 0; g.audio.sHit(); } if (M.t >= M.need) { const a = M.a; this.mining = null; a.left = 0; a.day = g.dayNum; if (a.mesh) a.mesh.visible = false; a.light.intensity = 0; const n = 1 + (Math.random() < C.amberTwoChance ? 1 : 0); if (!p.inv.add("amber", n)) g.spawnDrop("amber", n, a.x, a.z, a.y); g.audio.sPickup(); g.ui.renderHotbar(p.inv); g.ui.toast(STR.bone.amberGot.replace("%n", n)); } } }
     this.updatePrisoners(dt);
     this.updateMentor(dt);
     this.updateSpears(dt);
     // lantern colour follows the alert
     const want = this.mentor && this.mentor.state !== "patrol" && this.mentor.state !== "return" ? 1 : 0; this.alert += (want - this.alert) * Math.min(1, dt * 3);
     const col = new THREE.Color(C.lanternColor).lerp(new THREE.Color(C.alertColor), this.alert); for (const l of this.lanterns) l.light.color.copy(col);
+  }
+  /* update 98: a blow from down here never reaches a player standing on the rock above the tunnel - same floor (2.6 m up, 2.6 m down)
+     and, when a facing is given, in front of the striker */
+  inReach(x, y, z, yaw) {
+    const p = this.g.player, gap = p.pos.y - y;
+    if (gap > 2.6 || gap < -2.6) return false;
+    if (yaw === null || yaw === undefined) return true;
+    const dx = p.pos.x - x, dz = p.pos.z - z, d = Math.hypot(dx, dz);
+    return d < 1.0 || (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / d > -0.1;
   }
   updatePrisoners(dt) {
     const g = this.g, p = g.player, S = STR.bone, C = B();
@@ -364,9 +381,9 @@ export class BoneTunnel {
       // the crying: a sob every few seconds when you are near enough to hear it
       pr.sobT -= dt; if (pr.sobT <= 0 && d < 45) { pr.sobT = 4 + g.rng() * 6; pr.sob = 1; const v = Math.max(0.08, 0.5 * (1 - d / 45)); g.audio.blip(150 + g.rng() * 60, 0.5, "sine", v, -40); setTimeout(() => g.audio.noise(0.35, 500, v * 0.7), 420); }
       pr.atkT -= dt;
-      if (pr.mood === "angry" && d < pr.chainR && pr.atkT <= 0) {
+      if (pr.mood === "angry" && d < pr.chainR && pr.atkT <= 0 && this.inReach(pr.x, pr.y, pr.z, null)) {
         if (pr.tel === undefined || pr.tel === null) { pr.tel = C.prisonerTelegraph; g.ui.toast(S.prisonerRaises.replace("%n", pr.name)); g.audio.sGrowl(); }
-        else { pr.tel -= dt; if (pr.tel <= 0) { pr.tel = null; pr.atkT = C.prisonerCd; if (Math.hypot(p.pos.x - pr.x, p.pos.z - pr.z) < pr.chainR) { p.damage(C.prisonerDmg, "prisoner", { x: pr.x, z: pr.z }); g.ui.toast(S.prisonerHits.replace("%n", pr.name)); g.ui.shake(1.5); } } }
+        else { pr.tel -= dt; if (pr.tel <= 0) { pr.tel = null; pr.atkT = C.prisonerCd; if (Math.hypot(p.pos.x - pr.x, p.pos.z - pr.z) < pr.chainR && this.inReach(pr.x, pr.y, pr.z, pr.body ? pr.body.rotation.y : pr.yaw)) { p.damage(C.prisonerDmg, "prisoner", { x: pr.x, z: pr.z }); g.ui.toast(S.prisonerHits.replace("%n", pr.name)); g.ui.shake(1.5); } } }
       } else pr.tel = null;
     }
   }
@@ -432,7 +449,7 @@ export class BoneTunnel {
   cracks(x, z) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 2.4, 18), new THREE.MeshBasicMaterial({ color: 0x1a1612, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); const q = this.where(x, z); ring.rotation.x = -Math.PI / 2; ring.position.set(x, q.y + 0.06, z); this.group.add(ring); setTimeout(() => this.group.remove(ring), 2600); this.g.audio.noise(0.5, 300, 0.4); }
   fire(tel) {
     const g = this.g, p = g.player, M = this.mentor, C = B(), MC = C.mentor;
-    if (tel.kind === "slam") { M.cd.slam = MC.slamCd; if (Math.hypot(p.pos.x - M.pos.x, p.pos.z - M.pos.z) < 5) { p.damage(MC.slamDmg, "mentor", { x: M.pos.x, z: M.pos.z }); p.vel.y = 3; g.ui.shake(2); g.ui.toast(STR.bone.slam); } }
+    if (tel.kind === "slam") { M.cd.slam = MC.slamCd; if (Math.hypot(p.pos.x - M.pos.x, p.pos.z - M.pos.z) < 5 && this.inReach(M.pos.x, M.pos.y, M.pos.z, null)) { p.damage(MC.slamDmg, "mentor", { x: M.pos.x, z: M.pos.z }); p.vel.y = 3; g.ui.shake(2); g.ui.toast(STR.bone.slam); } }
     else if (tel.kind === "spear") { M.cd.spear = MC.spearCd; const sp = g.assets.glb.sv_bonespear; const mesh = sp ? sp.model.clone() : new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3, 6), new THREE.MeshStandardMaterial({ color: 0xe0d8c0 })); if (sp) { const bb = new THREE.Box3().setFromObject(mesh), sz = bb.getSize(new THREE.Vector3()); mesh.scale.multiplyScalar(3.2 / Math.max(sz.x, sz.y, sz.z)); } const from = new THREE.Vector3(M.pos.x, M.pos.y + 4.2, M.pos.z), to = new THREE.Vector3(p.pos.x, p.pos.y + 0.6, p.pos.z); const dir = to.clone().sub(from).normalize(); mesh.position.copy(from); mesh.lookAt(to); mesh.rotateX(Math.PI / 2); this.group.add(mesh); this.spears.push({ mesh, vel: dir.multiplyScalar(MC.spearSpeed), t: 0 }); g.audio.noise(0.12, 1600, 0.3, "highpass"); }
     else if (tel.kind === "hands") { M.cd.hands = MC.handsCd; if (Math.hypot(p.pos.x - tel.x, p.pos.z - tel.z) < 2.4) { p.stunT = MC.holdT; g.ui.toast(STR.bone.held); g.ui.shake(1); const grp = new THREE.Group(); const mat = new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.9 }); for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 1.2, 5), mat); const a = i / 5 * Math.PI * 2; f.position.set(p.pos.x + Math.cos(a) * 0.5, p.pos.y - 2.2, p.pos.z + Math.sin(a) * 0.5); f.rotation.z = (Math.random() - 0.5) * 0.4; grp.add(f); } this.group.add(grp); this.hands = { grp, t: MC.holdT + 0.6 }; } else g.ui.toast(STR.bone.dodged); }
   }

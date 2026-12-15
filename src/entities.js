@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=97";
-import { inFarm, inPasture } from "./farm.js?v=97";
-import { STR } from "../strings.js?v=97";
-import { icons } from "./items.js?v=97";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=97";
+import { CFG } from "./config.js?v=98";
+import { inFarm, inPasture } from "./farm.js?v=98";
+import { STR } from "../strings.js?v=98";
+import { icons } from "./items.js?v=98";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=98";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,7 +16,7 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside, skullH } from "./skull_shape.js?v=97";   // update 81
+import { skullInside, skullH } from "./skull_shape.js?v=98";   // update 81
 const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri"]);
 export class Creature {
   constructor(type, asset, x, z, ctx, opts = {}) {
@@ -133,6 +133,14 @@ export class Creature {
     return d < 0.6;
   }
 
+  /* update 98: a blow lands only on a player it can reach - within its height above or 2.6 m below its feet, and in front of it
+     (not behind its back). "up" lets a T-Rex still snap at a player up a tree, as it always could. */
+  canStrike(p, up) {
+    const gap = p.pos.y - this.group.position.y;
+    if (gap > (up === undefined ? Math.max(2.6, this.cfg.height * 0.75) : up) || gap < -2.6) return false;
+    const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, d = Math.hypot(dx, dz);
+    return d < 1.2 || (Math.sin(this.yaw) * dx + Math.cos(this.yaw) * dz) / d > -0.1;
+  }
   collideXZ(x, z, ignoreTrees) {
     const w = this.ctx.world;
     const r = Math.max(0.4, this.cfg.height * 0.18);
@@ -150,8 +158,11 @@ export class Creature {
       if (this.type === "trex" && !this.majunga && !this.chain && skullInside(x, z) && !skullInside(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };
       if (HOSTILE.has(this.type) && w.skullZone && (w.skullZone.inTent(x, z) || w.skullZone.inNarrow(x, z))) return { x: this.pos.x, z: this.pos.z };
       if (HOSTILE.has(this.type) && w.boneTunnel && w.boneTunnel.inside(x, z, 3) && !w.boneTunnel.inside(this.pos.x, this.pos.z, 3)) return { x: this.pos.x, z: this.pos.z };   // update 82: the tunnel is the Mentor's
+      { const dg = w.skullZone && w.skullZone.dungeon; if (HOSTILE.has(this.type) && dg && dg.beastBarred(x, z) && !dg.beastBarred(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z }; }   // update 98: the Great Skull's mountain is safe
     }
     if (this.type === "trex" && !this.chain && w.inMountain(x, z) && !w.inMountain(this.pos.x, this.pos.z) && (this.imperator || this.state !== "chase")) return { x: this.pos.x, z: this.pos.z };
+    // update 98: no werewolf sets foot in ANY safe zone (the temple, huts, tents, the farm, a fed den...) - day or night
+    if (this.type === "werewolf" && !this.caveWolf && !this.raid) { const gy = this.group.position.y; if (w.isSafe(x, z, gy) && !w.isSafe(this.pos.x, this.pos.z, gy)) return { x: this.pos.x, z: this.pos.z }; }
     // update 42: the werewolves never set foot in Eternius — the mountain, the castle, the bridge
     if (this.type === "werewolf" && !this.caveWolf && w.city && w.city.inZone(x, z) && !w.city.inZone(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };
     // update 44: the desert's hunters (and any wandering T-Rex) stop at the castle's sill — the bridge is as far as they come
@@ -661,6 +672,14 @@ export class Creature {
     // is set down outside the nearest wall at once
     if (HOSTILE.has(this.type) && !this.dead) { const w0 = game.world; if (w0.inRuin(this.pos.x, this.pos.z)) { const R = CFG.ruin; const ex = R.halfX + 2.5 - Math.abs(this.pos.x), ez = R.halfZ + 2.5 - Math.abs(this.pos.z); if (ex < ez) this.pos.x = Math.sign(this.pos.x || 1) * (R.halfX + 2.5); else this.pos.z = Math.sign(this.pos.z || 1) * (R.halfZ + 2.5); this.target = null; }
       else if (w0.inLighthouse(this.pos.x, this.pos.z)) { const L = CFG.lighthouse, ax = this.pos.x - L.x, az = this.pos.z - L.z, dd = Math.hypot(ax, az) || 1; this.pos.x = L.x + ax / dd * (L.r + 2.5); this.pos.z = L.z + az / dd * (L.r + 2.5); this.target = null; } }
+    // update 98: a beast that finds itself inside the Great Skull's mountain is put back where it last stood outside it
+    if (HOSTILE.has(this.type) && !this.dead && CFG.skull) { const dg = game.world.skullZone && game.world.skullZone.dungeon;
+      if (dg) { if (!dg.beastBarred(this.pos.x, this.pos.z)) this.lastFree = [this.pos.x, this.pos.z]; else if (this.lastFree) { this.pos.x = this.lastFree[0]; this.pos.z = this.lastFree[1]; this.target = null; if (this.state === "chase") this.state = "wander"; } } }
+    // update 98: a werewolf that finds itself inside a safe zone anyway is put back where it last stood outside one
+    if (this.type === "werewolf" && !this.dead && !this.caveWolf && !this.raid) { const w0 = game.world, gy = this.group.position.y;
+      if (!w0.isSafe(this.pos.x, this.pos.z, gy)) this.lastOut = [this.pos.x, this.pos.z];
+      else if (this.lastOut) { this.pos.x = this.lastOut[0]; this.pos.z = this.lastOut[1]; this.target = null; }
+      else { const a = Math.atan2(this.pos.x, this.pos.z); for (let r = 4; r < 120; r += 4) { const x = this.pos.x + Math.sin(a) * r, z = this.pos.z + Math.cos(a) * r; if (!w0.isSafe(x, z, gy)) { this.pos.x = x; this.pos.z = z; this.target = null; break; } } } }
     this.stateT += dt;
     this.phase += dt;
     if (this.dead) {
@@ -800,7 +819,7 @@ export class Creature {
         // altai: cooked meat in your pack buys you a half bite and five seconds
         const meat = this.type === "altai" ? p.inv.slots.find((s) => s && CFG.cookedMeat.includes(s.id)) : null;
         if (meat) {
-          p.damage(C.biteDmg * 0.5, "alio", this.pos);
+          this.canStrike(p) && p.damage(C.biteDmg * 0.5, "alio", this.pos);
           p.inv.removeOne(meat.id);
           game.ui.renderHotbar(p.inv);
           game.ui.toast(STR.alioSteal);
@@ -808,7 +827,7 @@ export class Creature {
           this.state = "eat"; this.eatT = C.stealTime;
         } else {
           game.audio.sGrowl();
-          p.damage(C.biteDmg, "alio", this.pos);
+          this.canStrike(p) && p.damage(C.biteDmg, "alio", this.pos);
         }
       }
       return;
@@ -1031,10 +1050,10 @@ export class Creature {
         // stunned - and it needs two or three seconds to turn and come after you again
         if (this.majunga && game.rng() < CFG.skull.bumpChance) {
           const K = CFG.skull;
-          p.damage(this.cfg.biteDmg, "trex", this.pos);
+          if (this.canStrike(p, treed ? 99 : undefined)) p.damage(this.cfg.biteDmg, "trex", this.pos);
           if (!p.dead) { const kx = p.pos.x - this.pos.x, kz = p.pos.z - this.pos.z, kd = Math.hypot(kx, kz) || 1; p.vel.x += kx / kd * K.bumpPush; p.vel.z += kz / kd * K.bumpPush; p.vel.y = Math.max(p.vel.y, 3.2); p.onGround = false; p.stunT = K.bumpStun; game.ui.toast(STR.skull.hornBump); game.ui.shake(1.6); }
           this.recoverT = K.bumpRecover[0] + game.rng() * (K.bumpRecover[1] - K.bumpRecover[0]);
-        } else p.damage(this.cfg.biteDmg, "trex", this.pos);
+        } else if (this.canStrike(p, treed ? 99 : undefined)) p.damage(this.cfg.biteDmg, "trex", this.pos);
       }
       return;
     }
@@ -1159,7 +1178,7 @@ export class Creature {
       if (d < S.biteRange && this.atkT <= 0 && !playerSafe && p.pos.y < 2.6) {
         this.atkT = S.biteCd;
         this.lungeT = 0.4;
-        p.damage(S.biteDmg, "trex", this.pos);
+        this.canStrike(p) && p.damage(S.biteDmg, "trex", this.pos);
       }
       return;
     }
@@ -1347,7 +1366,7 @@ export class Creature {
       if (!skullInside(this.pos.x, this.pos.z) || (w.skullZone && w.skullZone.inTent(this.pos.x, this.pos.z))) { this.pos.x -= Math.sin(this.chargeDir) * R.chargeSpeed * dt; this.pos.z -= Math.cos(this.chargeDir) * R.chargeSpeed * dt; this.state = "chase"; this.stateT = 0; return; }
       if (d < R.hitR && !playerSafe && this.atkT <= 0) {
         this.atkT = R.cd;
-        p.damage(R.dmg, "pachy", this.pos);
+        this.canStrike(p) && p.damage(R.dmg, "pachy", this.pos);
         if (!p.dead) { const kx = p.pos.x - this.pos.x, kz = p.pos.z - this.pos.z, kd = Math.hypot(kx, kz) || 1; p.vel.x += kx / kd * R.knock; p.vel.z += kz / kd * R.knock; game.dizzyT = Math.max(game.dizzyT || 0, R.dizzy); game.ui.toast(STR.skull.pachyRam); game.ui.shake(1.5); }
         this.state = "chase"; this.stateT = 0; return;
       }
@@ -1399,13 +1418,13 @@ export class Creature {
     const p = game.player, d = this.distToPlayer(), T = CFG.theri, den = this.den, w = game.world;
     const playerSafe = w.isSafe(p.pos.x, p.pos.z, p.pos.y);
     this.atkT -= dt;
-    if (this.secondT > 0) { this.secondT -= dt; if (this.secondT <= 0 && d < T.claw.range + 1 && !playerSafe && !p.dead) p.damage(T.claw.dmg, "theri", this.pos); }
+    if (this.secondT > 0) { this.secondT -= dt; if (this.secondT <= 0 && d < T.claw.range + 1 && !playerSafe && !p.dead) this.canStrike(p) && p.damage(T.claw.dmg, "theri", this.pos); }
     if (this.state === "chase") {
       this.angryT -= dt;
       const dd = den ? Math.hypot(p.pos.x - den.x, p.pos.z - den.z) : 0;
       if (playerSafe || this.angryT <= 0 || (den && dd > CFG.skull.denR + T.chaseOut)) { this.state = "wander"; this.target = null; this.angryT = 0; if (d < 60) game.ui.toast(STR.skull.theriCalm); return; }
       this.moveToward(p.pos.x, p.pos.z, T.chaseSpeed, dt);
-      if (d < T.claw.range && this.atkT <= 0 && !playerSafe) { this.atkT = T.claw.cd; this.secondT = T.claw.gap; this.lungeT = 0.3; p.damage(T.claw.dmg, "theri", this.pos); }
+      if (d < T.claw.range && this.atkT <= 0 && !playerSafe) { this.atkT = T.claw.cd; this.secondT = T.claw.gap; this.lungeT = 0.3; this.canStrike(p) && p.damage(T.claw.dmg, "theri", this.pos); }
       return;
     }
     // the warning: an unfed visitor in the den is faced, standing
@@ -1469,7 +1488,7 @@ export class Creature {
       this.atkT -= dt;
       if (d < T.hitR && this.atkT <= 0 && !playerSafe) {
         this.atkT = T.hitCd;
-        p.damage(T.dmg, "trike", this.pos);
+        this.canStrike(p) && p.damage(T.dmg, "trike", this.pos);
         const kx = p.pos.x - this.pos.x, kz = p.pos.z - this.pos.z, kd = Math.hypot(kx, kz) || 1;
         p.vel.x += (kx / kd) * T.knockback;
         p.vel.z += (kz / kd) * T.knockback;
@@ -1568,7 +1587,7 @@ export class Creature {
         this.atkT = this.cfg.atkCd;
         this.lungeT = 0.4;
         game.audio.s3("mooAngry", d, (this.pos.x - p.pos.x) * 0.02, 40, 0.9, () => game.audio.sPig());
-        p.damage(this.cfg.dmg, "cow", this.pos);
+        this.canStrike(p) && p.damage(this.cfg.dmg, "cow", this.pos);
       }
       return;
     }
@@ -1697,7 +1716,7 @@ export class Creature {
             this.lungeT = 0.4;
             if (!this.anim || !this.anim.playAttack()) { /* lunge covers it */ }
             game.audio.sGrowl();
-            p.damage(this.cfg.dmg, "werewolf", this.pos);
+            this.canStrike(p) && p.damage(this.cfg.dmg, "werewolf", this.pos);
           }
           return;
         }
@@ -1763,7 +1782,7 @@ export class Creature {
         this.lungeT = 0.4;
         if (!this.anim || !this.anim.playAttack()) { /* lunge covers it */ }
         game.audio.sGrowl();
-        p.damage(this.cfg.dmg, "werewolf", this.pos);
+        this.canStrike(p) && p.damage(this.cfg.dmg, "werewolf", this.pos);
       }
     } else {
       this.moveToward(p.pos.x, p.pos.z, this.cfg.stalkSpeed, dt);

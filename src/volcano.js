@@ -5,9 +5,9 @@
 // turns it into the silver dagger (holy water) or the EVIL DAGGER (unholy water) that makes every werewolf a friend to talk
 // to and feed.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=97";
-import { ItemDrop } from "./entities.js?v=97";
-import { STR } from "../strings.js?v=97";
+import { CFG } from "./config.js?v=98";
+import { ItemDrop } from "./entities.js?v=98";
+import { STR } from "../strings.js?v=98";
 
 const V = () => CFG.volcano;
 
@@ -103,7 +103,7 @@ export class Volcano {
   }
   updateMining(dt) {
     const g = this.g, p = g.player, C = V(), S = STR.volcano, M = this.mining; if (!M) return;
-    const held = g.ui.held && g.ui.held.has("KeyF"), sel = p.inv.selected();
+    const held = g.mineHeld(), sel = p.inv.selected();
     if (!held || g.menuOpen || !sel || sel.id !== M.pick || Math.hypot(p.pos.x - M.ore.x, p.pos.z - M.ore.z) > 3.6 || M.ore.left <= 0) { this.mining = null; return; }
     M.t += dt; M.swingT += dt; if (M.swingT > 0.7) { M.swingT = 0; if (g.audio.sHit) g.audio.sHit(); }
     if (M.t < M.need) return;

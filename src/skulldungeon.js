@@ -8,10 +8,10 @@
 // behind the left eye socket, with one round window cut through the back of the socket (the user's example picture). From
 // outside the skull is a skull: a dark socket and the fire's light in it.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=97";
-import { STR } from "../strings.js?v=97";
-import { skullToLocal, skullToWorld } from "./skull_shape.js?v=97";
-import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=97";
+import { CFG } from "./config.js?v=98";
+import { STR } from "../strings.js?v=98";
+import { skullToLocal, skullToWorld } from "./skull_shape.js?v=98";
+import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=98";
 
 const D = () => CFG.skull.dungeon;
 const V_REL = 4.2;   // head room over the stair to the deep
@@ -54,6 +54,16 @@ export class SkullDungeon {
     const cv = this.cave; if (!cv || y > 0.5) return false;
     if (cv.onStair(lx, lz)) return y < cv.stairY(lz) + V_REL;
     const F = cv.grid(cv.F, lx, lz); return F !== null && F > -0.3 && y < cv.yTop;
+  }
+  /* update 98: no beast sets foot in the Great Skull's mountain: its rooms, the mouth behind the teeth, the cave under it, and
+     the skull's own rock (where its face stands higher than a beast can step). Inside it you are safe. */
+  beastBarred(x, z) {
+    const [lx, lz] = skullToLocal(x, z); if (lx < -80 || lx > 80 || lz < -170 || lz > 40) return false;
+    if (this.cell(Math.floor(lx), Math.floor(lz))) return true;
+    const F = D().face; if (F && lz > F.z - 4 && lz < 19 && Math.abs(lx - 1) < 11) return true;
+    if (this.face) { const h = this.faceH(lx, lz); if (h !== null && h > 1.6) return true; }
+    const cv = this.cave; if (cv) { if (cv.onStair(lx, lz)) return true; const Fc = cv.grid(cv.F, lx, lz); if (Fc !== null && Fc > -0.5) return true; }
+    return false;
   }
   /* the floor of a hollow under a point (rooms, the stair, the cave), or null */
   under(x, z) { const [lx, lz] = skullToLocal(x, z); if (lx < -70 || lx > 70 || lz < -160 || lz > 30) return null; const r = this.cell(Math.floor(lx), Math.floor(lz)); if (r) return this.fy(r, lz); const cv = this.cave; if (!cv) return null; if (cv.onStair(lx, lz)) return cv.stairY(lz); const F = cv.grid(cv.F, lx, lz); return F !== null && F > -0.5 ? cv.grid(cv.FH, lx, lz) : null; }
@@ -216,6 +226,11 @@ export class SkullDungeon {
     const g = this.g, S = STR.skull;
     if (this.pick && this.pick.left && Math.hypot(p.pos.x - this.pick.x, p.pos.z - this.pick.z) < 3.2) consider(this.pick.x, this.pick.z, this.pick.y, `${S.takePick} [${STR.interact}]`, () => { if (!p.inv.add("pickaxe", 1)) { g.ui.toast(STR.inventoryFull); g.audio.sDeny(); return; } this.pick.left = false; this.pick.mesh.visible = false; g.audio.sPickup(); g.ui.renderHotbar(p.inv); g.ui.toast(S.pickTaken); });
     if (this.cave) this.cave.interact(consider, p);
+    /* update 98: pray to the knight once a day - he fills your hunger. You pray from the hall floor before his stairwell. */
+    const KP = this.knightPos; if (KP && Math.abs(p.pos.y - KP[1]) < 2.4) { const kd = Math.hypot(p.pos.x - KP[0], p.pos.z - KP[2]);
+      if (kd < 4.5) { const kr = Math.min(kd, 1.2), kx = p.pos.x + (KP[0] - p.pos.x) / (kd || 1) * kr, kz = p.pos.z + (KP[2] - p.pos.z) / (kd || 1) * kr;
+        if (this.prayDay === g.dayNum) consider(kx, kz, p.pos.y, S.prayDone, () => { g.ui.toast(S.prayDone); g.audio.sDeny(); }, undefined, 3);
+        else consider(kx, kz, p.pos.y, `${S.pray} [${STR.interact}]`, () => { this.prayDay = g.dayNum; p.hu = 100; g.ui.bars(p.hp, p.en, p.hu); g.audio.sPickup(); g.ui.toast(S.prayed); }); } }
   }
   buildProps() {
     const C = D(), A = this.g.assets.glb, w = this.w, sk = this.sk, scene = this.g.scene;
@@ -386,5 +401,6 @@ export class SkullDungeon {
       const l = new THREE.PointLight(0xffa050, 4.2, 22, 1.6); l.position.set(fp.x, fp.y + 0.25, fp.z); scene.add(l); this.lights.push(l);
       this.torches.push({ flame, light: l, x: fp.x, y: fp.y, z: fp.z, ph: this.torches.length * 1.7 }); }
     this.knightPos = this.W(cx, 0, z1 + 2);
+    this.prayDay = -1;   // update 98: the day you last prayed to him (saved with the game)
   }
 }

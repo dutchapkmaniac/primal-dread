@@ -1,15 +1,15 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=97";
-import { STR } from "../strings.js?v=97";
-import { Creature } from "./entities.js?v=97";
-import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=97";
+import { CFG } from "./config.js?v=98";
+import { STR } from "../strings.js?v=98";
+import { Creature } from "./entities.js?v=98";
+import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=98";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";   // update 58: the miner comes rigged and animated
-import { iconUrl } from "./items.js?v=97";
-import { E, D2R, smooth, cityLocal, cityWorld, cityFlatten, cityLakeDip, lakeNorm, inLake, lakeR, lakeOutline } from "./eternius_frame.js?v=97";
+import { iconUrl } from "./items.js?v=98";
+import { E, D2R, smooth, cityLocal, cityWorld, cityFlatten, cityLakeDip, lakeNorm, inLake, lakeR, lakeOutline } from "./eternius_frame.js?v=98";
 const MINER_FWD = 1;   // update 60: the miner rig's forward axis (+1 = the model faces +z, as the props do)
-import { buildCity } from "./eternius_build.js?v=97";
-import { lowerH, lowerInside, lowerCollide, lowerWater, lowerNpcs, lowerInteract, lowerUpdate, updateRide } from "./eternius_lower_logic.js?v=97";   // update 50
-import { buildDino, dinoInteract, dinoUpdate } from "./eternius_dino.js?v=97";   // update 63: the hadrosaurus line
+import { buildCity } from "./eternius_build.js?v=98";
+import { lowerH, lowerInside, lowerCollide, lowerWater, lowerNpcs, lowerInteract, lowerUpdate, updateRide } from "./eternius_lower_logic.js?v=98";   // update 50
+import { buildDino, dinoInteract, dinoUpdate } from "./eternius_dino.js?v=98";   // update 63: the hadrosaurus line
 export { cityLocal, cityWorld, cityFlatten, cityLakeDip };
 
 // ============================================================================
@@ -389,7 +389,7 @@ export class EterniusCity {
     const linkGeo = new THREE.TorusGeometry(0.2, 0.065, 6, 10); linkGeo.scale(1.45, 1, 1);
     this.chainPitch = 0.44; this.chainLinks = [];
     const nLinks = Math.round((R.reach + 6) / this.chainPitch);
-    for (let i = 0; i < nLinks; i++) { const l = new THREE.Mesh(linkGeo, i % 5 === 0 ? this.mats.goldBright : this.mats.goldPlain); l.castShadow = true; g.scene.add(l); this.chainLinks.push(l); }
+    for (let i = 0; i < nLinks; i++) { const l = new THREE.Mesh(linkGeo, i % 5 === 0 ? this.mats.goldBright : this.mats.goldPlain); l.castShadow = true; l.visible = false; l.position.copy(this.postTop); g.scene.add(l); this.chainLinks.push(l); }   /* update 98: they wait hidden at the post, not at the world's origin (the temple's middle) until the city first lays them out */
     this.rexSign = { x: px + (sx - px) * 0.2, z: pz + (sz - pz) * 0.2 };
   }
   // update 42: no armour — the beast wears the generated golden collar (Higgsfield: et_collar), FITTED to its neck: the neck is
@@ -980,7 +980,7 @@ export class EterniusCity {
     const g = this.g, C = E(), S = STR.et, p = g.player;
     for (const v of this.lowerVeins || []) if (v.emptyT !== undefined && g.time - v.emptyT > C.mining.regrow) { v.emptyT = undefined; v.left = C.mining.perVein; if (v.model) v.model.scale.copy(v.scale0); }
     const M = this.mining; if (!M) return;
-    const held = g.ui.held && g.ui.held.has("KeyF"), [vx, vz] = cityWorld(M.v.a, M.v.b);
+    const held = g.mineHeld(), [vx, vz] = cityWorld(M.v.a, M.v.b);
     const sel = p.inv.selected();
     if (!held || g.menuOpen || !sel || sel.id !== M.pick || Math.hypot(p.pos.x - vx, p.pos.z - vz) > 3.8) { this.mining = null; return; }
     M.t += dt; M.swingT += dt; if (M.swingT > 0.7) { M.swingT = 0; g.audio.sHit && g.audio.sHit(); }

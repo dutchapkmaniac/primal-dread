@@ -570,6 +570,9 @@ export const STR = {
   },
   // update 81 (prompt 40): SKULL VALLEY
   skull: {
+    pray: "Pray to the knight",   // update 98
+    prayed: "You kneel before the stone knight. A warmth fills you - your hunger is gone.",
+    prayDone: "You have prayed to the knight today. Come back tomorrow.",
     name: "Hendrik, fossil hunter", talk: "Talk to Hendrik", campChest: "Hendrik's chest", eyeChest: "A stranger's chest",
     lines: [
       "Hendrik looks up from a bone the length of your arm. \"Mind the dome-heads. They come in threes, and the third one is always behind you.\"",
@@ -902,6 +905,23 @@ export const STR = {
   // ---- update 27: scrolls, crossbow, canopy ----
   scrollLearned: "The scroll crumbles to dust — the knowledge is YOURS now.",
   scrollFound: "A LEARNING SCROLL — use it, and its knowledge is yours forever.",
+  // update 98: what every scroll teaches - shown when you hold it, when you read it, and in the great book of the temple cellar
+  scrollTeach: {
+    spear:         { name: "Spear crafting",       what: "Craft a bound spear at a crafting table: a knife, two branches and a rope." },
+    arrows:        { name: "Arrow fletching",      what: "Fletch ten arrows at a crafting table: two knives, two branches and three feathers." },
+    silver_arrows: { name: "Silver arrows",        what: "Fletch ten silver arrows (they kill werewolves): silver dust, two knives, two branches and three feathers." },
+    pestle:        { name: "Pestle and mortar",    what: "Use the pestle and mortar: grind a silver dagger into ten silver dust." },
+    treeClimb:     { name: "Tree climbing",        what: "Climb trees: hold two climbing anchors and walk into a trunk." },
+    crossbowUse:   { name: "Using a crossbow",     what: "Load the crossbow with arrows and shoot it." },
+    yogurt:        { name: "Blueberry yogurt",     what: "Heat a bowl of milk at a stove or campfire with a lemon in your pack to make yogurt." },
+  },
+  scrollLearnedWhat: "The scroll crumbles to dust. You learned: %n. %w",
+  scrollBook: {
+    title: "The Book of Scrolls",
+    prompt: "Read the Book of Scrolls",
+    intro: "Ancient pages. Every scroll you have studied has written itself in here:",
+    empty: "The pages are blank. Read a learning scroll, and its knowledge will appear here.",
+  },
   crossbowFound: "A CROSSBOW! Learn its scroll, feed it arrows — and death comes from a distance.",
   crossbowUnlearned: "You turn the crossbow over in your hands… you have no idea how to load it. A scroll must teach you.",
   crossbowEmpty: "Click — the crossbow is EMPTY. Load arrows or carry some in your pack.",

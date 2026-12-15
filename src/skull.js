@@ -11,19 +11,19 @@
 // hundred, one in fifty with the fossil pickaxe); sand mounds are dug with the spade (bones, a Majungasaurus tooth, the
 // same fossil roll).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=97";
-import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=97";   /* update 91 */
-import { STR } from "../strings.js?v=97";
-import { pickWeighted } from "./rng.js?v=97";
-import { iconUrl } from "./items.js?v=97";
-import { Inventory } from "./items.js?v=97";
-import { skullInside, skullH, skullCell, skullNode, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, boneAt, pointInPoly } from "./skull_shape.js?v=97";
-import { SkullDungeon } from "./skulldungeon.js?v=97";
-import { SkullCave } from "./skullcave.js?v=97";   /* update 93 */   /* update 91 */
-import { ClipAnimator } from "./skeletal.js?v=97";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=97";   /* update 85 */
+import { CFG } from "./config.js?v=98";
+import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=98";   /* update 91 */
+import { STR } from "../strings.js?v=98";
+import { pickWeighted } from "./rng.js?v=98";
+import { iconUrl } from "./items.js?v=98";
+import { Inventory } from "./items.js?v=98";
+import { skullInside, skullH, skullCell, skullNode, skullGround, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, skullToWorld, boneAt, pointInPoly, skullDrawn, setSkullEdge } from "./skull_shape.js?v=98";
+import { SkullDungeon } from "./skulldungeon.js?v=98";
+import { SkullCave } from "./skullcave.js?v=98";   /* update 93 */   /* update 91 */
+import { ClipAnimator } from "./skeletal.js?v=98";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=98";   /* update 85 */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-const MAP_PAD = 60;   /* update 94: the map layer reaches the world's edge (the valley's mountains stand 53 m inside it) */
+let MAP_PAD = 60;   /* update 94: the map layer reaches the world's edge (the valley's mountains stand 53 m inside it) */
 
 const K = () => CFG.skull;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -48,7 +48,7 @@ export class SkullValley {
     let seed = 7331; this.rng = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
     this.boneMat = new THREE.MeshStandardMaterial({ color: 0xd9d2bf, roughness: 0.95, side: THREE.DoubleSide });
     this.darkMat = this.w.mat("t_darkcliff", 1, 1, 0x3b3c3e); if (this.darkMat.normalScale) this.darkMat.normalScale.set(0.28, 0.28);
-    this.buildGround();
+    skullDrawn(() => this.buildGround());   /* update 98: the ground is drawn as the valley now is (out to the map's edge); everything placed below is laid out on the shape it always was */
     this.buildReach();
     this.buildTunnels();
     this.buildLandmarks();
@@ -60,8 +60,20 @@ export class SkullValley {
     this.buildDigs();
     this.buildSolids();
     this.w.skullFloor = (x, z, y) => this.floorAt(x, z, y);
+    this.w.skullTop = (x, z) => this.tunnelTop(x, z);   /* update 98: set last, so nothing placed while the valley was built stands any differently */
     this.w.skullRoof = (x, z, y) => this.dungeon ? this.dungeon.roofFor(x, z, y) : null; this.w.skullWall = (x, z, y) => !!this.dungeon && this.dungeon.wallAt(x, z, y);
     this.mapCache = { mini: this.bakeMap(true, MAP_PAD), full: this.bakeMap(false, MAP_PAD) };   /* update 91: baked while the game loads, never in play */
+  }
+  /* update 98: the valley's new edge goes on (main.js, before the fresh world is read for the save). What lay on rock that is gone,
+     or on rock that rose, is set on the ground below or above it - the same x and z; the strip's trees leave; the maps are baked again. */
+  applyEdge98() {
+    const w = this.w, items = [];
+    for (const L of [this.bones, this.rocks, this.stones, this.digs, this.fires]) for (const o of L || []) if (o && o.mesh) items.push(o);
+    const old = items.map((o) => w.groundHeight(o.x, o.z, 999));
+    setSkullEdge(true);
+    let n = 0; items.forEach((o, i) => { const d = w.groundHeight(o.x, o.z, 999) - old[i]; if (Math.abs(d) > 0.005) { o.mesh.position.y += d; if (typeof o.y === "number") o.y += d; n++; } });
+    this.reseated98 = n; this.treesCut98 = w.cutValleyTrees ? w.cutValleyTrees() : 0;
+    MAP_PAD = 135; this.mapHT = null; this.mapPX = null; this.mapCache = { mini: this.bakeMap(true, MAP_PAD), full: this.bakeMap(false, MAP_PAD) };
   }
   inside(x, z) { return skullInside(x, z); }
   bounds() { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of K().poly) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); } return { x0, z0, x1, z1 }; }
@@ -75,7 +87,7 @@ export class SkullValley {
     // height and is broken by noise, so the stone veins into the sand instead of meeting it along cell edges; and the
     // lattice is drawn past the map's edge and west over the river (the range, its gorge, its slope into the dunes).
     const w = this.w, hill = w.hill, G = hill.G, S = K();
-    const B = this.bounds(), x0 = Math.floor((B.x0 - (S.westPad || 60)) / G), x1 = Math.ceil((B.x1 + 85) / G), z0 = Math.floor((B.z0 - 60) / G), z1 = Math.ceil((B.z1 + (S.southPad || 85) + 5) / G);
+    const B = this.bounds(), x0 = Math.floor((B.x0 - (S.westPad || 60)) / G), x1 = Math.ceil((B.x1 + 155) / G) + 1, z0 = Math.floor((B.z0 - 140) / G), z1 = Math.ceil((B.z1 + 155) / G) + 1;   /* update 98: on past the map's edge on the east and south */
     const NX = x1 - x0 + 1, NZ = z1 - z0 + 1;
     const pos = new Float32Array(NX * NZ * 3), uv = new Float32Array(NX * NZ * 2), hs = new Float32Array(NX * NZ), rk = new Float32Array(NX * NZ), fo = new Float32Array(NX * NZ), ff = new Float32Array(NX * NZ), inFloor = (x, z) => { for (const [a, b, c, d] of w.floorRects || []) if (x >= a && x <= c && z >= b && z <= d) return 1; return 0; };   /* fo (update 95): how much FOREST FLOOR a node wears - all of it at the range's outer foot, none from 7 m up */
     const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -93,6 +105,11 @@ export class SkullValley {
         const Bn = CFG.bone, inTube = (x, y, z) => { const q = boneAt(x, z); return q.sl > Bn.faceS - 0.5 && q.sl < 89 && q.lat < Bn.halfW + 0.7 && y > q.fy - 0.3 && y < q.fy + Bn.height + 1; };
         const crossesT = (p, q, r2) => { for (let u = 0; u <= 8; u++) for (let v = 0; v <= 8 - u; v++) { const fu = u / 8, fv = v / 8, fw = 1 - fu - fv; if (inTube(pos[p * 3] * fw + pos[q * 3] * fu + pos[r2 * 3] * fv, pos[p * 3 + 1] * fw + pos[q * 3 + 1] * fu + pos[r2 * 3 + 1] * fv, pos[p * 3 + 2] * fw + pos[q * 3 + 2] * fu + pos[r2 * 3 + 2] * fv)) return true; } return false; };
         if (!crossesT(a, b, d)) idx.push(a, b, d); if (!crossesT(b, c, d)) idx.push(b, c, d); continue;
+      }
+      if (tunnelDist((x0 + i + 0.5) * G, (z0 + j + 0.5) * G) < S.tunnelHw + G * 1.5) {   /* update 98: no slope of the old cut standing up inside a closed tunnel's bore (the bore has its own floor) */
+        const inBore = (x, y, z) => { if (y < 0.12) return false; for (const [ta, tb] of skullTunnels()) { const ddx = tb[0] - ta[0], ddz = tb[1] - ta[1], LL = Math.hypot(ddx, ddz), rx = x - ta[0], rz = z - ta[1], ss = (rx * ddx + rz * ddz) / LL, uu = (-rx * ddz + rz * ddx) / LL; if (ss > 0.3 && ss < LL - 0.3 && Math.abs(uu) < S.tunnelHw) return true; } return false; };
+        const crossesB = (p, q, r2) => { for (let u = 0; u <= 8; u++) for (let v = 0; v <= 8 - u; v++) { const fu = u / 8, fv = v / 8, fw = 1 - fu - fv; if (inBore(pos[p * 3] * fw + pos[q * 3] * fu + pos[r2 * 3] * fv, pos[p * 3 + 1] * fw + pos[q * 3 + 1] * fu + pos[r2 * 3 + 1] * fv, pos[p * 3 + 2] * fw + pos[q * 3 + 2] * fu + pos[r2 * 3 + 2] * fv)) return true; } return false; };
+        if (!crossesB(a, b, d)) idx.push(a, b, d); if (!crossesB(b, c, d)) idx.push(b, c, d); continue;
       }
       idx.push(a, b, d, b, c, d);
     }
@@ -119,9 +136,9 @@ float svF = grassK * smoothstep(0.3, 0.7, vFo + ((svn - 0.5) * 1.5 + (svVein - 0
 diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * grassRep).rgb, texture2D(floorMap, vec2(vWp.x, -vWp.z) * floorRep).rgb, clamp(vFf, 0.0, 1.0)), svF);`);
       };
       sandMat.customProgramCacheKey = () => "skullblend95b";
-      const m = new THREE.Mesh(geo, sandMat); m.receiveShadow = true; this.g.scene.add(m);
+      const m = new THREE.Mesh(geo, sandMat); m.receiveShadow = true; this.g.scene.add(m); this.groundMat = sandMat;
     } else {
-      const m = new THREE.Mesh(geo, this.darkMat); m.receiveShadow = true; this.g.scene.add(m);
+      const m = new THREE.Mesh(geo, this.darkMat); m.receiveShadow = true; this.g.scene.add(m); this.groundMat = this.darkMat;
     }
     this.groundCells = idx.length / 6;
   }
@@ -147,23 +164,58 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
     return [S.skullCave.x + 60, S.skullCave.z + 60];
   }
   // ---------------- the tunnels through the cliffs: a roof slab and two bone-rock walls over each cut ----------------
+  /* update 98: each tunnel is a CLOSED mountain with a bore through it. It was two hills with a flat slab laid across the gap
+     (no ground on it: you fell through it and climbed out through it again). Now the rock's own shape runs on over the bore -
+     the height the hill would have with no tunnel, never less than a thick roof - and that top is ground you walk over. Inside,
+     an arched vault; at each mouth a face of rock round the arch. The cut below is untouched (the valley's height is the same
+     for everything placed in it). */
   buildTunnels() {
-    const S = K(), w = this.w, scene = this.g.scene;
+    const S = K(), w = this.w, scene = this.g.scene, G = w.hill.G, hw = S.tunnelHw, A = hw, Hv = S.tunnelH + 0.5, Wt = hw + S.tunnelNotch, EX = 2 / 2.6, SEG = 14;
+    const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const archY = (u) => { const q = Math.min(1, Math.abs(u) / A); return Hv * Math.pow(1 - Math.pow(q, 2.6), 1 / 2.6); };
+    const rock = this.darkMat.clone(); rock.side = THREE.DoubleSide; this.tunnelRock = rock; this.tops = [];
     for (const [a, b] of skullTunnels()) {
-      const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-      const rockL = w.mat("t_darkcliff", L / 9, 1, 0x3b3c3e); if (rockL.normalScale) rockL.normalScale.set(0.5, 0.5);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(S.tunnelHw * 2 + 2 * S.tunnelNotch, 4, L - 4), rockL); roof.position.set(mx, S.tunnelH + 2, mz); roof.rotation.y = yaw; scene.add(roof);
+      const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz), ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
+      const at = (s, u) => [a[0] + ux * s + nx * u, a[1] + uz * s + nz * u];
+      // the top: a grid over the cut, s along the bore, u across it
+      const ns = Math.max(2, Math.ceil(L / 1.5)), nu = Math.round(Wt * 2), ds = L / ns, du = 2 * Wt / nu, Hs = new Float32Array((ns + 1) * (nu + 1));
+      const pos = [], uv = [], rk = [], zero = [], idx = [];
+      for (let i = 0; i <= ns; i++) for (let j = 0; j <= nu; j++) {
+        const s = i * ds, u = -Wt + j * du, [x, z] = at(s, u), au = Math.abs(u);
+        const roof = (Hv + 1.6) * (1 - sm(A + 1.5, A + 7, au)), hg = skullGround(x, z, G, w.hill.at), e = sm(Wt - 5, Wt, au), y = Math.max(skullH(x, z, true) * (1 - e) + hg * e, roof, hg) + 0.06;   /* at its sides it meets the valley's ground as drawn (the lattice sits lower than the true rock there) */
+        Hs[i * (nu + 1) + j] = y; pos.push(x, y, z); uv.push(x / 14, -z / 14); rk.push(sm(0.05, 2.6, y)); zero.push(0);
+        if (i && j) { const D = i * (nu + 1) + j, C = D - 1, B = D - (nu + 1), A0 = B - 1; idx.push(A0, B, C, B, D, C); }
+      }
+      { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("rk", new THREE.Float32BufferAttribute(rk, 1)); g.setAttribute("fo", new THREE.Float32BufferAttribute(zero, 1)); g.setAttribute("ff", new THREE.Float32BufferAttribute(zero, 1)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, this.groundMat || this.darkMat); m.receiveShadow = true; scene.add(m); }
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [s, u] of [[0, -Wt], [0, Wt], [L, -Wt], [L, Wt]]) { const [x, z] = at(s, u); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      this.tops.push({ ax: a[0], az: a[1], ux, uz, nx, nz, L, Wt, ns, nu, ds, du, Hs, bb: [x0, x1, z0, z1] });
+      // the vault inside, the arch's own outline swept along the bore
+      const vv = [], vu = [], vi = [], R = SEG + 1, n3 = Math.max(2, Math.ceil(L / 3));
+      for (let i = 0; i <= n3; i++) { const s = -0.3 + (L + 0.6) * i / n3; for (let k = 0; k <= SEG; k++) { const th = Math.PI * k / SEG, c = Math.cos(th), sn = Math.sin(th), u = A * Math.sign(c) * Math.pow(Math.abs(c), EX), y = Hv * Math.pow(sn, EX) - (k === 0 || k === SEG ? 0.3 : 0), [x, z] = at(s, u); vv.push(x, y, z); vu.push(s / 6, k * 1.6 / 6); } if (i) for (let k = 0; k < SEG; k++) { const e = (i - 1) * R + k, g2 = i * R + k; vi.push(e, g2, e + 1, e + 1, g2, g2 + 1); } }
+      // the two mouths: a face of rock from the arch (and the cut's ground beside it) up to the top's edge
+      for (const [send, i] of [[0, 0], [L, ns]]) { const b0 = vv.length / 3; for (let j = 0; j <= nu; j++) { const u = -Wt + j * du, [x, z] = at(send, u), top = Hs[i * (nu + 1) + j], bot = Math.abs(u) < A ? archY(u) : skullGround(x, z, G, w.hill.at) - 0.4; vv.push(x, Math.min(bot, top), z, x, top, z); vu.push(u / 6, bot / 6, u / 6, top / 6); if (j) { const e = b0 + (j - 1) * 2; vi.push(e, e + 2, e + 1, e + 1, e + 2, e + 3); } } }
+      { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(vv, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(vu, 2)); g.setIndex(vi); g.computeVertexNormals(); const m = new THREE.Mesh(g, rock); m.receiveShadow = true; scene.add(m); }
+      { const fv = [], fu = [], fz = [], fi = []; for (let i = 0; i <= ns; i++) for (const u of [-A - 0.4, A + 0.4]) { const [x, z] = at(i * ds, u); fv.push(x, 0.02, z); fu.push(x / 14, -z / 14); fz.push(0); if (i && u > 0) { const e = (i - 1) * 2; fi.push(e, e + 1, e + 2, e + 1, e + 3, e + 2); } }
+        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(fv, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(fu, 2)); for (const nm of ["rk", "fo", "ff"]) g.setAttribute(nm, new THREE.Float32BufferAttribute(fz, 1)); g.setIndex(fi); g.computeVertexNormals(); const m = new THREE.Mesh(g, this.groundMat || this.darkMat); m.receiveShadow = true; scene.add(m); }   /* the bore's own level floor */
+      for (const [s0, i] of [[0.8, 0], [L - 0.8, ns]]) for (let u = A + 1.4; u <= Wt + 0.01; u += 1.4) for (const sd of [1, -1]) { const [x, z] = at(s0, u * sd), j = Math.round((u * sd + Wt) / du), top = Hs[i * (nu + 1) + Math.max(0, Math.min(nu, j))]; w.addBox(x - 0.8, x + 0.8, -1, top - 0.1, z - 0.8, z + 0.8); }   /* the mouths' faces are solid beside the arch: the hollow under the top is shut */
       // update 82: the arch of bone at both mouths (the scan), the rings of the dead thing's spine
       const arch = this.g.assets.glb.sv_bonearch;
       if (arch) { const bb = new THREE.Box3().setFromObject(arch.model), sz = bb.getSize(new THREE.Vector3()), mul = (S.tunnelHw * 2 + 8) / sz.x; for (const [ex, ez, dir] of [[a[0], a[1], -1], [b[0], b[1], 1]]) { const m = arch.model.clone(); m.scale.multiplyScalar(mul); m.position.set(ex + dx / L * dir * 1.5, this.w.groundHeight(ex, ez, 999) - 0.3, ez + dz / L * dir * 1.5); m.rotation.y = yaw + (dir < 0 ? Math.PI : 0); scene.add(m); } }
       const n = Math.ceil(L / 3);
-      for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(1.2, S.tunnelH + 0.2, L + 6), rockL);
-        const [ox, oz] = this.rot(side * (S.tunnelHw + 0.6), 0, yaw); wall.position.set(mx + ox, S.tunnelH / 2, mz + oz); wall.rotation.y = yaw; scene.add(wall);
-        for (let i = 0; i <= n; i++) { const t = i / n, px = a[0] + dx * t + ox, pz = a[1] + dz * t + oz; w.addBox(px - 0.8, px + 0.8, 0, S.tunnelH, pz - 0.8, pz + 0.8); }
-      }
+      for (const side of [-1, 1]) { const [ox, oz] = this.rot(side * (S.tunnelHw + 0.6), 0, yaw); for (let i = 0; i <= n; i++) { const t = i / n, px = a[0] + dx * t + ox, pz = a[1] + dz * t + oz; w.addBox(px - 0.8, px + 0.8, 0, S.tunnelH, pz - 0.8, pz + 0.8); } }
       for (let i = 0; i < 2; i++) { const t = 0.3 + 0.4 * i; const l = new THREE.PointLight(0xd8c8a0, 2.2, 14, 1.8); l.position.set(a[0] + dx * t, S.tunnelH - 1.2, a[1] + dz * t); scene.add(l); }
     }
+  }
+  /* the closed top over a tunnel under (x, z), as its mesh draws it (the same two triangles per cell), or null */
+  tunnelTop(x, z) {
+    for (const T of this.tops || []) {
+      if (x < T.bb[0] || x > T.bb[1] || z < T.bb[2] || z > T.bb[3]) continue;
+      const rx = x - T.ax, rz = z - T.az, s = rx * T.ux + rz * T.uz, u = rx * T.nx + rz * T.nz; if (s < 0 || s > T.L || u < -T.Wt || u > T.Wt) continue;
+      const gi = Math.min(T.ns - 1, Math.floor(s / T.ds)), gj = Math.min(T.nu - 1, Math.floor((u + T.Wt) / T.du)), fs = s / T.ds - gi, fu = (u + T.Wt) / T.du - gj, W = T.nu + 1, H = T.Hs;
+      const hA = H[gi * W + gj], hB = H[gi * W + gj + 1], hC = H[(gi + 1) * W + gj], hD = H[(gi + 1) * W + gj + 1];
+      return fs + fu <= 1 ? hA + (hB - hA) * fu + (hC - hA) * fs : hD + (hC - hD) * (1 - fu) + (hB - hD) * (1 - fs);
+    }
+    return null;
   }
   place(id, x, z, yaw, scaleMul = 1) {
     const a = this.g.assets.glb[id]; if (!a) return null;
@@ -292,8 +344,36 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
   buildDungeon() {
     this.dungeon = new SkullDungeon(this); this.dungeon.cave = new SkullCave(this, this.dungeon); this.dungeon.finishTorches();   /* update 93: the deep under the knight */
     this.eyePos = this.dungeon.eyePos; this.mouthPos = this.dungeon.mouthPos;
+    this.buildMouthSides();
   }
-  floorAt(x, z, y) { return this.dungeon ? this.dungeon.floorAt(x, z, y) : null; }
+  /* update 98: the mouth under the jaw was open on both sides (sky and the valley between the jaw and the rock, and the
+     beasts walked in that way). Dark rock now closes each side from the sand to above the jaw; the way in is between the
+     teeth. Each side is a row of rough boulders of the valley's own rock, with a solid foot. */
+  buildMouthSides() {
+    const SC = K().skullCave, NU = 40, NA = 24;
+    for (const [cx, th, ph] of [[-11.2, -1, 0.7], [12.3, 1, 2.9]]) {
+      const L0 = 3.6, L1 = 21.6, pos = [], uv = [], idx = [];
+      for (let i = 0; i <= NU; i++) {
+        const u = i / NU, lz = L0 + (L1 - L0) * u, f = Math.pow(Math.sin(Math.PI * u), 0.3);
+        const Hh = (12.6 - 3.4 * u) * f, Wd = 2.1 * f;
+        for (let j = 0; j <= NA; j++) {
+          const a = Math.PI * j / NA, ca = Math.cos(a), sa = Math.sin(a);
+          const n = 1 + 0.07 * Math.sin(lz * 1.3 + a * 3.1 + ph) + 0.05 * Math.sin(lz * 3.7 - a * 5.3 + ph * 2) + 0.03 * Math.sin(lz * 7.1 + a * 9.0);
+          const lx = cx + Wd * n * Math.sign(ca) * Math.pow(Math.abs(ca), 0.55), y = -0.4 + Hh * n * Math.pow(sa, 0.45);
+          const [x, z] = skullToWorld(lx, lz); pos.push(x, y, z); uv.push(lz * 0.2 + (lx - cx) * 0.2 * (j > NA / 2 ? -1 : 1), y * 0.2);
+        }
+      }
+      for (let i = 0; i < NU; i++) for (let j = 0; j < NA; j++) { const A = i * (NA + 1) + j, B = A + 1, C = A + NA + 1, D = C + 1; idx.push(A, C, B, B, C, D); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, this.darkMat); this.g.scene.add(m); (this.mouthSides ||= []).push(m);
+      for (let lz = 4.5; lz <= 20.2; lz += 1.4) for (let d = -1.6; d <= 1.6; d += 1.3) { const lx = cx + d; if (th < 0 ? lx > -9.4 : lx < 10.6) continue; const [x, z] = skullToWorld(lx, lz); this.w.addBox(x - 0.8, x + 0.8, -1, 12, z - 0.8, z + 0.8); }
+    }
+  }
+
+
+  floorAt(x, z, y) { const f = this.dungeon ? this.dungeon.floorAt(x, z, y) : null; if (f !== null && f !== undefined) return f; return y < 4 && this.inBore(x, z) ? 0.02 : f; }
+  /* update 98: under a closed tunnel's vault (its level floor overrides the old cut's slopes) */
+  inBore(x, z) { for (const T of this.tops || []) { if (x < T.bb[0] || x > T.bb[1] || z < T.bb[2] || z > T.bb[3]) continue; const rx = x - T.ax, rz = z - T.az, s = rx * T.ux + rz * T.uz, u = rx * T.nx + rz * T.nz; if (s > 0 && s < T.L && Math.abs(u) < K().tunnelHw + 0.4) return true; } return false; }
   inNarrow(x, z) { return !!this.dungeon && this.dungeon.inside(x, z); }   // no hunter sets foot in the dungeon
   // update 91: WHATEVER IS DRAWN AT BODY HEIGHT IS SOLID. The triangles of a placed scan that cross the band from a
   // hand over the ground to head height are sampled onto a grid; every occupied cell becomes a round collider. A rib
@@ -460,7 +540,7 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
     return null;
   }
   updateHolds(dt) {
-    const g = this.g, p = g.player, S = STR.skull, held = g.ui.held && g.ui.held.has("KeyF"), sel = p.inv.selected();
+    const g = this.g, p = g.player, S = STR.skull, held = g.mineHeld(), sel = p.inv.selected();
     const M = this.mining;
     if (M) {
       if (!held || g.menuOpen || !sel || sel.id !== M.pick || Math.hypot(p.pos.x - M.s.x, p.pos.z - M.s.z) > 3.8) this.mining = null;

@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=97";
-import { STR } from "../strings.js?v=97";
-import { Inventory } from "./items.js?v=97";
+import { CFG } from "./config.js?v=98";
+import { STR } from "../strings.js?v=98";
+import { Inventory } from "./items.js?v=98";
 
 export class Player {
   constructor(camera, ctx) {
@@ -450,7 +450,7 @@ export class Player {
     if (id === "bone_whistle") { if (game.skull) game.skull.blowWhistle(); return; }   // update 81
     if (id === "amber" || id === "grey_cloak" || id === "amber_lantern") { game.ui.toast(`${STR.items[id].name}: ${STR.items[id].desc}`); game.audio.sDeny(); return; }   // update 82
     if (id === "collector_box") { if (game.skull) game.skull.openBox(); return; }
-    if (id === "spade" || id === "fossil_pickaxe" || id === "fossil_vein" || id === "bone" || id === "majunga_tooth" || id === "pachy_skull" || id === "amber_amulet" || id.startsWith("fossil_")) { game.ui.toast(`${STR.items[id].name}: ${STR.items[id].desc}`); game.audio.sDeny(); return; }
+    if (id === "spade" || id === "fossil_pickaxe" || id === "fossil_vein" || id === "bone" || id === "majunga_tooth" || id === "pachy_skull" || id === "amber_amulet" || id.startsWith("fossil_")) { if (id === "fossil_pickaxe" && game.pickSwing && game.pickSwing()) return; game.ui.toast(`${STR.items[id].name}: ${STR.items[id].desc}`); game.audio.sDeny(); return; }
     if (id === "death_compass") {
       game.ui.toast(game.lastDeathSpot ? `${STR.compassPoints}…` : STR.compassIdle);
       return;
@@ -533,6 +533,8 @@ export class Player {
     } else if (CFG.cookMap[id]) {
       game.ui.toast(STR.needsCooking);
       game.audio.sDeny();
+    } else if ((id === "pickaxe" || id === "et_pickaxe" || id === "fossil_pickaxe") && game.pickSwing && game.pickSwing()) {
+      // update 98: the click starts the mining in front of you; keep the button (or F) held
     } else {
       game.ui.toast(STR.noEffect);
       game.audio.sDeny();

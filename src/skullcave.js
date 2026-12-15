@@ -11,13 +11,13 @@
 // sampled once on a grid (floor and roof heights too); the walls are the field's zero line, traced cell by cell, and every
 // stretch of wall gets its colliders. floorAt reads the same grid, so what is drawn is what you stand on.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=97";
-import { STR } from "../strings.js?v=97";
-import { skullToLocal, skullToWorld } from "./skull_shape.js?v=97";
-import { pickWeighted } from "./rng.js?v=97";
-import { mergeAt } from "./bones.js?v=97";
-import { riggedCreature, driveCreature, ClipAnimator } from "./skeletal.js?v=97";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=97";
+import { CFG } from "./config.js?v=98";
+import { STR } from "../strings.js?v=98";
+import { skullToLocal, skullToWorld } from "./skull_shape.js?v=98";
+import { pickWeighted } from "./rng.js?v=98";
+import { mergeAt } from "./bones.js?v=98";
+import { riggedCreature, driveCreature, ClipAnimator } from "./skeletal.js?v=98";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=98";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const V = () => CFG.skull.cave;
@@ -268,12 +268,13 @@ export class SkullCave {
   interact(consider, p) {
     if (p.pos.y > -2) return; const g = this.g, S = STR.cave, sel = p.inv.selected(), food = sel && VEG(sel.id) ? sel.id : null;
     for (const pl of this.plants) { if (!pl.left || Math.hypot(p.pos.x - pl.x, p.pos.z - pl.z) > 2.8) continue; consider(pl.x, pl.z, pl.y, `${S.pick} [${STR.interact}]`, () => { if (!p.inv.add("pinanga", 1)) { g.ui.toast(STR.inventoryFull); g.audio.sDeny(); return; } pl.left = false; pl.fruit.visible = false; g.audio.sPickup(); g.ui.renderHotbar(p.inv); g.ui.toast(S.picked); }); }
-    /* update 95: you feed one from in front of it. It is 7 m long and its place is the middle of its body, so the prompt (2.6 m) only reached it from INSIDE the animal. The prompt's point now lies a step from YOU toward it, for as far as its head can be from its middle. */
+    /* update 98: a hint (nothing it eats in your hand, or fed today) never hides a real action in reach - the campfire between you and it
+       stays a campfire. update 95: you feed one from in front of it. It is 7 m long and its place is the middle of its body, so the prompt (2.6 m) only reached it from INSIDE the animal. The prompt's point now lies a step from YOU toward it, for as far as its head can be from its middle. */
     for (const k of this.koros) { const kd = Math.hypot(p.pos.x - k.pos.x, p.pos.z - k.pos.z); if (kd > V().koro.feedR || Math.abs(p.pos.y - k.pos.y) > 2.4) continue;
       const kr = Math.min(kd, 0.9 + kd * 0.12), kx = p.pos.x + (k.pos.x - p.pos.x) / (kd || 1) * kr, kz = p.pos.z + (k.pos.z - p.pos.z) / (kd || 1) * kr;
-      if (k.rico) consider(kx, kz, p.pos.y, food ? `${S.feedRico} [${STR.interact}]` : S.ricoHint, () => { if (!food) { g.ui.toast(S.ricoHint); return; } this.rideMenu(food); });
-      else if (k.fedDay === g.dayNum) consider(kx, kz, p.pos.y, S.koroFull, () => g.ui.toast(S.koroFull));
-      else consider(kx, kz, p.pos.y, food ? `${S.feedKoro} [${STR.interact}]` : S.koroHint, () => { if (!food) { g.ui.toast(S.koroHint); return; } this.feed(k, food); }); }
+      if (k.rico) consider(kx, kz, p.pos.y, food ? `${S.feedRico} [${STR.interact}]` : S.ricoHint, () => { if (!food) { g.ui.toast(S.ricoHint); return; } this.rideMenu(food); }, undefined, food ? 0 : 3);
+      else if (k.fedDay === g.dayNum) consider(kx, kz, p.pos.y, S.koroFull, () => g.ui.toast(S.koroFull), undefined, 3);
+      else consider(kx, kz, p.pos.y, food ? `${S.feedKoro} [${STR.interact}]` : S.koroHint, () => { if (!food) { g.ui.toast(S.koroHint); return; } this.feed(k, food); }, undefined, food ? 0 : 3); }
     /* she is 7 m tall: you speak to her from where you stand, not from her ankle (the prompt pass reaches 2.6 m) */
     const R = this.ricanda, rd = R ? Math.hypot(p.pos.x - R.x, p.pos.z - R.z) : 99; if (R && rd < 7.5) consider(p.pos.x + (R.x - p.pos.x) / (rd || 1) * 1.5, p.pos.z + (R.z - p.pos.z) / (rd || 1) * 1.5, p.pos.y, `${STR.bone.talk.replace("%n", S.ricName)} [${STR.interact}]`, () => this.talkRicanda());
   }

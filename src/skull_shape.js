@@ -2,7 +2,7 @@
 // (who may cross the line), map.js and skull.js (the valley itself). Nothing here imports the world, so nothing cycles.
 // The valley is a wasteland of rock: the cliff ridge along the user's red line, a mountain wall along the map's edge,
 // the drawn ridges, and a seeded field of rocky hills between them, with tunnels bored through the biggest.
-import { CFG } from "./config.js?v=97";
+import { CFG } from "./config.js?v=98";
 
 // update 85: the first 60 m of the Bone Mentor's tunnel lie in the wall's rising foot. Where the rock's surface would cut
 // through the tube (lower than its roof) it is pushed a metre under the tube's floor instead - inside the skull mouth that
@@ -59,7 +59,45 @@ export function segDist(x, z, ax, az, bx, bz) {
   const u = clamp01(((x - ax) * dx + (z - az) * dz) / L2);
   return Math.hypot(x - (ax + dx * u), z - (az + dz * u));
 }
-export function skullInside(x, z) { return CFG.skull ? pointInPoly(CFG.skull.poly, x, z) : false; }
+/* update 98 (prompt: "not one mountain wall ... just make it into different mountains"; the valley should run on to the map's edge
+   like the desert, not stop at a straight wall with a straight strip of forest grass behind it). The wall along the map's east and
+   south edges becomes a chain of separate mountains with open ground between them; the stretch over the Bone Mentor's tunnel stays
+   the long range it was. The valley's sand runs on to the map's edge, with a few smaller mountains of its own out there.
+   EDGE98 is OFF while the world and the valley are laid out - every seeded placement asks the shape it was rolled against, so
+   nothing is placed anywhere else - and the ground meshes are drawn with it on. main.js turns it on before the fresh world is
+   read for the save; skull.js then sets what lay on rock that is gone down on the ground below it (same x and z). */
+let EDGE98 = false; const CELL98 = new Map();
+export function setSkullEdge(v) { EDGE98 = !!v; CELL98.clear(); NODEC = null; }
+export function skullEdgeOn() { return EDGE98; }
+const EXT98 = [[1345, 200], [1480, 100], [1480, 1480], [300, 1480], [297, 1400], [293, 1345], [1345, 1345]];
+const KEEP98 = [470, 1060];   // metres along the east line (from z = 200) where the wall stays the long range over the Bone Mentor's tunnel
+export function inSkullExt(x, z) { return pointInPoly(EXT98, x, z); }
+// the drawn shape, whatever the flag: what a mesh is built from (never a placement)
+export function skullDrawn(fn) { const was = EDGE98; EDGE98 = true; try { return fn(); } finally { EDGE98 = was; } }
+let MT98 = null;
+function edgePeaks() {
+  if (MT98) return MT98;
+  const S = CFG.skull, P = S.poly, E = S.edgeN; let sd = 98057; const rng = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const out = [];
+  for (const i of [E, E + 1]) {
+    const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, nx = uz, nz = -ux;   // n: out, toward the map's edge
+    let ra = 40 + rng() * 32, al = i === E ? 30 + rng() * 30 : 60 + rng() * 30;
+    while (al < L + 20) {
+      const rw = 46 + rng() * 30, lat = rw - 78 + rng() * (60 - (rw - 78)), H = 36 + rng() * 30, tw = (rng() - 0.5) * 0.7;
+      if (!(i === E && al > KEEP98[0] - 70 && al < KEEP98[1] + 40)) out.push([a[0] + ux * al + nx * lat, a[1] + uz * al + nz * lat, ra, rw, H, Math.atan2(uz, ux) + tw]);
+      const ra2 = 40 + rng() * 32; al += ra + ra2 + 16 + rng() * 48; ra = ra2;
+      if (i === E && al > KEEP98[0] - 70 && al < KEEP98[1] + 40) al = KEEP98[1] + 40 + ra;
+    }
+  }
+  for (let k = 0, n = 0; k < 400 && n < 7; k++) {   // smaller mountains further out on the new ground
+    const east = rng() < 0.5, x = east ? 1400 + rng() * 60 : 380 + rng() * 1000, z = east ? 260 + rng() * 1150 : 1400 + rng() * 60;
+    const r = 22 + rng() * 18, H = 16 + rng() * 18, an = rng() * 6.28;
+    if (!pointInPoly(EXT98, x, z) || out.some((o) => Math.hypot(o[0] - x, o[1] - z) < Math.max(o[2], o[3]) + r + 12)) continue;
+    out.push([x, z, r * 1.3, r, H, an]); n++;
+  }
+  return (MT98 = out);
+}
+export function skullInside(x, z) { return CFG.skull ? pointInPoly(CFG.skull.poly, x, z) || (EDGE98 && pointInPoly(EXT98, x, z)) : false; }
 let B = null;
 export function skullBounds() {
   if (B) return B;
@@ -118,9 +156,9 @@ export function tunnelDist(x, z) {
   return best;
 }
 // the heightfield
-export function skullH(x, z) {
+export function skullH(x, z, uncut = false) {   /* update 98: uncut = the rock as if no tunnel were bored (the tunnels' closed tops) */
   const S = CFG.skull; if (!S) return 0;
-  const b = skullBounds(); if (x !== x || z !== z || x < b.x0 - (S.westPad || 80) || x > b.x1 + 80 || z < b.z0 - 80 || z > b.z1 + (S.southPad || 80)) return 0;
+  const b = skullBounds(); if (x !== x || z !== z || x < b.x0 - (S.westPad || 80) || x > b.x1 + (EDGE98 ? 180 : 80) || z < b.z0 - (EDGE98 ? 140 : 80) || z > b.z1 + (EDGE98 ? 180 : (S.southPad || 80))) return 0;
   let h = 0;
   const jag = 0.82 + 0.18 * Math.sin(x * 0.11 + 1.3) * Math.cos(z * 0.09) + 0.07 * Math.sin((x - z) * 0.2);
   const ridge = (ax, az, bx, bz, H, W) => {
@@ -142,21 +180,36 @@ export function skullH(x, z) {
     h = Math.max(h, H * jag * smooth((1 - d) / 0.7));
   }
   if (h > 0) h *= skullFlat(x, z);
+  /* update 98: ground levelled under a big bone that lay balanced on a hilltop with its ends in the air (the giant skeleton).
+     Only the height here - the hills are seeded as before, so nothing else in the valley changes. */
+  if (h > 0 && S.boneFlats) for (const [fx, fz, r, w] of S.boneFlats) { const d = Math.hypot(x - fx, z - fz); if (d < r + w) h *= smooth((d - r) / w); }
   // the mountain wall along the map's edge (the valley's south and east sides), never levelled
-  if (S.edgeWall) { for (let i = S.edgeN; i < S.edgeN + 2; i++) { const d = segDist(x, z, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (d < S.edgeWall.w) h = Math.max(h, S.edgeWall.h * (0.85 + 0.15 * jag) * smooth((1 - d / S.edgeWall.w) / 0.6)); } }
+  if (S.edgeWall) { for (let i = S.edgeN; i < S.edgeN + 2; i++) { const d = segDist(x, z, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (d < S.edgeWall.w) {
+    let k = 1; if (EDGE98) { if (i !== S.edgeN) continue; const al = ((x - P[i][0]) * (P[i + 1][0] - P[i][0]) + (z - P[i][1]) * (P[i + 1][1] - P[i][1])) / Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); k = smooth((al - KEEP98[0] + 80) / 80) * smooth((KEEP98[1] + 80 - al) / 80); if (k <= 0) continue; }   /* update 98: only the Bone Mentor's stretch stays a wall */
+    h = Math.max(h, k * S.edgeWall.h * (0.85 + 0.15 * jag) * smooth((1 - d / S.edgeWall.w) / 0.6)); } } }
+  if (EDGE98 && (x > 1190 || z > 1190)) {   /* update 98: the separate mountains, the red line's cliff run on to the map's edge, the new ground's own mountains */
+    ridge(P[S.edgeN][0], P[S.edgeN][1], 1480, 100, S.edgeRidge.h, S.edgeRidge.w);
+    for (const [cx, cz, ra, rw, H, an] of edgePeaks()) { const dx = x - cx, dz = z - cz, R = Math.max(ra, rw); if (dx > R || dx < -R || dz > R || dz < -R) continue; const c = Math.cos(an), s = Math.sin(an), u = dx * c + dz * s, v = -dx * s + dz * c, d = Math.hypot(u / ra, v / rw); if (d < 1) { const f = 1 - d; h = Math.max(h, H * (0.78 + 0.22 * jag) * Math.pow(f, 1.25) * smooth(f / 0.2) * (1 + 0.16 * Math.sin(u * 0.19 + an * 3) * Math.cos(v * 0.23 - an))); } }   /* a peak, not a dome: steep to a point, broken by crags */
+  }
   // update 91: the range runs on west of the river, lower and lower, into the dunes
   if (S.westRange) { const R = S.westRange, W = westLens(R); let acc = 0; for (let i = 0; i + 1 < R.pts.length; i++) { const [ax, az] = R.pts[i], [bx, bz] = R.pts[i + 1], dx = bx - ax, dz = bz - az, u = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)), d = Math.hypot(x - (ax + dx * u), z - (az + dz * u)), t = (acc + u * W.lens[i]) / W.L, Hh = R.h * Math.pow(1 - t, R.pow), Ww = R.w0 + (R.w1 - R.w0) * t; if (d < Ww && Hh > 0.3) h = Math.max(h, Hh * jag * smooth((1 - d / Ww) / 0.55)); acc += W.lens[i]; } }
   // update 91: the river's gorge through the range
   if (S.gorge && h > 0) { let dg = 1e9, west = false; const Gp = S.gorge.pts; for (let i = 0; i + 1 < Gp.length; i++) { const d = segDist(x, z, Gp[i][0], Gp[i][1], Gp[i + 1][0], Gp[i + 1][1]); if (d < dg) { dg = d; const dx = Gp[i + 1][0] - Gp[i][0], dz = Gp[i + 1][1] - Gp[i][1], u = ((x - Gp[i][0]) * dx + (z - Gp[i][1]) * dz) / (dx * dx + dz * dz || 1); west = !(i === 0 && u < 0) && dx * (z - Gp[i][1]) - dz * (x - Gp[i][0]) > 0; } }
     if (dg < S.gorge.hw || (S.gorge.westClear && west)) h = 0; else if (dg < S.gorge.hw + S.gorge.notch) h *= smooth((dg - S.gorge.hw) / S.gorge.notch); }   /* update 92: west of the river's line (the desert's bank) there is no rock at all */
   if (S.dungeon && h > 0) h = dungeonCut(x, z, h);   /* update 91: the Great Skull's mouth and the rooms behind it */
-  if (h > 0) { const td = tunnelDist(x, z); if (td < S.tunnelHw) return 0; if (td < S.tunnelHw + S.tunnelNotch) h *= smooth((td - S.tunnelHw) / S.tunnelNotch); }   // the tunnels are cut through the rock, the cut's sides notched
+  if (h > 0 && !uncut) { const td = tunnelDist(x, z); if (td < S.tunnelHw) return 0; if (td < S.tunnelHw + S.tunnelNotch) h *= smooth((td - S.tunnelHw) / S.tunnelNotch); }   // the tunnels are cut through the rock, the cut's sides notched
   h = boneMouthCut(x, z, h);   /* update 85 */
   return h;
 }
 // a hill-grid cell (ix, iz, grid G) that belongs to the valley: its centre inside the poly, or the cliff rising at any corner
 export function skullCell(ix, iz, G) {
   if (!CFG.skull) return false;
+  if (EDGE98) {   /* update 98: the cells of the drawn valley: its old cells (the forest's ground was cut under them) and the new ground's; asked every frame, so kept */
+    const key = ix * 65536 + iz; let r = CELL98.get(key); if (r !== undefined) return r;
+    EDGE98 = false; r = skullCell(ix, iz, G); EDGE98 = true;
+    if (!r) { const cx = (ix + 0.5) * G, cz = (iz + 0.5) * G, b = skullBounds(); r = !(cx < b.x0 - (CFG.skull.westPad || 80) || cx > b.x1 + 155 || cz < b.z0 - 140 || cz > b.z1 + 155) && (skullInside(cx, cz) || skullH(cx, cz) > 0 || skullH(ix * G, iz * G) > 0 || skullH((ix + 1) * G, iz * G) > 0 || skullH(ix * G, (iz + 1) * G) > 0 || skullH((ix + 1) * G, (iz + 1) * G) > 0); }
+    CELL98.set(key, r); return r;
+  }
   const cx = (ix + 0.5) * G, cz = (iz + 0.5) * G, b = skullBounds();
   if (cx < b.x0 - (CFG.skull.westPad || 80) || cx > b.x1 + 80 || cz < b.z0 - 80 || cz > b.z1 + (CFG.skull.southPad || 80)) return false;
   if (skullInside(cx, cz)) return true;
@@ -165,9 +218,20 @@ export function skullCell(ix, iz, G) {
 
 // the node height of the valley mesh (skull.js builds its triangles from exactly this): the cliff where it rises, the
 // forest's own hill height elsewhere (the river dip, the level sand)
-export function skullNode(ix, iz, G, hillAt) {
+function nodeRaw(ix, iz, G, hillAt) {
   const x = ix * G, z = iz * G, sh = skullH(x, z), hh = hillAt ? hillAt(ix, iz) : 0;
   return sh > 0 ? Math.max(sh, hh) : hh;
+}
+/* update 98: once the valley's shape is final (EDGE98 on) its lattice never changes, and the ground under every creature asks four
+   nodes a call: each node is worked out once and kept */
+let NODEC = null;
+export function skullNode(ix, iz, G, hillAt) {
+  if (EDGE98 && hillAt) {
+    if (!NODEC || NODEC.fn !== hillAt || NODEC.G !== G) NODEC = { fn: hillAt, G, i0: Math.floor(-400 / G), n: Math.ceil(2000 / G), arr: null };
+    const i = ix - NODEC.i0, j = iz - NODEC.i0, n = NODEC.n;
+    if (i >= 0 && j >= 0 && i < n && j < n) { const arr = NODEC.arr || (NODEC.arr = new Float32Array(n * n).fill(NaN)), k = j * n + i; let v = arr[k]; if (v !== v) v = arr[k] = nodeRaw(ix, iz, G, hillAt); return v; }
+  }
+  return nodeRaw(ix, iz, G, hillAt);
 }
 // the height of the drawn surface at (x, z): the same two triangles per cell as the mesh (a,b,d / b,c,d)
 export function skullGround(x, z, G, hillAt) {

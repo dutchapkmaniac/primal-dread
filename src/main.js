@@ -1,29 +1,29 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=97";
-import { SaveSystem } from "./save.js?v=97";
-import { STR } from "../strings.js?v=97";
+import { CFG, ASSET_V } from "./config.js?v=98";
+import { SaveSystem } from "./save.js?v=98";
+import { STR } from "../strings.js?v=98";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=97";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=97";
-import { Forest } from "./forest.js?v=97";   // update 69
-import { Potions } from "./potions.js?v=97";   // update 73
-import { Volcano } from "./volcano.js?v=97";   // update 74
-import { HiddenForest } from "./hidden.js?v=97";
-import { SkullValley } from "./skull.js?v=97";   // update 81
-import { BoneTunnel } from "./bonetunnel.js?v=97";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=97";
-import { AudioMan } from "./audio.js?v=97";
-import { UI } from "./ui.js?v=97";
-import { World } from "./world.js?v=97";
-import { Player } from "./player.js?v=97";
-import { Creature, ItemDrop } from "./entities.js?v=97";
-import { GameMap } from "./map.js?v=97";
-import { FarmGame } from "./farmgame.js?v=97";
-import { ElisiaSystem } from "./elisia.js?v=97";   // update 35
-import { DesertSystem } from "./desert.js?v=97";
-import { PortalSystem } from "./portals.js?v=97";
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=97";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=98";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=98";
+import { Forest } from "./forest.js?v=98";   // update 69
+import { Potions } from "./potions.js?v=98";   // update 73
+import { Volcano } from "./volcano.js?v=98";   // update 74
+import { HiddenForest } from "./hidden.js?v=98";
+import { SkullValley } from "./skull.js?v=98";   // update 81
+import { BoneTunnel } from "./bonetunnel.js?v=98";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=98";
+import { AudioMan } from "./audio.js?v=98";
+import { UI } from "./ui.js?v=98";
+import { World } from "./world.js?v=98";
+import { Player } from "./player.js?v=98";
+import { Creature, ItemDrop } from "./entities.js?v=98";
+import { GameMap } from "./map.js?v=98";
+import { FarmGame } from "./farmgame.js?v=98";
+import { ElisiaSystem } from "./elisia.js?v=98";   // update 35
+import { DesertSystem } from "./desert.js?v=98";
+import { PortalSystem } from "./portals.js?v=98";
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=98";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -65,6 +65,9 @@ const VERB_MAP = [
   [STR.cratePrompt, STR.mobOpen], [STR.dirkChestTitle, STR.mobOpen], [STR.ducoGive, STR.mobGive],
   [STR.farmSitDown, STR.mobSit],
 ];
+// update 98: which skill each learning scroll teaches (used by the hint, the reading and the Book of Scrolls)
+const SCROLL_SKILL = { scroll_spear: "spear", scroll_arrows: "arrows", scroll_silver_arrows: "silver_arrows",
+  scroll_pestle: "pestle", scroll_climb: "treeClimb", scroll_crossbow_use: "crossbowUse", scroll_yogurt: "yogurt" };
 const verbFor = (label) => {
   for (const [pre, verb] of VERB_MAP) if (pre && label.startsWith(pre)) return verb;
   return STR.mobUse;
@@ -468,6 +471,16 @@ class Game {
         this.creatures.push(new Creature(kind, this.assets.glb[kind], x, z, ctx));
       }
     }
+    /* update 98: half as many again of each, each set where the desert is emptiest of hunters (its own seed - the game's
+       random sequence, and so everything placed after this, stays as it was) */
+    for (const kind of ["remotus", "altai"]) {
+      const taken = this.creatures.filter((c) => c.type === "remotus" || c.type === "altai").map((c) => [c.pos.x, c.pos.z]);
+      const keep = ctx.rng; ctx.rng = mulberry32(((CFG[kind].extraSeed || 1) ^ 0x5a98) >>> 0);   /* a creature rolls dice when it is made: these use their own, so the farm's animals after them stand where they stood */
+      for (const [x, z] of this.world.desert.spreadSpawns(kind, CFG[kind].extra || 0, mulberry32(CFG[kind].extraSeed || 1), taken)) {
+        this.creatures.push(new Creature(kind, this.assets.glb[kind], x, z, ctx));
+      }
+      ctx.rng = keep;
+    }
     const [hx, hz] = CFG.world.hutPos;
     for (let i = 0; i < CFG.chicken.count; i++) {
       const P = CFG.pen;
@@ -657,7 +670,7 @@ class Game {
       if (slot.id === "climbing_anchor") return `${name}: ${STR.hintAnchor}`;
       if (slot.id === "silver_bar") return `${name}: ${STR.hintSilverBar}`;
       if (slot.id === "branch") return `${useKey} light a campfire — needs a tinderbox`;
-      if (slot.id === "pickaxe" || slot.id === "et_pickaxe") return `${useKey} hold at an emerald vein in the mine`;   // update 63
+      if (slot.id === "pickaxe" || slot.id === "et_pickaxe") return `hold F (or ${useKey}) at silver ore, an emerald vein or a stone to mine it`;   // update 98: the hint named only the emerald vein, and only the mouse
       if (slot.id === "fishing_rod") return `${useKey} cast — at the lake shore`;
       if (slot.id === "rope") return `${name}: craft a fishing rod at the crafting table`;
       if (slot.id === "tinderbox") return `${name}: lights campfires, torches and the beacon`;
@@ -680,7 +693,7 @@ class Game {
         : `${name}: you must LEARN to use it first`;
       if (slot.id === "arrow" || slot.id === "silver_arrow") return `hold ${useKey} — load into your crossbow`;
       if (slot.id === "pestle") return `${useKey} crush mushrooms, shells and horns - or a silver dagger`;   // update 73: no scroll for the herbs
-      if (slot.id.startsWith("scroll_")) return `${useKey} read — learn this skill`;
+      if (slot.id.startsWith("scroll_")) { const T = STR.scrollTeach[SCROLL_SKILL[slot.id]]; return `${useKey} read — learn this skill${T ? ": " + T.what : ""}`; }   // update 98: say what it teaches
       if (slot.id === "vial_water") return `${useKey} mix a potion — ${name}`;   // update 73
       if (slot.id === "vial") return `${name}: ${STR.brew.vialHint}`;
       if (slot.id.startsWith("potion_")) return `${useKey} drink — ${name}`;
@@ -708,6 +721,7 @@ class Game {
     if (this.dev) document.getElementById("dev").style.display = "block";
 
     /* update 96: the save - the fresh world is read ONCE here, before anything is played */
+    if (this.skull && this.skull.applyEdge98) this.skull.applyEdge98();   /* update 98: Skull Valley's edge: separate mountains, on to the map's edge (after every placement, before the save reads the world) */
     this.save = new SaveSystem(this); this.save.index();
     this.ui.saveApi = {
       info: () => SaveSystem.info(), fault: () => this.save.fault, cont: () => this.loadSave(), saveNow: () => this.save.now(), download: () => this.save.download(),
@@ -826,6 +840,13 @@ class Game {
         this.carriedEgg = false; this.droppedEgg = null;
         const hid = this.world.nestEggs.find((m) => !m.visible); if (hid) { hid.visible = true; hid.userData.hideT = undefined; }
       }
+    } catch (e) { /* the rest of the save stands */ }
+    /* update 98: the Hidden Forest. The save wrote its "on" flag and its night level straight back, so its own change of look
+       never ran (no lanterns, the day's materials) and its flowers and moonstones (made when the night begins, not saved)
+       were missing. Its night is set up again the way it begins, then its look is laid on fresh. */
+    try {
+      const hf = this.hidden;
+      if (hf) { if (hf.active) hf.spawnPickups(); hf.pending = null; hf.k = -1; hf.updateLook(hf.active ? 1 : 0, true); }
     } catch (e) { /* the rest of the save stands */ }
     this.ui.renderHotbar(p.inv);
     return n > 0;
@@ -1683,15 +1704,13 @@ class Game {
 
   // a scroll teaches ONCE, then crumbles (all per-run — see the constructor)
   useScroll(id) {
-    const SKILL = { scroll_spear: "spear", scroll_arrows: "arrows", scroll_silver_arrows: "silver_arrows",
-      scroll_pestle: "pestle", scroll_climb: "treeClimb", scroll_crossbow_use: "crossbowUse",
-      scroll_yogurt: "yogurt" };
-    const skill = SKILL[id];
+    const skill = SCROLL_SKILL[id];
     if (!skill) return;
     this.player.inv.consumeSelected();
     this.learned.add(skill);
     this.audio.sPickup();
-    this.ui.toast(STR.scrollLearned);
+    const T = STR.scrollTeach[skill];   // update 98: the message says what you can do now
+    this.ui.toast(T ? STR.scrollLearnedWhat.replace("%n", T.name).replace("%w", T.what) : STR.scrollLearned);
     this.ui.renderHotbar(this.player.inv);
   }
 
@@ -2046,7 +2065,7 @@ class Game {
         const sq = CFG.world.square - 5;
         x = Math.max(-sq, Math.min(sq, x));
         z = Math.max(-sq, Math.min(sq, z));
-      } while ((this.world.inFarm(x, z) || (this.city && this.city.inZone(x, z))) && ++tries < 16);   // update 29: never born inside the farm; update 42: nor in Eternius
+      } while ((this.world.inFarm(x, z) || (this.city && this.city.inZone(x, z)) || this.world.isSafe(x, z, this.world.groundHeight(x, z, 50))) && ++tries < 16);   // update 98: nor in any safe zone   // update 29: never born inside the farm; update 42: nor in Eternius
       this.wolves.push(new Creature("werewolf", this.assets.glb.werewolf, x, z, this.ctx));
     }
     for (const w of this.wolves) if (w.dead && w.respawnT > 1e8 && !w.raider) w.respawn();
@@ -2166,6 +2185,13 @@ class Game {
   }
 
   // ---- the campers' dialogues: lore, tips, and the Timo rescue ----
+  /* update 98: the great book lists every scroll you have studied - and nothing about the ones you have not */
+  openScrollBook() {
+    const B = STR.scrollBook, got = Object.keys(STR.scrollTeach).filter((k) => this.learned.has(k));
+    const lines = got.length ? [B.intro, ...got.map((k) => `<b>${STR.scrollTeach[k].name}</b> — ${STR.scrollTeach[k].what}`)] : [B.empty];
+    this.audio.sPickup();
+    this.npcPanel(B.title, lines);
+  }
   npcPanel(title, lines, buttons = []) {
     const body = lines.map((l) => `<p style="text-align:left">${l}</p>`).join("");
     const btns = buttons.map(([id, label]) =>
@@ -2459,12 +2485,18 @@ class Game {
   updateInteract(input) {
     const p = this.player;
     const R = CFG.player.interactR;
-    let best = null, bd = R;
-    const consider = (x, z, y, label, fn, alt) => {   // update 63: alt - the prompt's second action, on R
+    let best = null, bd = 1e9;
+    /* update 98: of everything within reach, the thing you LOOK at wins - a spot straight ahead counts as it is, one off to the side
+       or behind you as up to 1.8 m further away. "extra" pushes a mere hint (a Koreanosaurus that cannot eat what you hold) behind
+       every real action in reach. */
+    const lfx = -Math.sin(p.yaw), lfz = -Math.cos(p.yaw);
+    const consider = (x, z, y, label, fn, alt, extra = 0) => {   // update 63: alt - the prompt's second action, on R
       const dy = Math.abs((y ?? p.pos.y) - p.pos.y);
       if (dy > 2.4) return;
-      const d = Math.hypot(x - p.pos.x, z - p.pos.z);
-      if (d < bd) { bd = d; best = { label, fn, alt }; }
+      const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d >= R) return;
+      const look = d < 0.35 ? 1 : (dx * lfx + dz * lfz) / d, score = d + (1 - look) * 0.9 + extra;
+      if (score < bd) { bd = score; best = { label, fn, alt }; }
     };
     // egg gathering is rate-limited: 5 per minute, silently (no UI text)
     const now = this.time;
@@ -2492,6 +2524,9 @@ class Game {
         this.ui.renderHotbar(p.inv);
       });
     }
+    // update 98: the Book of Scrolls in the temple cellar
+    const SB = this.world.scrollBook;
+    if (SB) consider(SB.x, SB.z, SB.y, `${STR.scrollBook.prompt} [${STR.interact}]`, () => this.openScrollBook());
     for (const c of this.world.chests) {
       if (c.opened) continue;
       consider(c.x, c.z, c.y || 0, `${STR.openChest} [${STR.interact}]`, () => this.openChest(c));
@@ -2799,6 +2834,8 @@ class Game {
     if (this.hidden) this.hidden.interact(consider, p);   // update 75: the Monial, the night's pickings, the beds
     if (this.skull) this.skull.interact(consider, p);   // update 81: Hendrik, the dens, the stones, the mounds, the climb
     if (this.bone) this.bone.interact(consider, p);   // update 82: the prisoners, the amber, the great chest
+    this._lastBest = best;   // update 98: pickSwing reads it
+    if (this._probe) return;
     this.ui.prompt(this.cooking ? STR.cooking : best ? best.label : this.compassLine());
     // touch devices mirror the prompt as a circular ONE-word button
     // (OPEN / SLEEP / COOK / TALK...) — visible only while in reach
@@ -2810,6 +2847,14 @@ class Game {
     if (input.steal) { input.steal = false; if (best && best.alt && !this.cooking) best.alt(); }   // update 63: R - stealing from a stall
   }
 
+  /* update 98: mining is held with F OR with the left mouse button (the pickaxe's hint pointed at the mouse, and a click said
+     "Not edible"). A click with a pick in hand starts the mining prompt in front of you, if there is one. */
+  mineHeld() { const u = this.ui; return !!((u.held && u.held.has("KeyF")) || (u.input && u.input.useHeld)); }
+  pickSwing() {
+    this._probe = true; try { this.updateInteract({ interact: false, steal: false }); } finally { this._probe = false; }
+    const b = this._lastBest; if (b && /^Mine\b/.test(b.label)) { b.fn(); return true; }
+    return false;
+  }
   // the compass of death: while selected, the HUD whispers bearing + distance
   compassLine() {
     const sel = this.player.inv.selected();
@@ -2849,29 +2894,16 @@ class Game {
       if (inDes && this.lootRng() < ET.statuetteChance) gained.push(["gold_statuette", 1]);
     }
     // the silver dagger: a genuine 1-in-128 find
-    if (this.lootRng() < CFG.silverChestChance && !this.player.inv.has("silver_dagger")) {
-      gained.push(["silver_dagger", 1]);
-      this.ui.toast(STR.daggerFound);
-    }
+    if (this.lootRng() < CFG.silverChestChance && !this.player.inv.has("silver_dagger")) gained.push(["silver_dagger", 1, STR.daggerFound]);
     // the axe: a 1-in-64 stroke of lumberjack's luck
-    if (this.lootRng() < CFG.axeChestChance && !this.player.inv.has("axe")) {
-      gained.push(["axe", 1]);
-      this.ui.toast(STR.axeFound);
-    }
+    if (this.lootRng() < CFG.axeChestChance && !this.player.inv.has("axe")) gained.push(["axe", 1, STR.axeFound]);
     // update 27: the crossbow (1/256), arrow bundles (1/32), the pestle (1/32)
-    if (this.lootRng() < CFG.crossbow.chestChance && !this.player.inv.has("crossbow")) {
-      gained.push(["crossbow", 1]);
-      this.ui.toast(STR.crossbowFound);
-    }
+    if (this.lootRng() < CFG.crossbow.chestChance && !this.player.inv.has("crossbow")) gained.push(["crossbow", 1, STR.crossbowFound]);
     if (this.lootRng() < CFG.crossbow.arrowsChestChance) gained.push(["arrow", CFG.crossbow.arrowsPer]);
     if (this.lootRng() < CFG.pestleChestChance && !this.player.inv.has("pestle")) gained.push(["pestle", 1]);
     // learning scrolls: each exists ONCE per run — once found, never again
     for (const [sid, chance] of Object.entries(CFG.scrollChest)) {
-      if (!this.scrollFound[sid] && this.lootRng() < chance) {
-        this.scrollFound[sid] = true;
-        gained.push([sid, 1]);
-        this.ui.toast(STR.scrollFound);
-      }
+      if (!this.scrollFound[sid] && this.lootRng() < chance) gained.push([sid, 1, STR.scrollFound, true]);
     }
     if (c.treasure) {
       // the bar's TREASURE chest: three rolls, no snakes, no mercy needed
@@ -2891,6 +2923,13 @@ class Game {
     }
     if (this.lootRng() < CFG.volcano.glovesChest) gained.push(["leather_gloves", 1]);   // update 74
     if (this.potions) this.potions.chestLoot(gained, c);   // update 73: herbs, vials and the common potions
+    /* update 98: never more than CFG.chestMaxSlots kinds out of one chest (ten arrows are one kind). The rare finds come first in
+       the list, so they are the ones kept; a scroll that does not make the cut stays in the world for a later chest. */
+    const kinds = [];
+    for (const gx of gained) { const k = kinds.find((e) => e[0] === gx[0]); if (k) k[1] += gx[1]; else kinds.push(gx.slice()); }
+    kinds.length = Math.min(kinds.length, CFG.chestMaxSlots || 3);
+    for (const [id, , msg, scroll] of kinds) { if (scroll) this.scrollFound[id] = true; if (msg) this.ui.toast(msg); }
+    gained.length = 0; for (const [id, n] of kinds) gained.push([id, n]);
     const names = [];
     for (const [id, n] of gained) {
       if (this.player.inv.add(id, n)) names.push(STR.items[id].name + (n > 1 ? ` ×${n}` : ""));

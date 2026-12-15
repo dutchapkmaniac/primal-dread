@@ -16,13 +16,13 @@
 // and the map painting. The two Alioramus live in entities.js and only ask
 // this module where the desert is.
 import * as THREE from "three";
-import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=97";   /* update 91: the bone bridge */
-import { CFG } from "./config.js?v=97";
-import { cityFlatten, cityLakeDip } from "./eternius.js?v=97";   // update 39
-import { STR } from "../strings.js?v=97";
+import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=98";   /* update 91: the bone bridge */
+import { CFG } from "./config.js?v=98";
+import { cityFlatten, cityLakeDip } from "./eternius.js?v=98";   // update 39
+import { STR } from "../strings.js?v=98";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { ClipAnimator } from "./skeletal.js?v=97";
+import { ClipAnimator } from "./skeletal.js?v=98";
 
 const D = () => CFG.desert;
 
@@ -522,6 +522,28 @@ export class Desert {
       if (cityFlatten(x, z) < 1) continue;   // update 39: no hunter is born in the city
       if (out.some(([qx, qz]) => Math.hypot(qx - x, qz - z) < 40)) continue;
       out.push([x, z]);
+    }
+    return out;
+  }
+  /* update 98: n more hunters of one kind, each on the open sand farthest from every hunter already there - the same rules as
+     spawnsFor (its own band by the river, never in the city, the tent, the oasis), and never at a named place */
+  spreadSpawns(kind, n, rng, taken) {
+    const C = CFG[kind], W = CFG.world, cand = [];
+    for (let guard = 0; cand.length < 900 && guard < 60000; guard++) {
+      const x = -W.laySquare + 20 + rng() * (D().bounds.x1 + W.laySquare - 40), z = D().bounds.z0 + 10 + rng() * (W.laySquare - D().bounds.z0 - 20);
+      if (!this.inDesertL(x, z)) continue;
+      const rd = this.riverDist(x, z);
+      if (kind === "remotus" ? (rd < 28 || rd > C.riverBand) : rd < C.riverMin) continue;
+      if (Math.hypot(x - this.tent.x, z - this.tent.z) < 45 || Math.hypot(x - this.oasis.x, z - this.oasis.z) < 30) continue;
+      if (cityFlatten(x, z) < 1) continue;
+      if ((CFG.locations || []).some((L) => Math.hypot(x - L.x, z - L.z) < (L.r || 12) + 40)) continue;
+      cand.push([x, z]);
+    }
+    const out = [], all = taken.slice();
+    for (let k = 0; k < n && cand.length; k++) {
+      let best = -1, bd = -1;
+      for (let i = 0; i < cand.length; i++) { let d = 1e9; for (const [qx, qz] of all) d = Math.min(d, Math.hypot(qx - cand[i][0], qz - cand[i][1])); if (d > bd) { bd = d; best = i; } }
+      const p = cand.splice(best, 1)[0]; out.push(p); all.push(p);
     }
     return out;
   }

@@ -18,8 +18,8 @@
 // Mystic apples at night. The explorer sells a map for four plants: read once, the hidden area shows on the world map.
 // The lag: the 3,773 lanterns were 28,000-triangle meshes, never culled - now 1,500 triangles each in 64 m cells.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=97";
-import { STR } from "../strings.js?v=97";
+import { CFG } from "./config.js?v=98";
+import { STR } from "../strings.js?v=98";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const D2R = Math.PI / 180;
@@ -617,7 +617,7 @@ export class HiddenForest {
   mineStart(p, pickId) { if (this.mining && this.mining.p === p) return; this.mining = { p, pick: pickId, t: 0, need: pickId === "fossil_pickaxe" ? 2 : pickId === "et_pickaxe" ? 2 : 4, swingT: 0 }; }
   updateMining(dt) {
     const g = this.g, p = g.player, M = this.mining; if (!M) return;
-    const held = g.ui.held && g.ui.held.has("KeyF"), sel = p.inv.selected();
+    const held = g.mineHeld(), sel = p.inv.selected();
     if (!held || g.menuOpen || !sel || sel.id !== M.pick || M.p.taken || Math.hypot(p.pos.x - M.p.x, p.pos.z - M.p.z) > 3.6) { this.mining = null; return; }
     M.t += dt; M.swingT += dt; if (M.swingT > 0.7) { M.swingT = 0; if (g.audio.sHit) g.audio.sHit(); }
     if (M.t < M.need) return;

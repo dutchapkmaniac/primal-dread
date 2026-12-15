@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=97";   // update 40: the grass has a hole under the castle lake
+import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=98";   // update 40: the grass has a hole under the castle lake
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CFG } from "./config.js?v=97";
-import { Desert } from "./desert.js?v=97";   // update 36
-import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=97";
+import { CFG } from "./config.js?v=98";
+import { Desert } from "./desert.js?v=98";   // update 36
+import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=98";
 
 // World geometry, colliders, zones and day/night environment.
 // North = -Z. Three-floor roman ruin at the origin; a winding sandy path
@@ -11,9 +11,9 @@ import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=97";
 
 const V = { x: 0, z: 0 };
 
-import { makeHills } from "./forest.js?v=97";
-import { pointInPoly, hiddenPathDist } from "./hidden.js?v=97";   // update 75   // update 69: the forest's mild hills
-import { skullInside, skullH, skullCell, skullGround } from "./skull_shape.js?v=97";   // update 81: Skull Valley's floor and cliffs
+import { makeHills } from "./forest.js?v=98";
+import { pointInPoly, hiddenPathDist } from "./hidden.js?v=98";   // update 75   // update 69: the forest's mild hills
+import { skullInside, skullH, skullCell, skullGround, skullDrawn, inSkullExt } from "./skull_shape.js?v=98";   // update 81: Skull Valley's floor and cliffs
 
 export class World {
   constructor(scene, assets, rng) {
@@ -209,7 +209,7 @@ export class World {
     if (this.hiddenFloor) { const hf = this.hiddenFloor(x, z, y); if (hf !== null && hf !== undefined) cands.push(hf); }   // update 75: the bridge over the hidden lake
     if (this.city) { const cm = this.city.mountainH(x, z); if (cm !== 0) cands.push(cm); }   // update 39: the city's mountain (update 70: its 0 outside is no floor either)
     this.desert.groundCand(x, z, cands);   // update 36: dunes, the oasis, the bridge decks
-    { if (skullCell(Math.floor(x / this.hill.G), Math.floor(z / this.hill.G), this.hill.G)) { const sg = skullGround(x, z, this.hill.G, this.hill.at); if (sg > 0.02) cands.push(sg); } if (this.skullFloor) { const sf = this.skullFloor(x, z, y); if (sf !== null && sf !== undefined) return sf; if (this.skullRoof) { const rf = this.skullRoof(x, z, y); if (rf !== null) cands.push(rf); } }   /* update 91: a dungeon floor overrides the mountain it lies under; update 94: the skull's own crown is ground (you sank 2 m into it) */ if (this.boneFloor) { const bf = this.boneFloor(x, z, y); if (bf !== null && bf !== undefined) return bf; } }   // update 81: the valley's cliffs, the way up to the eye; update 82: the Bone Mentor's tunnel; update 85: the tunnel's floor OVERRIDES the plain above it (as a candidate the plain's 0 won and held you at the roof)
+    { if (skullCell(Math.floor(x / this.hill.G), Math.floor(z / this.hill.G), this.hill.G)) { const sg = skullGround(x, z, this.hill.G, this.hill.at); if (sg > 0.02) cands.push(sg); if (this.skullTop) { const tt = this.skullTop(x, z); if (tt !== null) cands.push(tt); } } if (this.skullFloor) { const sf = this.skullFloor(x, z, y); if (sf !== null && sf !== undefined) return sf; if (this.skullRoof) { const rf = this.skullRoof(x, z, y); if (rf !== null) cands.push(rf); } }   /* update 91: a dungeon floor overrides the mountain it lies under; update 94: the skull's own crown is ground (you sank 2 m into it) */ if (this.boneFloor) { const bf = this.boneFloor(x, z, y); if (bf !== null && bf !== undefined) return bf; } }   // update 81: the valley's cliffs, the way up to the eye; update 82: the Bone Mentor's tunnel; update 85: the tunnel's floor OVERRIDES the plain above it (as a candidate the plain's 0 won and held you at the roof)
     // the treetop perch (update 27): while climbing, the crown holds you
     if (this.climbSpot && Math.abs(x - this.climbSpot.x) < 1.3
         && Math.abs(z - this.climbSpot.z) < 1.3 && y > this.climbSpot.y - 2) {
@@ -255,7 +255,7 @@ export class World {
     // the nest: climb the woven rim, drop into the bowl where the eggs lie
     const NE = CFG.nest;
     const nd = Math.hypot(x - NE.x, z - NE.z);
-    if (nd < NE.r + 0.6) cands.push(nd > NE.r * 0.7 ? 0.62 : 0.3);
+    if (nd < NE.r + 0.6) { const s0 = this.nestSoil(); cands.push(s0 + (nd > NE.r * 0.7 ? 0.32 : 0.08)); }   // update 98: the nest sits ON the soil now (it hung 0.3 m up), so its rim and bowl are 0.3 lower
     // floor-2 plate (minus atrium and the two ramp wells)
     if (this.inRuin(x, z)) {
       const A = R.atrium;
@@ -518,6 +518,15 @@ export class World {
     let best = -1e9;
     for (const c of this.lakeCircles()) best = Math.max(best, c.r - Math.hypot(x - c.x, z - c.z));
     return best;
+  }
+  /* update 98: the trees under Skull Valley's new ground leave the world (colliders, shade, the climbable list). Called once, by main.js. */
+  cutValleyTrees() {
+    const cut = this.valleyCut98; if (!cut || !cut.size) return 0;
+    const key = new Set([...cut].map(([x, z]) => x + "," + z));
+    for (const [k, arr] of this.treeGrid) { const keep = arr.filter((t) => !(t.tag === null && key.has(t.x + "," + t.z))); if (keep.length !== arr.length) this.treeGrid.set(k, keep); }
+    this.occluders = this.occluders.filter((o) => !key.has(o.x + "," + o.z));
+    if (this.treePlacements) { const keepI = []; this.treePlacements.forEach((p, i) => { if (!cut.has(p)) keepI.push(i); }); this.treePoints = keepI.map((i) => this.treePoints[i]); this.treePlacements = keepI.map((i) => this.treePlacements[i]); }
+    return cut.size;
   }
   // keep new-area structures clear of vegetation
   inHidden(x, z) { return !!CFG.hidden && pointInPoly(CFG.hidden.poly, x, z); }   // update 76: inside the hidden forest's line
@@ -849,7 +858,7 @@ export class World {
       const sxz = (N.r * 2.2) / Math.max(size.x, size.z);
       const sy = 1.15 / size.y;
       m.scale.set(m.scale.x * sxz, m.scale.y * sy, m.scale.z * sxz);
-      m.position.set(N.x, this.groundHeight(N.x, N.z, 0) + 0.02, N.z);   // update 79: on the ground, not over a hollow
+      m.position.set(N.x, this.nestSoil() + 0.02, N.z);   // update 98: on the SOIL - it stood on its own walking height (0.3 m) and floated
       this.scene.add(m);
     } else {
       const dirt = new THREE.Mesh(new THREE.CylinderGeometry(N.r, N.r + 1.2, 0.5, 18),
@@ -877,7 +886,7 @@ export class World {
           new THREE.MeshStandardMaterial({ color: 0xcfc0a0, roughness: 0.7 }));
         m.scale.y = 1.35;
       }
-      m.position.set(N.x + Math.cos(a) * 1.5, this.groundHeight(N.x, N.z, 0) + (nestAsset ? 0.34 : 0.5), N.z + Math.sin(a) * 1.5);
+      m.position.set(N.x + Math.cos(a) * 1.5, this.nestSoil() + (nestAsset ? 0.06 : 0.5), N.z + Math.sin(a) * 1.5);   // update 98: lie in the bowl, not over it
       m.rotation.y = a * 2;
       this.scene.add(m);
       this.nestEggs.push(m);
@@ -1641,7 +1650,7 @@ export class World {
     // update 80: the mouth of the mine is STONE - grey rock on every piece within the first thirty metres (the brown
     // mine rock read as wood beams round the arch), and the liner behind every wall run is ONE strip, not a row of
     // boxes: no slit between two boxes can show the sky again
-    const entRock = this.mat("t_rock", 3, 2, 0x6e716a); entRock.fog = false;
+    const entRock = this.mat("t_rock", 3, 2, 0x6e716a); entRock.fog = true;   /* update 98: fogged like the rock outside (unfogged it stood out dark as timber from outside) */
     const wallRun = (s0, t0, s1, t1, gapFn, hMul = 1) => {
       const len = Math.hypot(s1 - s0, t1 - t0);
       const n = Math.max(1, Math.round(len / 2.7));
@@ -1679,6 +1688,33 @@ export class World {
           (s, t) => inAnte(s, t) || s > CH.s0);
       }
     }
+    /* update 98: the outer side of every bend in the tunnel. The two wall runs part there like an open book, and the sky and
+       the slope showed through the wedge between them (four places; the worst at the third bend). A curved strip of rock
+       closes each wedge, round the bend at the walls' own distance, with a rock piece and a collider on it; never inside a
+       room. The last piece joins the tunnel's wall to the grand hall's doorway. */
+    { const inRoom = (s, t) => (s > ANTE.s0 - 0.2 && s < ANTE.s1 + 0.2 && Math.abs(t) < ANTE.t + 0.2) || (s > CH.s0 - 0.05 && Math.abs(t) < CH.t);
+      const strip = (path, hMul = 1) => { const v = [], idx = [], uv = [], yb = caveY - 0.4, yt = caveY + 10 * hMul - 0.4; let prev = -1, row = 0, acc = 0, last = null;
+        for (const [sS, tS] of path) { if (inRoom(sS, tS)) { prev = -1; last = null; continue; } const q = L(sS, tS); if (last) acc += Math.hypot(q.x - last.x, q.z - last.z); last = q;
+          v.push(q.x, yb, q.z, q.x, yt, q.z); uv.push(acc / 4, 0, acc / 4, 10 * hMul / 4); if (prev >= 0) { const a = prev * 2, b = row * 2; idx.push(a, b, a + 1, b, b + 1, a + 1); } prev = row; row++; }
+        if (!idx.length) return; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+        const mat = mineRock.clone(); mat.side = THREE.DoubleSide; this.scene.add(new THREE.Mesh(g, mat));
+        for (let i = 0; i < path.length; i += 2) { const [sS, tS] = path[i]; if (inRoom(sS, tS)) continue; const q = L(sS, tS); this.addBox(q.x - 0.7, q.x + 0.7, caveY, caveY + 6.4, q.z - 0.7, q.z + 0.7); } };
+      const R = HW + 1.1, rockAt = (sS, tS, a) => { if (inRoom(sS, tS)) return; const q = L(sS, tS), bh = 6.2;
+        const b = new THREE.Mesh(new THREE.BoxGeometry(3.2, bh, 2.0), mineRock); b.position.set(q.x, caveY + bh * 0.46, q.z); b.rotation.y = -Math.PI / 4 + a; this.scene.add(b); };
+      for (let i = 1; i < SPINE.length - 1; i++) {
+        const [a0, b0] = SPINE[i - 1], [a1, b1] = SPINE[i], [a2, b2] = SPINE[i + 1];
+        const d1 = [a1 - a0, b1 - b0], d2 = [a2 - a1, b2 - b1], l1 = Math.hypot(...d1), l2 = Math.hypot(...d2);
+        const cr = d1[0] * d2[1] - d1[1] * d2[0], side = cr > 0 ? -1 : 1;   // turning toward +t: the outer side is -t
+        const n1 = Math.atan2(side * d1[0] / l1, -side * d1[1] / l1), n2 = Math.atan2(side * d2[0] / l2, -side * d2[1] / l2);
+        let da = n2 - n1; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+        const path = [], steps = Math.max(4, Math.ceil(Math.abs(da) * R / 0.4)) + 4;
+        for (let k = -2; k <= steps - 2; k++) { const a = n1 + da * k / (steps - 4); path.push([a1 + Math.cos(a) * R, b1 + Math.sin(a) * R]); }
+        strip(path); const am = n1 + da / 2; rockAt(a1 + Math.cos(am) * (R + 0.7), b1 + Math.sin(am) * (R + 0.7), Math.atan2(-Math.cos(am), Math.sin(am)));
+      }
+      { const [a0, b0] = SPINE[SPINE.length - 2], [a1, b1] = SPINE[SPINE.length - 1], dl = Math.hypot(a1 - a0, b1 - b0);
+        for (const side of [1, -1]) { const ex = a1 + (-(b1 - b0) / dl) * side * (HW + 0.9), ez = b1 + ((a1 - a0) / dl) * side * (HW + 0.9), sx = ex - (a1 - a0) / dl * 3, sz = ez - (b1 - b0) / dl * 3;
+          const tt = side * (HW + 1.6), path = []; for (let k = 0; k <= 10; k++) { const f = k / 10; path.push([sx + (CH.s0 - 0.06 - sx) * f, sz + (tt - sz) * f]); } strip(path, 1.2); } }
+    }
     // antechamber perimeter — openings where the tunnel enters (t≈6.4 on the
     // near wall) and leaves (t≈-6 on the far wall)
     wallRun(ANTE.s0, -ANTE.t, ANTE.s1, -ANTE.t);
@@ -1715,11 +1751,30 @@ export class World {
       const mid = [(a0 + a1) / 2, (b0 + b1) / 2];
       const len = Math.hypot(a1 - a0, b1 - b0) + 4.5;
       const rot = Math.atan2(b1 - b0, a1 - a0);
-      const roof = slab(mid[0], mid[1], len, HW * 2 + 5, caveY + 5.9, 1.4, mid[0] < 28 ? entRock : mineRock);   // update 80: the mouth's roof strip is grey stone too
+      /* update 98: every strip a little apart in height - where two strips overlapped at a bend their faces lay in one plane and
+         the soil flickered (and the vault above it) */
+      const roof = slab(mid[0], mid[1], len, HW * 2 + 5, caveY + 5.9 + 0.02 * i, 1.4, mid[0] < 28 ? entRock : mineRock);   // update 80: the mouth's roof strip is grey stone too
       roof.rotation.y = -Math.PI / 4 + rot;
-      const floor = slab(mid[0], mid[1], len, HW * 2 + 5, caveY - 0.31, 0.6, darkRock);
+      const floor = slab(mid[0], mid[1], len, HW * 2 + 5, caveY - 0.31 - 0.015 * i, 0.6, darkRock);
       floor.rotation.y = -Math.PI / 4 + rot;
     }
+    /* update 98: the outer corner of a bend had neither floor nor roof (the two strips stop short of it): you looked down at the
+       slope and up at the sky there. A round floor and roof at every bend outside the rooms, set a hair apart from the strips. */
+    for (let i = 1; i < SPINE.length - 1; i++) {
+      const [bs, bt] = SPINE[i]; if (bs > ANTE.s0 - 6 && bs < ANTE.s1 + 1) continue;
+      const p = L(bs, bt), R = HW + 2.6;
+      const fl = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.6, 28), darkRock); fl.position.set(p.x, caveY - 0.31 + 0.004 + 0.003 * i, p.z); this.scene.add(fl);
+      const rf = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1.4, 28), bs < 28 ? entRock : mineRock); rf.position.set(p.x, caveY + 5.9 + 0.05 + 0.01 * i, p.z); this.scene.add(rf);
+    }
+    /* and the last stretch before the grand hall: a floor and a ceiling cut to the passage's own outline (the strips there lie
+       at an angle to it, and the slope showed through at the hall's doorway) */
+    { let poly = [[57.5, -0.4], [70.2, -6.4], [CH.s0, -6.4], [CH.s0, 7.0], [60.0, 12.4]];
+      const patch = (y, mat) => { const v = []; for (const [ps, pt] of poly) { const q = L(ps, pt); v.push(q.x, y, q.z); } const idx = []; for (let k = 1; k < poly.length - 1; k++) idx.push(0, k, k + 1);
+        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); const uv = []; for (let k = 0; k < v.length; k += 3) uv.push(v[k] / 20, v[k + 2] / 20); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+        const m = mat.clone(); m.side = THREE.DoubleSide; this.scene.add(new THREE.Mesh(g, m)); };
+      patch(caveY - 0.0175, darkRock); patch(caveY + 5.27, mineRock);
+      poly = [[ANTE.s1 - 0.5, -ANTE.t - 0.8], [ANTE.s1 + 5, -ANTE.t - 0.8], [ANTE.s1 + 5, -6], [ANTE.s1 - 0.5, -6]]; patch(caveY - 0.0325, darkRock); }   // and the floor in the corner where the tunnel leaves the rock hall
+    slab(CH.s0 - 1.2, 0, 2.4, 16, caveY + 5.75, 1.0, mineRock);   // update 98: the doorway's head, down to the tunnel's ceiling (a slit of sky showed over it from the hall)
     slab(36, 0, 26, 28, caveY + 7.0, 1.6, mineRock);            // antechamber vault
     slab(36, 0, 26, 28, caveY - 0.31, 0.6, darkRock);          // antechamber floor
     slab(92, 0, 44, 46, caveY + 11.2, 2.0, mineRock);           // GRAND HALL vault — high
@@ -1791,6 +1846,29 @@ export class World {
       const jp = L(1.4, side * (HW + 2.7));
       const jb = new THREE.Mesh(new THREE.BoxGeometry(3.4, 9.5, 3.8), entRock); jb.position.set(jp.x, caveY + 4.2, jp.z); jb.rotation.y = -Math.PI / 4; this.scene.add(jb);
       this.addBox(jp.x - 1.9, jp.x + 1.9, caveY, caveY + 9, jp.z - 1.9, jp.z + 1.9);
+    }
+    /* update 98: THE MINE'S HILL. From outside, the mouth was a row of bare stone boxes (the tunnel walls, its roof strips and
+       the slabs on top, dark and square like timber) with sky between them and the mountain. One mound of the mountain's
+       own rock now rises behind the arch and runs back into the slope: everything that stood there still stands, inside
+       it. Its front leans back behind the arch with the doorway cut out; its foot is solid. */
+    { const S0 = -3.0, SF = -2.6, S1 = 34, TW = 20, Hs = (s) => s < 4 ? 12.2 : s < 22 ? 12.2 + (s - 4) * 0.22 : 16.2 - (s - 22) * 0.7;
+      const noise = (s, t) => 0.45 * Math.sin(s * 0.83 + t * 0.37) + 0.35 * Math.sin(t * 1.21 - s * 0.47 + 1.7) + 0.2 * Math.sin((s + t) * 2.1);
+      const hAt = (s, t) => { const e = Math.min(1, Math.abs(t) / TW), base = Hs(s) * (1 - Math.pow(e, 3.5)); return base <= 0 ? 0 : Math.max(0, base + noise(s, t) * Math.min(1, base / 3)); };
+      const v = [], uv = [], idx = [], put = (s, t, y, face) => { const q = L(s, t); v.push(q.x, caveY + y, q.z); uv.push((q.x - M.cx + span / 2) / span, face ? (caveY + y) / span : (M.cz - q.z + span / 2) / span); return v.length / 3 - 1; };
+      // the top: rows along the tunnel, columns across it
+      const ds = 1, dt = 1, ns = Math.round((S1 - SF) / ds), nt = Math.round(2 * TW / dt), top = [];
+      for (let i = 0; i <= ns; i++) { const sS = SF + i * ds; top.push([]); for (let j = 0; j <= nt; j++) { const tT = -TW + j * dt; top[i].push(put(sS, tT, hAt(sS, tT) - (j === 0 || j === nt ? 0.6 : 0))); } }
+      for (let i = 0; i < ns; i++) for (let j = 0; j < nt; j++) { const a = top[i][j], b = top[i][j + 1], c = top[i + 1][j], d = top[i + 1][j + 1]; idx.push(a, b, c, b, d, c); }
+      // the front: from the foot at S0 leaning back to the top's first row; the doorway is left open
+      const rows = 12, front = [];
+      for (let k = 0; k <= rows; k++) { front.push([]); for (let j = 0; j <= nt; j++) { const tT = -TW + j * dt, hT = hAt(SF, tT), f = k / rows; front[k].push(put(S0 + (SF - S0) * f, tT, -0.6 + (hT + 0.6) * f, true)); } }
+      for (let k = 0; k < rows; k++) for (let j = 0; j < nt; j++) { const tT = -TW + (j + 0.5) * dt, yb = -0.6 + (hAt(SF, tT) + 0.6) * k / rows;
+        if (Math.abs(tT) < HW + 0.9 && yb < 6.7) continue; idx.push(front[k][j], front[k][j + 1], front[k + 1][j], front[k][j + 1], front[k + 1][j + 1], front[k + 1][j]); }
+      for (let j = 0; j <= nt; j++) { const a = front[rows][j], b = top[0][j]; v[a * 3] = v[b * 3]; v[a * 3 + 1] = v[b * 3 + 1]; v[a * 3 + 2] = v[b * 3 + 2]; }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const hill = new THREE.Mesh(g, rockGround.material); this.scene.add(hill); this.mineHill = hill;
+      // its foot: blocks where it stands taller than a step, outside the tunnel's walls
+      for (let sS = S0 + 0.5; sS < S1; sS += 1.6) for (let tT = -TW + 0.8; tT < TW; tT += 1.6) { if (Math.abs(tT) < HW + 1.6) continue; const hh = hAt(Math.max(SF, sS), tT); if (hh < 0.6) continue; const q = L(sS, tT); if (this.inDungeon(q.x, q.z) || this.mountainH(q.x, q.z) > caveY + hh - 0.3) continue; this.addBox(q.x - 0.85, q.x + 0.85, caveY - 1, caveY + hh, q.z - 0.85, q.z + 0.85); }
     }
     // the arch's legs are solid rock — walk THROUGH the opening, not the legs.
     // The leg offsets stay matched to the arch MODEL (the mouth is a 7 m
@@ -1993,6 +2071,17 @@ export class World {
     const jl = new THREE.PointLight(0xd08a40, 8, 11, 2);
     jl.position.set(H.x, hy + 2.2, H.z);
     this.scene.add(jl);
+    // update 98: the lamp that light comes from - an iron lantern hanging from the ceiling on a short chain
+    { const iron = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.7, metalness: 0.5 }), glass = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa040, emissiveIntensity: 2.2, roughness: 0.4 });
+      const lg = new THREE.Group(); lg.position.set(H.x, hy + 2.2, H.z);
+      const part = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; lg.add(m); return m; };
+      part(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 5), iron, 0.32);                 // the chain rod to the ceiling
+      part(new THREE.TorusGeometry(0.035, 0.008, 5, 10), iron, 0.15).rotation.x = Math.PI / 2;
+      part(new THREE.ConeGeometry(0.17, 0.12, 8), iron, 0.08);                           // the hood
+      part(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 8), glass, -0.06);                  // the glowing glass
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; const b = part(new THREE.BoxGeometry(0.018, 0.22, 0.018), iron, -0.06); b.position.x = Math.cos(a) * 0.105; b.position.z = Math.sin(a) * 0.105; }
+      part(new THREE.CylinderGeometry(0.13, 0.11, 0.03, 8), iron, -0.175);               // the base plate
+      this.scene.add(lg); }
     // Jabb's spare HAMMER on the anvil stump — a fresh one every dawn
     const hm = new THREE.Group();
     const hmHead = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.09, 0.09),
@@ -2534,7 +2623,41 @@ export class World {
       const l = new THREE.PointLight(0xd07a30, 5, 12, 2); l.position.set(0, 0.75, 0.5); g.add(l);
       this.scene.add(g);
     }
+    this.buildScrollBook(B);   // update 98
     this.basement = B;
+  }
+
+  /* update 98: the ancient table with the great Book of Scrolls - in the cellar of the start temple, the corner across from the
+     stairs (south-east), beside the white portal. The book shows every scroll you have studied (main.js openScrollBook). */
+  // update 98: the soil under the nest (the ground there is levelled; its own rim and bowl heights are not the soil)
+  nestSoil() { const N = CFG.nest; return this.groundHeight(N.x + N.r + 2.5, N.z, 0); }
+  buildScrollBook(B) {
+    const x = B.x1 - 1.35, z = B.z1 - 1.0, y = B.y, yaw = -Math.PI * 0.75;   // faces into the room, toward the portal
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw;
+    const wood = this.mat("t_darkwood", 1, 1, 0x5a3e28), stone = this.mat("t_romanstone", 1, 1, 0x8a8576);
+    const add = (geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.set(rx, ry, rz); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+    add(new THREE.BoxGeometry(1.3, 0.16, 0.9), stone, 0, 0.08, 0);                       // a worn stone foot
+    add(new THREE.CylinderGeometry(0.2, 0.28, 0.78, 8), stone, 0, 0.55, 0);              // the pillar
+    add(new THREE.BoxGeometry(1.5, 0.12, 1.05), wood, 0, 0.98, 0);                        // the table top
+    add(new THREE.BoxGeometry(1.58, 0.05, 1.13), wood, 0, 0.91, 0);                       // its carved rim
+    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.12, 0.7, 0.12), wood, sx * 0.62, 0.55, 0.38);
+    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.12, 0.7, 0.12), wood, sx * 0.62, 0.55, -0.38);
+    // the book: lies open, tilted toward the reader, two thick page blocks on a leather cover
+    const leather = new THREE.MeshStandardMaterial({ color: 0x4a1e14, roughness: 0.75, metalness: 0.05 });
+    const pages = new THREE.MeshStandardMaterial({ color: 0xe6d6ae, roughness: 0.95 });
+    const ink = new THREE.MeshBasicMaterial({ color: 0x3a2a1a, transparent: true, opacity: 0.55 });
+    const bk = new THREE.Group(); bk.position.set(0, 1.06, 0.05); bk.rotation.x = -0.16; g.add(bk);
+    const cov = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.04, 0.74), leather); bk.add(cov);
+    for (const sx of [-1, 1]) {
+      const pb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.68), pages); pb.position.set(sx * 0.26, 0.08, 0); pb.rotation.z = sx * -0.06; bk.add(pb);
+      for (let r = 0; r < 7; r++) { const ln = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.018), ink); ln.rotation.x = -Math.PI / 2; ln.position.set(sx * 0.26, 0.142 + (sx > 0 ? -0.016 : 0) + 0.001, -0.24 + r * 0.075); ln.rotation.y = 0; bk.add(ln); }
+    }
+    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.74, 8), leather); spine.rotation.x = Math.PI / 2; spine.position.y = 0.02; bk.add(spine);
+    const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.14), new THREE.MeshStandardMaterial({ color: 0xb08a3a, metalness: 0.8, roughness: 0.35 })); clasp.position.set(0.55, 0.02, 0); bk.add(clasp);
+    this.scene.add(g);
+    // a solid table: one box round it (turned 45 degrees, so its bounds cover it with a little to spare)
+    this.addBox(x - 0.95, x + 0.95, y, y + 1.12, z - 0.95, z + 0.95);
+    this.scrollBook = { x, z, y: y + 0.2 };
   }
 
   buildBed(x, z, floorY, yaw, label) {
@@ -2580,7 +2703,7 @@ export class World {
       const lists = { floor: [], grass: [] };
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const ix = cx + i, iz = cz + j, floor = inRect((ix + 0.5) * G, (iz + 0.5) * G);
-        if (skullCell(ix, iz, G)) { covered[(iz - n0) * NC + (ix - n0)] = 255; continue; }   // update 81: Skull Valley draws its own ground on these cells
+        if (skullDrawn(() => skullCell(ix, iz, G))) { covered[(iz - n0) * NC + (ix - n0)] = 255; continue; }   // update 81: Skull Valley draws its own ground on these cells (update 98: as it is drawn, out to the map's edge)
         if (!floor && hill.at(ix, iz) === 0 && hill.at(ix + 1, iz) === 0 && hill.at(ix, iz + 1) === 0 && hill.at(ix + 1, iz + 1) === 0) { const mx = (ix + 0.5) * G, mz = (iz + 0.5) * G, e = Math.max(Math.abs(mx), Math.abs(mz)); if (e <= LQ || e > FILL || this.desert.riverInfo(mx, mz).side > 0) continue; }   /* update 95: the flat grass plane ends at 1300 m - in the new ring a level cell is real grass too (not on the desert's bank: the sand lies there) */
         const a = j * W1 + i, b = (j + 1) * W1 + i, c = (j + 1) * W1 + i + 1, d = j * W1 + i + 1;
         (floor ? lists.floor : lists.grass).push(a, b, d, b, c, d); cells++; covered[(iz - n0) * NC + (ix - n0)] = 255;
@@ -3158,6 +3281,9 @@ export class World {
         positions.push(p4); const k = gk(x, z); let arr = grid.get(k); if (!arr) grid.set(k, arr = []); arr.push(p4); nB++;
       }
       this.bandTrees = nB; }
+    /* update 98: the trees that stood where Skull Valley now runs on to the map's edge (the straight strip of forest grass behind its wall) are not drawn.
+       Their colliders stay until main.js turns the valley's new edge on (cutValleyTrees), so nothing placed after them is placed anywhere else. */
+    const cut98 = this.valleyCut98 = new Set(positions.filter(([x, z]) => skullDrawn(() => inSkullExt(x, z) || skullH(x, z) > 0.3)));
     const treeAsset = this.assets.glb.tree;
     const dummy = new THREE.Object3D();
     if (treeAsset) {
@@ -3172,6 +3298,7 @@ export class World {
       this.treePoints = positions.map(([x, z]) => [x, z]);
       this.treePlacements = positions;   // update 77: x, z, scale, yaw - the hidden forest sets its carvings on the real bark
       for (const p of positions) {
+        if (cut98.has(p)) continue;   // update 98
         const k = Math.floor((p[0] + HALF) / CELL) * 1000 + Math.floor((p[1] + HALF) / CELL);
         let arr = cells.get(k);
         if (!arr) cells.set(k, arr = []);
