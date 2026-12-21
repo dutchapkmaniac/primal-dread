@@ -1,5 +1,5 @@
-import { CFG, ASSET_V } from "./config.js?v=98";
-import { STR } from "../strings.js?v=98";
+import { CFG, ASSET_V } from "./config.js?v=99";
+import { STR } from "../strings.js?v=99";
 
 // Icon sheet: 4x4 grid, 13 icons, generated on a blue key background.
 // Sliced + chroma-keyed at load time into per-item canvases.
@@ -98,6 +98,10 @@ export async function loadIcons() {
     ["fossil_dickinsonia", "./assets/ui_f_dickinsonia.png"], ["fossil_trilobite", "./assets/ui_f_trilobite.png"], ["fossil_anomalocaris", "./assets/ui_f_anomalocaris.png"], ["fossil_eurypterid", "./assets/ui_f_eurypterid.png"], ["fossil_dunkleosteus", "./assets/ui_f_dunkleosteus.png"],
     ["fossil_ammonite", "./assets/ui_f_ammonite.png"], ["fossil_eoraptor", "./assets/ui_f_eoraptor.png"], ["fossil_archaeopteryx", "./assets/ui_f_archaeopteryx.png"], ["fossil_velociraptor", "./assets/ui_f_velociraptor.png"], ["fossil_megalodon", "./assets/ui_f_megalodon.png"],
     ["et_dagger", "./assets/ui_etdagger.png"], ["et_sword", "./assets/ui_etsword.png"], ["et_spear", "./assets/ui_etspear.png"],
+    // update 99: the Tethys Swamp
+    ["horsetail_shoots", "./assets/ui_horsetail.png"], ["bary_claw", "./assets/ui_baryclaw.png"], ["raw_bary", "./assets/ui_rawbary.png"], ["cooked_bary", "./assets/ui_cookedbary.png"],
+    ["raw_lepidotes", "./assets/ui_rawlepidotes.png"], ["cooked_lepidotes", "./assets/ui_cookedlepidotes.png"], ["edmonto_egg", "./assets/ui_edmontoegg.png"],
+    ["data_drive_1", "./assets/ui_datadrive.png"], ["data_drive_2", "./assets/ui_datadrive.png"], ["data_drive_3", "./assets/ui_datadrive.png"], ["data_drive_4", "./assets/ui_datadrive.png"], ["data_drive_5", "./assets/ui_datadrive.png"],
     // update 63: the mine, the fishing stall, the deep trees
     ["pickaxe", "./assets/ui_pickaxe.png"], ["et_pickaxe", "./assets/ui_etpickaxe.png"], ["emerald", "./assets/ui_emerald.png"], ["bait", "./assets/ui_bait.png"], ["golden_apple", "./assets/ui_goldenapple.png"], ["green_apple", "./assets/ui_greenapple.png"],
     // update 69: the forest, the witch, the potions

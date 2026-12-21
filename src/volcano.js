@@ -5,9 +5,9 @@
 // turns it into the silver dagger (holy water) or the EVIL DAGGER (unholy water) that makes every werewolf a friend to talk
 // to and feed.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=98";
-import { ItemDrop } from "./entities.js?v=98";
-import { STR } from "../strings.js?v=98";
+import { CFG } from "./config.js?v=99";
+import { ItemDrop } from "./entities.js?v=99";
+import { STR } from "../strings.js?v=99";
 
 const V = () => CFG.volcano;
 
@@ -145,7 +145,7 @@ export class Volcano {
     const g = this.g, w = this.w, C = V();
     this.t += dt;
     if (g.dayNum !== this.day) { this.day = g.dayNum; this.spawnEmber(); this.respawnOres(); this.spawnPick(); }
-    const hk = (1 - (w.hiddenK || 0)) * (() => { const M0 = CFG.mountain, pd = Math.hypot(g.player.pos.x - M0.cx, g.player.pos.z - M0.cz), R0 = C.haloRange || 250; return pd < R0 ? 1 : Math.max(0, 1 - (pd - R0) / 60); })();   // update 78: never in the Monial night; update 79: only near the mountain
+    const hk = (1 - (w.hiddenK || 0)) * (1 - (w.swampK || 0)) * (() => { const M0 = CFG.mountain, pd = Math.hypot(g.player.pos.x - M0.cx, g.player.pos.z - M0.cz), R0 = C.haloRange || 250; return pd < R0 ? 1 : Math.max(0, 1 - (pd - R0) / 60); })();   // update 78: never in the Monial night; update 79: only near the mountain
     const k = w.nightK || 0;
     if (this.lava) this.lava.mat.emissiveIntensity = C.glowDay + (C.glowNight - C.glowDay) * k;
     if (this.glow) this.glow.intensity = C.glowLightNight * k;

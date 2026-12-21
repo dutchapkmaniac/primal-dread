@@ -7,13 +7,13 @@
 // mouth; lose him there or behind the arches and the lanterns go back to orange. Past him: the amber mine and the great
 // chest, once a day. Giant garlic bread lies at the mouth (he likes it).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=98";
-import { STR } from "../strings.js?v=98";
-import { pickWeighted } from "./rng.js?v=98";
-import { ClipAnimator } from "./skeletal.js?v=98";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=98";   /* update 85: a living driver for rest-pose Meshy rigs */
+import { CFG } from "./config.js?v=99";
+import { STR } from "../strings.js?v=99";
+import { pickWeighted } from "./rng.js?v=99";
+import { ClipAnimator } from "./skeletal.js?v=99";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=99";   /* update 85: a living driver for rest-pose Meshy rigs */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=98";   /* update 91 */
+import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=99";   /* update 91 */
 const BLACK = new THREE.Color(0x000000);
 
 const B = () => CFG.bone;

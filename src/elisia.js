@@ -1,3 +1,4 @@
+import { inSwamp } from "./swamp_shape.js?v=99";   // update 99
 // update 35: Elisia — the angel of the forest.
 //
 // Once per full day, while you walk the forest, she is put down 40-70 m away,
@@ -14,10 +15,10 @@
 // the dark form; this module holds everything that is hers alone: the daily
 // placement, her state machine, the mist, the kiss cinematic and the fireballs.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=98";
-import { STR } from "../strings.js?v=98";
-import { Creature } from "./entities.js?v=98";
-import { ClipAnimator } from "./skeletal.js?v=98";
+import { CFG } from "./config.js?v=99";
+import { STR } from "../strings.js?v=99";
+import { Creature } from "./entities.js?v=99";
+import { ClipAnimator } from "./skeletal.js?v=99";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const E = () => CFG.elisia;
@@ -68,7 +69,7 @@ export class ElisiaSystem {
       for (let ring = 0; ring < 14; ring++) {
         for (let k = 0; k < (ring ? 10 : 1); k++) {
           const a = k / 10 * Math.PI * 2, x = fx + Math.cos(a) * ring * 3, z = fz + Math.sin(a) * ring * 3;
-          if (!w.inForest(x, z)) continue;
+          if (!w.inForest(x, z) || inSwamp(x, z)) continue;   // update 99: never in the swamp
           if (w.treesNear(x, z).some((t) => Math.hypot(x - t.x, z - t.z) < t.r + 1.5)) continue;
           if (w.boxes.some((b) => x > b.minX - 1 && x < b.maxX + 1 && z > b.minZ - 1 && z < b.maxZ + 1)) continue;
           const c = new Creature("elisia", g.assets.glb.elisia, x, z, g.ctx);
@@ -85,7 +86,7 @@ export class ElisiaSystem {
       // never where you could see it happen: beyond the fog, or behind you
       if (d < 40) continue;
       if (d < far && (x - p.pos.x) * fwd.x + (z - p.pos.z) * fwd.z > 0) continue;
-      if (!w.inForest(x, z)) continue;
+      if (!w.inForest(x, z) || inSwamp(x, z)) continue;   // update 99: never in the swamp
       if (w.treesNear(x, z).some((t) => Math.hypot(x - t.x, z - t.z) < t.r + 1.5)) continue;
       if (w.boxes.some((b) => x > b.minX - 1 && x < b.maxX + 1 && z > b.minZ - 1 && z < b.maxZ + 1)) continue;
       const c = new Creature("elisia", g.assets.glb.elisia, x, z, g.ctx);

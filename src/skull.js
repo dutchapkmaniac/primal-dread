@@ -11,17 +11,17 @@
 // hundred, one in fifty with the fossil pickaxe); sand mounds are dug with the spade (bones, a Majungasaurus tooth, the
 // same fossil roll).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=98";
-import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=98";   /* update 91 */
-import { STR } from "../strings.js?v=98";
-import { pickWeighted } from "./rng.js?v=98";
-import { iconUrl } from "./items.js?v=98";
-import { Inventory } from "./items.js?v=98";
-import { skullInside, skullH, skullCell, skullNode, skullGround, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, skullToWorld, boneAt, pointInPoly, skullDrawn, setSkullEdge } from "./skull_shape.js?v=98";
-import { SkullDungeon } from "./skulldungeon.js?v=98";
-import { SkullCave } from "./skullcave.js?v=98";   /* update 93 */   /* update 91 */
-import { ClipAnimator } from "./skeletal.js?v=98";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=98";   /* update 85 */
+import { CFG } from "./config.js?v=99";
+import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=99";   /* update 91 */
+import { STR } from "../strings.js?v=99";
+import { pickWeighted } from "./rng.js?v=99";
+import { iconUrl } from "./items.js?v=99";
+import { Inventory } from "./items.js?v=99";
+import { skullInside, skullH, skullCell, skullNode, skullGround, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, skullToWorld, boneAt, pointInPoly, skullDrawn, setSkullEdge, setSkullPass, skullPassDrawn } from "./skull_shape.js?v=99";
+import { SkullDungeon } from "./skulldungeon.js?v=99";
+import { SkullCave } from "./skullcave.js?v=99";   /* update 93 */   /* update 91 */
+import { ClipAnimator } from "./skeletal.js?v=99";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=99";   /* update 85 */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 let MAP_PAD = 60;   /* update 94: the map layer reaches the world's edge (the valley's mountains stand 53 m inside it) */
 
@@ -48,7 +48,7 @@ export class SkullValley {
     let seed = 7331; this.rng = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
     this.boneMat = new THREE.MeshStandardMaterial({ color: 0xd9d2bf, roughness: 0.95, side: THREE.DoubleSide });
     this.darkMat = this.w.mat("t_darkcliff", 1, 1, 0x3b3c3e); if (this.darkMat.normalScale) this.darkMat.normalScale.set(0.28, 0.28);
-    skullDrawn(() => this.buildGround());   /* update 98: the ground is drawn as the valley now is (out to the map's edge); everything placed below is laid out on the shape it always was */
+    skullDrawn(() => skullPassDrawn(() => this.buildGround()));   /* update 98: the ground is drawn as the valley now is (out to the map's edge); everything placed below is laid out on the shape it always was */
     this.buildReach();
     this.buildTunnels();
     this.buildLandmarks();
@@ -70,7 +70,7 @@ export class SkullValley {
     const w = this.w, items = [];
     for (const L of [this.bones, this.rocks, this.stones, this.digs, this.fires]) for (const o of L || []) if (o && o.mesh) items.push(o);
     const old = items.map((o) => w.groundHeight(o.x, o.z, 999));
-    setSkullEdge(true);
+    setSkullEdge(true); setSkullPass(true);   /* update 99: the passes through the red line's cliff go on with the edge */
     let n = 0; items.forEach((o, i) => { const d = w.groundHeight(o.x, o.z, 999) - old[i]; if (Math.abs(d) > 0.005) { o.mesh.position.y += d; if (typeof o.y === "number") o.y += d; n++; } });
     this.reseated98 = n; this.treesCut98 = w.cutValleyTrees ? w.cutValleyTrees() : 0;
     MAP_PAD = 135; this.mapHT = null; this.mapPX = null; this.mapCache = { mini: this.bakeMap(true, MAP_PAD), full: this.bakeMap(false, MAP_PAD) };

@@ -1,12 +1,13 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=98";
-import { STR } from "../strings.js?v=98";
-import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=98";
+import { CFG } from "./config.js?v=99";
+import { STR } from "../strings.js?v=99";
+import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=99";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { Creature, ItemDrop } from "./entities.js?v=98";
-import { hiddenLakeR } from "./hidden.js?v=98";
-import { riverProfileY } from "./desert.js?v=98";   // update 80   // update 79: the hidden lake is a bowl in the hills
-import { iconUrl } from "./items.js?v=98";
+import { Creature, ItemDrop } from "./entities.js?v=99";
+import { hiddenLakeR } from "./hidden.js?v=99";
+import { riverProfileY } from "./desert.js?v=99";   // update 80   // update 79: the hidden lake is a bowl in the hills
+import { iconUrl } from "./items.js?v=99";
+import { inSwamp } from "./swamp_shape.js?v=99";   // update 99
 
 // ============================================================================
 // update 69 (prompt37, update 1): the forest dressed up. Mild hills (makeHills, used by World.groundHeight and the forest
@@ -312,7 +313,7 @@ export class Forest {
     const g = this.g, p = g.player, w = this.world, F = CFG.forest, t = g.time;
     if (g.dayNum !== this.day) { this.day = g.dayNum; this.respawnPickups(); }
     // the Meganeura: while you run through the forest, now and then one bursts from a tree near you
-    if (p.sprinting && !g.ride && w.inForest(p.pos.x, p.pos.z)) {
+    if (p.sprinting && !g.ride && w.inForest(p.pos.x, p.pos.z) && !inSwamp(p.pos.x, p.pos.z)) {   // update 99: the swamp has its own dragonflies
       this.megT -= dt;
       if (this.megT <= 0) { this.megT = F.meganeura.every; if (g.rng() < F.meganeura.chance && !g.creatures.some((c) => c.type === "meganeura" && !c.dead && !c.gone)) this.spawnMeganeura(); }
     }
@@ -322,7 +323,7 @@ export class Forest {
     // a T-Rex crossing a trunk slows for two seconds
     for (const c of g.creatures) { if (c.type !== "trex" || c.dead) continue; if (Math.abs(c.pos.x - p.pos.x) > 90 || Math.abs(c.pos.z - p.pos.z) > 90) continue; if (this.trunkNear(c.pos.x, c.pos.z, 1.8)) c.slowT = F.trunks.slowFor; }
     // the bats of the night: two flocks circling crowns near you
-    if (g.isNight && !w.desert.inDesert(p.pos.x, p.pos.z) && w.inForest(p.pos.x, p.pos.z)) {
+    if (g.isNight && !w.desert.inDesert(p.pos.x, p.pos.z) && w.inForest(p.pos.x, p.pos.z) && !inSwamp(p.pos.x, p.pos.z)) {   // update 99: no bats or beetles over the swamp
       this.flockT -= dt;
       if (this.flockT <= 0 || !this.flockCentres.length || this.flockCentres.every((c) => Math.hypot(c.x - p.pos.x, c.z - p.pos.z) > 70)) { this.pickFlockTrees(); this.flockT = 25; }
       for (const b of this.flocks) { const c = this.flockCentres[b.flock]; if (!c) { b.mesh.visible = false; continue; } b.mesh.visible = true; const a = t * (0.9 + b.k * 0.07) + b.ph, r = c.r * (0.7 + 0.3 * Math.sin(t * 0.3 + b.ph)); b.mesh.position.set(c.x + Math.cos(a) * r, c.y + Math.sin(t * 1.7 + b.ph) * 0.8, c.z + Math.sin(a) * r); b.mesh.rotation.y = -a; const an = b.mesh.userData.anim, f = Math.sin(t * 2 * Math.PI * an.hz + b.ph) * an.amp; an.wl.rotation.z = f; an.wr.rotation.z = -f; }

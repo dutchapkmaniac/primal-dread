@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=98";
-import { inFarm, inPasture } from "./farm.js?v=98";
-import { STR } from "../strings.js?v=98";
-import { icons } from "./items.js?v=98";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=98";
+import { CFG } from "./config.js?v=99";
+import { inFarm, inPasture } from "./farm.js?v=99";
+import { STR } from "../strings.js?v=99";
+import { icons } from "./items.js?v=99";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=99";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,8 +16,10 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside, skullH } from "./skull_shape.js?v=98";   // update 81
-const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri"]);
+import { skullInside, skullH } from "./skull_shape.js?v=99";   // update 81
+import { inSwamp, swampOn, swampEdgeDist } from "./swamp_shape.js?v=99";   // update 99: the Tethys Swamp
+const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri",
+  "swspino", "baryonyx", "sarco", "edmonto"]);   // update 99: the swamp's beasts keep out of every safe room too
 export class Creature {
   constructor(type, asset, x, z, ctx, opts = {}) {
     this.type = type;
@@ -71,7 +73,7 @@ export class Creature {
       this.anim = new ClipAnimator(this.body, asset.anims);
     } else if (asset) {
       // non-humanoids: procedural bone chain (legs, neck, tail) driven in code
-      const rig = riggedCreature(asset.model, this.imperator ? "imperator" : type);   // update 39: the Imperator's own plan
+      const rig = riggedCreature(asset.model, this.imperator ? "imperator" : (opts.rig || type));   // update 39: the Imperator's own plan; update 99: opts.rig - a swamp beast walks on a plan it shares
       this.body = rig || asset.model.clone();
       this.rigged = rig;
     } else {
@@ -167,6 +169,10 @@ export class Creature {
     if (this.type === "werewolf" && !this.caveWolf && w.city && w.city.inZone(x, z) && !w.city.inZone(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };
     // update 44: the desert's hunters (and any wandering T-Rex) stop at the castle's sill — the bridge is as far as they come
     if ((this.type === "remotus" || this.type === "altai" || (this.type === "trex" && !this.chain)) && w.city && w.city.inCastle(x, z) && !w.city.inCastle(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };
+    // update 99: the Tethys Swamp - its own beasts never leave it; no forest hunter, wolf or Elisia ever walks in (one that was born inside walks out)
+    if (swampOn()) { const inN = inSwamp(x, z), inO = inSwamp(this.pos.x, this.pos.z);
+      if (this.swampBeast && !inN && (inO || swampEdgeDist(x, z) < swampEdgeDist(this.pos.x, this.pos.z)) && !(this._chasing && swampEdgeDist(x, z) > -(this.cfg.leashOut || 40))) return { x: this.pos.x, z: this.pos.z };   // a chasing beast may follow you leashOut m past the line; outside it only walks back in
+      if (!this.swampBeast && inN && !inO && (this.type === "trex" || this.type === "werewolf" || this.type === "elisia" || this.type === "mother")) return { x: this.pos.x, z: this.pos.z }; }
     // update 29: the raiding werewolf leaps every fence — only the world's edge holds it
     if (this.raid) {
       const sqr = CFG.world.square - 2;
@@ -367,7 +373,7 @@ export class Creature {
       // update 95: a leg of up to CFG.trex.legR from where it stands, anywhere a hunter may go - no home ground, no ring, no circle
       /* update 97: the three born round the temple keep to the middle - their next spot lies within CFG.trex.centreR of the temple (the walk itself, the senses, the hunt: as every other) */
       if (this.centre) { const w = this.ctx.world, R = this.cfg.centreR || 220; for (let i = 0; i < 30; i++) { const a = rng() * Math.PI * 2, d = 20 + rng() * (R - 20), x = Math.cos(a) * d, z = Math.sin(a) * d; if (w.huntGround(x, z) && !w.inRuin(x, z) && Math.hypot(x - this.pos.x, z - this.pos.z) > 25) return [x, z]; } }
-      { const t = this.ctx.world.randomHuntNear(rng, this.pos.x, this.pos.z, this.cfg.legR || 260) || this.ctx.world.randomHuntGround(rng); return t; }
+      { const w = this.ctx.world; let t = null; for (let i = 0; i < 12; i++) { t = i < 6 ? (w.randomHuntNear(rng, this.pos.x, this.pos.z, this.cfg.legR || 260) || w.randomHuntGround(rng)) : w.randomHuntGround(rng); if (!t || !swampOn() || !inSwamp(t[0], t[1])) break; } return t; }   // update 99: never a spot in the swamp (the first try is the old one, so outside it nothing changes)
       // update 38: the ten extra hunters roam anywhere OUTSIDE the old circle
       if (this.zone === "outside") return this.ctx.world.randomOutsideForest(rng, CFG.trex.extraMinR);
       // update 28: frontier hunters patrol the SQUARE outer band — polar
@@ -449,6 +455,7 @@ export class Creature {
   }
 
   hit(dmg, game, weapon) {
+    if (this._onHit) { this._onHit(dmg, game, weapon); return; }   // update 99: a swamp beast answers a blow by its own rules (swamp_life.js)
     if (this.small && game.forest && game.forest.hitSmall(this, dmg, game, weapon)) return;   // update 69: the insects and bats take blows by the table
     if (this.type === "trike") {
       game.audio.sHit();
@@ -536,6 +543,7 @@ export class Creature {
   // update 11: a THROWN spear found its mark — the only wound a T-Rex knows
   spearHit(game, head) {
     if (this.dead) return;
+    if (this._onSpear) { this._onSpear(game, head); return; }   // update 99: a swamp beast takes a thrown spear by its own rules
     if (this.type === "elisia") {   // update 35: no thrown thing touches her
       game.audio.sHit();
       game.ui.toast(this.form === "evil" ? STR.spearImmune : STR.elisiaUnharmed);
@@ -697,6 +705,7 @@ export class Creature {
     }
 
     this.speed = 0;
+    if (this._ai) { this._ai(dt, game); return; }   // update 99: a swamp beast thinks, moves and places its own body (swamp_life.js)
     switch (this.type) {
       case "trex": this.updateTrex(dt, game); break;
       case "mother": this.updateMother(dt, game); break;

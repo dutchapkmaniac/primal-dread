@@ -1,19 +1,23 @@
 import * as THREE from "three";
-import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=98";   // update 40: the grass has a hole under the castle lake
+import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=99";   // update 40: the grass has a hole under the castle lake
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CFG } from "./config.js?v=98";
-import { Desert } from "./desert.js?v=98";   // update 36
-import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=98";
+import { CFG } from "./config.js?v=99";
+import { Desert } from "./desert.js?v=99";   // update 36
+import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=99";
 
 // World geometry, colliders, zones and day/night environment.
 // North = -Z. Three-floor roman ruin at the origin; a winding sandy path
 // disappears into a dense forest and eventually finds the tree hut.
 
 const V = { x: 0, z: 0 };
+// update 99: one light preset leaning toward another (kept objects: updateEnv runs every step)
+const _eA = new THREE.Color(), _eB = new THREE.Color();
+function mixEnv(out, a, b, t) { for (const k of ["sky", "fog", "hemiSky", "hemiGnd", "sun"]) (out[k] ||= new THREE.Color()).copy(_eA.set(a[k])).lerp(_eB.set(b[k]), t); for (const k of ["fogNear", "fogFar", "hemi", "sunI"]) out[k] = a[k] + (b[k] - a[k]) * t; return out; }
 
-import { makeHills } from "./forest.js?v=98";
-import { pointInPoly, hiddenPathDist } from "./hidden.js?v=98";   // update 75   // update 69: the forest's mild hills
-import { skullInside, skullH, skullCell, skullGround, skullDrawn, inSkullExt } from "./skull_shape.js?v=98";   // update 81: Skull Valley's floor and cliffs
+import { makeHills } from "./forest.js?v=99";
+import { pointInPoly, hiddenPathDist } from "./hidden.js?v=99";   // update 75   // update 69: the forest's mild hills
+import { skullInside, skullH, skullCell, skullGround, skullDrawn, inSkullExt } from "./skull_shape.js?v=99";   // update 81: Skull Valley's floor and cliffs
+import { swampOn, swampCell, swampCellAt, swampGround, swampDepth, swampMud, inSwamp, inStillPond } from "./swamp_shape.js?v=99";   // update 99: the Tethys Swamp
 
 export class World {
   constructor(scene, assets, rng) {
@@ -114,6 +118,7 @@ export class World {
     if (this.hiddenZone && this.hiddenZone.active && this.hiddenZone.inside(x, z)) return true;   // update 75: the hidden night keeps every beast out
     if (this.city && this.city.isSafe(x, z, y)) return true;   // update 39: the city's walls (not the chained beast's reach)
     if (this.skullZone && this.skullZone.isSafe(x, z, y)) return true;   // update 81: Hendrik's tent, the eye-socket shelter, a fed den
+    if (this.swampZone && this.swampZone.isSafe(x, z, y)) return true;   // update 99: the lab under its hill
     return this.onHut(x, z, y);
   }
   inFarm(x, z) { return inFarm(x, z); }
@@ -168,7 +173,8 @@ export class World {
 
   // what the player is standing on — drives footstep sound
   surfaceAt(x, z, y) {
-    if (this.inContainer(x, z)) return "metal";           // update 28: steel rings like steel
+    if (this.inContainer(x, z)) return "metal";
+    if (swampOn() && swampCellAt(x, z)) { const sf = this.swampSurface && this.swampSurface(x, z, y); if (sf) return sf; if (swampDepth(x, z) > 0.03 && y < CFG.swamp.waterY + 0.05) return "water"; if (swampMud(x, z) > 0.3) return "mud"; }   // update 99: the swamp's water, banks, walkways and the lab           // update 28: steel rings like steel
     const fs = farmSurface(x, z, y);                      // update 29: the farmhouse floors and the terrace
     if (fs) return fs;
     if (this.inRuin(x, z) || this.inLighthouse(x, z)) return "stone";
@@ -204,12 +210,13 @@ export class World {
     if (this.city) { const cy = this.city.floorH(x, z, y); if (cy !== null && cy !== undefined) return cy; }
     // update 70: the mountain's 0 outside its foot is not a floor (it kept every dip of the hills at sea level: you walked on air
     // over a hollow); the hill's own height, up or down, is the forest's ground
-    const mh = this.mountainH(x, z), hh = this.hill ? this.hill.h(x, z) : 0, cands = mh !== 0 ? [mh] : [];
+    const mh = this.mountainH(x, z), hh = this.hill ? (swampOn() && swampCellAt(x, z) ? swampGround(x, z) : this.hill.h(x, z)) : 0, cands = mh !== 0 ? [mh] : [];   /* update 99: the swamp's ground REPLACES the forest's under it (its beds lie lower; a lower candidate would never win) */
     if (this.hill) cands.push(hh);   // update 69
     if (this.hiddenFloor) { const hf = this.hiddenFloor(x, z, y); if (hf !== null && hf !== undefined) cands.push(hf); }   // update 75: the bridge over the hidden lake
     if (this.city) { const cm = this.city.mountainH(x, z); if (cm !== 0) cands.push(cm); }   // update 39: the city's mountain (update 70: its 0 outside is no floor either)
     this.desert.groundCand(x, z, cands);   // update 36: dunes, the oasis, the bridge decks
     { if (skullCell(Math.floor(x / this.hill.G), Math.floor(z / this.hill.G), this.hill.G)) { const sg = skullGround(x, z, this.hill.G, this.hill.at); if (sg > 0.02) cands.push(sg); if (this.skullTop) { const tt = this.skullTop(x, z); if (tt !== null) cands.push(tt); } } if (this.skullFloor) { const sf = this.skullFloor(x, z, y); if (sf !== null && sf !== undefined) return sf; if (this.skullRoof) { const rf = this.skullRoof(x, z, y); if (rf !== null) cands.push(rf); } }   /* update 91: a dungeon floor overrides the mountain it lies under; update 94: the skull's own crown is ground (you sank 2 m into it) */ if (this.boneFloor) { const bf = this.boneFloor(x, z, y); if (bf !== null && bf !== undefined) return bf; } }   // update 81: the valley's cliffs, the way up to the eye; update 82: the Bone Mentor's tunnel; update 85: the tunnel's floor OVERRIDES the plain above it (as a candidate the plain's 0 won and held you at the roof)
+    if (this.swampFloor && swampOn()) { const sf = this.swampFloor(x, z, y, cands); if (sf !== null && sf !== undefined) return sf; }   // update 99: the lab's floor overrides the hill over it; walkways and docks are candidates
     // the treetop perch (update 27): while climbing, the crown holds you
     if (this.climbSpot && Math.abs(x - this.climbSpot.x) < 1.3
         && Math.abs(z - this.climbSpot.z) < 1.3 && y > this.climbSpot.y - 2) {
@@ -2703,7 +2710,8 @@ export class World {
       const lists = { floor: [], grass: [] };
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const ix = cx + i, iz = cz + j, floor = inRect((ix + 0.5) * G, (iz + 0.5) * G);
-        if (skullDrawn(() => skullCell(ix, iz, G))) { covered[(iz - n0) * NC + (ix - n0)] = 255; continue; }   // update 81: Skull Valley draws its own ground on these cells (update 98: as it is drawn, out to the map's edge)
+        if (skullDrawn(() => skullCell(ix, iz, G))) { covered[(iz - n0) * NC + (ix - n0)] = 255; continue; }
+        if (swampCell(ix, iz)) { covered[(iz - n0) * NC + (ix - n0)] = 255; continue; }   // update 99: the swamp draws its own ground on these cells   // update 81: Skull Valley draws its own ground on these cells (update 98: as it is drawn, out to the map's edge)
         if (!floor && hill.at(ix, iz) === 0 && hill.at(ix + 1, iz) === 0 && hill.at(ix, iz + 1) === 0 && hill.at(ix + 1, iz + 1) === 0) { const mx = (ix + 0.5) * G, mz = (iz + 0.5) * G, e = Math.max(Math.abs(mx), Math.abs(mz)); if (e <= LQ || e > FILL || this.desert.riverInfo(mx, mz).side > 0) continue; }   /* update 95: the flat grass plane ends at 1300 m - in the new ring a level cell is real grass too (not on the desert's bank: the sand lies there) */
         const a = j * W1 + i, b = (j + 1) * W1 + i, c = (j + 1) * W1 + i + 1, d = j * W1 + i + 1;
         (floor ? lists.floor : lists.grass).push(a, b, d, b, c, d); cells++; covered[(iz - n0) * NC + (ix - n0)] = 255;
@@ -3284,6 +3292,7 @@ export class World {
     /* update 98: the trees that stood where Skull Valley now runs on to the map's edge (the straight strip of forest grass behind its wall) are not drawn.
        Their colliders stay until main.js turns the valley's new edge on (cutValleyTrees), so nothing placed after them is placed anywhere else. */
     const cut98 = this.valleyCut98 = new Set(positions.filter(([x, z]) => skullDrawn(() => inSkullExt(x, z) || skullH(x, z) > 0.3)));
+    const cut99 = this.swampTrees99 = new Set(positions.filter(([x, z]) => inSwamp(x, z)));   /* update 99: the trees inside the swamp's line are drawn by the swamp as its own trees, on the same spots (their colliders, shade and climbing stay) */
     const treeAsset = this.assets.glb.tree;
     const dummy = new THREE.Object3D();
     if (treeAsset) {
@@ -3298,7 +3307,7 @@ export class World {
       this.treePoints = positions.map(([x, z]) => [x, z]);
       this.treePlacements = positions;   // update 77: x, z, scale, yaw - the hidden forest sets its carvings on the real bark
       for (const p of positions) {
-        if (cut98.has(p)) continue;   // update 98
+        if (cut98.has(p) || cut99.has(p)) continue;   // update 98; update 99
         const k = Math.floor((p[0] + HALF) / CELL) * 1000 + Math.floor((p[1] + HALF) / CELL);
         let arr = cells.get(k);
         if (!arr) cells.set(k, arr = []);
@@ -3348,7 +3357,7 @@ export class World {
       if (am) {
         const t = am.model.clone();
         t.position.set(ax, this.hill ? this.hill.h(ax, az) : 0, az);
-        this.scene.add(t);
+        this.scene.add(t); (this.appleTreeMeshes ||= []).push(t);   // update 99: kept, so the swamp can take the four inside it away
       } else {
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2.6, 6),
           new THREE.MeshStandardMaterial({ color: 0x4a3b28 }));
@@ -3494,7 +3503,7 @@ export class World {
   }
 
   respawnApples() {
-    for (const a of this.apples) { a.taken = false; a.mesh.visible = true; }
+    for (const a of this.apples) { if (a.gone) continue; a.taken = false; a.mesh.visible = true; }   // update 99: an apple whose tree the swamp took never comes back
   }
   // each dawn: fresh random loot, and each chest re-rolls its snake
   refillChests(rng) {
@@ -3706,8 +3715,9 @@ export class World {
   updateEnv(k, warm = false) {
     this.nightK = k;
     let n = warm && CFG.env.cave ? CFG.env.cave : CFG.env.night;   // update 42: the cavern's warm night
-    const d = CFG.env.day;
+    let d = CFG.env.day;
     if (this.hiddenK > 0 && CFG.env.hidden) { const Hn = CFG.env.hidden, hk = this.hiddenK, mc = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), hk), ml = (a, b) => a + (b - a) * hk; n = { sky: mc(n.sky, Hn.sky), fog: mc(n.fog, Hn.fog), fogNear: ml(n.fogNear, Hn.fogNear), fogFar: ml(n.fogFar, Hn.fogFar), hemiSky: mc(n.hemiSky, Hn.hemiSky), hemiGnd: mc(n.hemiGnd, Hn.hemiGnd), hemi: ml(n.hemi, Hn.hemi), sun: mc(n.sun, Hn.sun), sunI: ml(n.sunI, Hn.sunI) }; }   // update 75: the Monial night
+    if (this.swampK > 0.001 && CFG.env.swampDay) { const sk = this.swampK; d = mixEnv(this._swD ||= {}, d, CFG.env.swampDay, sk); n = mixEnv(this._swN ||= {}, n, CFG.env.swampNight, sk); }   // update 99: the swamp's mist and light, by how far in you stand
     const lerpC = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), k);
     const lerp = (a, b) => a + (b - a) * k;
     this.scene.background = lerpC(d.sky, n.sky);
@@ -3806,6 +3816,8 @@ export class World {
         z = c.z + (dz / dd2) * minD;
       }
     }
+    // update 99: the swamp's deep water turns you back the same way (wade in up to CFG.swamp.wade, the deep pushes you toward the shallows)
+    if (swampOn() && y < CFG.swamp.waterY + 0.1 && swampCellAt(x, z) && !inStillPond(x, z, 1)) { const W = CFG.swamp.wade; let d = swampDepth(x, z); for (let k = 0; k < 8 && d > W; k++) { const e = 0.6, gx = swampDepth(x + e, z) - swampDepth(x - e, z), gz = swampDepth(x, z + e) - swampDepth(x, z - e), gl = Math.hypot(gx, gz) || 1; x -= gx / gl * 0.45; z -= gz / gl * 0.45; d = swampDepth(x, z); } }
     // lighthouse shell: a ring with a door gap (south), passable when open
     const LH = CFG.lighthouse;
     {

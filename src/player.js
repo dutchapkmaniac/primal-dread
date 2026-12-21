@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=98";
-import { STR } from "../strings.js?v=98";
-import { Inventory } from "./items.js?v=98";
+import { CFG } from "./config.js?v=99";
+import { STR } from "../strings.js?v=99";
+import { Inventory } from "./items.js?v=99";
 
 export class Player {
   constructor(camera, ctx) {
@@ -210,7 +210,7 @@ export class Player {
     }
 
     const drunk = game.drunkT > 0;
-    const speed = this.sprinting ? P.sprint * (drunk ? CFG.wine.speedMult : 1) : this.sneak ? P.sneak : P.walk;
+    const speed = (this.sprinting ? P.sprint * (drunk ? CFG.wine.speedMult : 1) : this.sneak ? P.sneak : P.walk) * (w.swampZone ? w.swampZone.playerSlow(this) : 1);   // update 99: the swamp's mud and water hold you
 
     // camera-relative movement
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
@@ -384,6 +384,7 @@ export class Player {
     }
     for (const c of [...game.creatures, ...game.wolves]) {
       if (c.dead) continue;
+      if (c._meleeAt) { if (c._meleeAt(this.pos.x, this.pos.z, this.pos.y, fx, fz, K.range, K.arcCos)) { c.hit(K.dmg, game, weapon); return; } continue; }   // update 99: a swamp beast is struck anywhere along its long body
       const dx = c.pos.x - this.pos.x, dz = c.pos.z - this.pos.z;
       const d = Math.hypot(dx, dz);
       const reach = K.range + c.cfg.height * 0.3;

@@ -1,6 +1,6 @@
-import { STR } from "../strings.js?v=98";
-import { CFG } from "./config.js?v=98";
-import { iconUrl } from "./items.js?v=98";
+import { STR } from "../strings.js?v=99";
+import { CFG } from "./config.js?v=99";
+import { iconUrl } from "./items.js?v=99";
 
 const $ = (s) => document.querySelector(s);
 
@@ -821,7 +821,7 @@ export class UI {
   death(reason, onRespawn) {
     this.wantLock = false;
     document.exitPointerLock?.();
-    const flavor = { trex: STR.deadEaten, mother: STR.deadMother, werewolf: STR.deadWolf, hunger: STR.deadHunger, cow: STR.deadCow, elisia: STR.deadElisia, alio: STR.deadAlio, cactus: STR.deadCactus }[reason] || "";
+    const flavor = { trex: STR.deadEaten, mother: STR.deadMother, werewolf: STR.deadWolf, hunger: STR.deadHunger, cow: STR.deadCow, elisia: STR.deadElisia, alio: STR.deadAlio, cactus: STR.deadCactus, baryonyx: STR.swamp && STR.swamp.deadBary, sarco: STR.swamp && STR.swamp.deadSarco, swspino: STR.swamp && STR.swamp.deadSpino, edmonto: STR.swamp && STR.swamp.deadEdmonto }[reason] || "";   /* update 99 */
     const s = this.screen(`
       <h1>${STR.dead}</h1><h2>${flavor}</h2>
       <p>${STR.deathHint}</p>

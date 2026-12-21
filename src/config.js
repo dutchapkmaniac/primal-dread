@@ -3,7 +3,7 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=98";
+export const ASSET_V = "?v=99";
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -72,7 +72,7 @@ export const CFG = {
       rosemary: 0.1, belladonna: 0.05, aloe: 1 / 30, valerian: 1 / 64, vials: 0.25, vialsN: 5 },
   },
   potionFx: { food: 20, heal: 20, energy: 40, staminaEnergy: 20, predator: 180, silence: 180, invis: 180, dread: 120, thickskin: 240, stamina: 120, regen: 240, regenEvery: 2, immune: 300, immortal: 300, immortalSkin: 300, nightvision: 300,
-    sightMult: 0.6, noiseMult: 0.6, thickMult: 0.75, dinoSources: ["trex", "alio", "croc", "trike", "spino", "mother"], notDino: ["pig", "chicken", "goat", "cow", "werewolf", "elisia", "bat", "beetle", "meganeura"],
+    sightMult: 0.6, noiseMult: 0.6, thickMult: 0.75, dinoSources: ["trex", "alio", "croc", "trike", "spino", "mother", "swspino", "baryonyx", "sarco", "edmonto"], notDino: ["pig", "chicken", "goat", "cow", "werewolf", "elisia", "bat", "beetle", "meganeura"],
     printEvery: 0.5, printStep: 0.9, printsPer: 40, printR: 120, printLife: 20, printSize: [0.45, 1.3], maxPrints: 2000 },
   // update 74: the volcano, ember leaf, the silver mine and the evil dagger
   volcano: { capD: 45, lavaR: 40, lavaDrop: 1.6, glowDay: 0.45, glowNight: 1.7, glowLightNight: 60, glowR: 220, plumeN: 14, plumeRise: 30, plumeH: 120, plumeSize0: 9, plumeSize1: 44, haloSize: 150, haloNight: 0.55, haloRange: 250,
@@ -410,6 +410,9 @@ export const CFG = {
     // update 29: Dirk's farm
     cooked_beef:   { hu: 20 },           // update 30: cooked from raw_beef at a furnace or campfire
     cooked_pachy:  { hu: 24, hp: 6 },    // update 81: the dome-head's meat, cooked
+    cooked_bary:   { hu: 22 },           // update 99: the Baryonyx, cooked
+    cooked_lepidotes: { hu: 12 },        // update 99: the swamp's heavy-scaled fish, cooked
+    horsetail_shoots: { hu: 4 },         // update 99: young horsetail - barely a meal (the Edmontosaurus think otherwise)
     pinanga:       { hu: 10 },           // update 93: the oversized palm fruit of the deep under the Great Skull
     garlic_bread:  { hu: 40 },           // update 82: the Bone Mentor's giant garlic bread
     blueberries:   { hu: 5 },            // a snack on their own — five of them crown a bowl of yogurt
@@ -423,10 +426,11 @@ export const CFG = {
   cookMap: { moonfish: "cooked_moonfish", raw_meganeura: "cooked_meganeura", raw_pork: "cooked_pork", raw_chicken: "cooked_chicken", egg: "cooked_eggs", raw_wolf: "cooked_wolf", raw_fish: "cooked_fish", raw_trex: "cooked_trex", raw_goat: "cooked_goat",
     bowl_milk: "bowl_yogurt",            // update 29: milk sets into yogurt (needs a lemon + the scroll, see cookExtra)
     raw_beef: "cooked_beef",           // update 30: a cow's meat comes raw
-    raw_pachy: "cooked_pachy" },       // update 81: Pachy meat
+    raw_pachy: "cooked_pachy",         // update 81: Pachy meat
+    raw_bary: "cooked_bary", raw_lepidotes: "cooked_lepidotes", edmonto_egg: "cooked_eggs" },   // update 99: the swamp
   // the campfire has no pan — meat only, no eggs
-  cookedMeat: ["cooked_pork", "cooked_chicken", "cooked_wolf", "cooked_fish", "cooked_trex", "cooked_goat", "cooked_beef", "cooked_pachy"],   // update 36: what an altai steals
-  campfireCooks: ["raw_pork", "raw_chicken", "raw_wolf", "raw_fish", "raw_trex", "raw_goat", "bowl_milk", "raw_beef", "raw_pachy"],
+  cookedMeat: ["cooked_pork", "cooked_chicken", "cooked_wolf", "cooked_fish", "cooked_trex", "cooked_goat", "cooked_beef", "cooked_pachy", "cooked_bary", "cooked_lepidotes"],   // update 36: what an altai steals
+  campfireCooks: ["raw_pork", "raw_chicken", "raw_wolf", "raw_fish", "raw_trex", "raw_goat", "bowl_milk", "raw_beef", "raw_pachy", "raw_bary", "raw_lepidotes"],
   // update 29: two-ingredient cooks — the raw item plus a SECOND item from the
   // pack, and only once the matching scroll has been studied
   cookExtra: { bowl_milk: { needs: "lemon", scroll: "yogurt" } },
@@ -637,7 +641,10 @@ export const CFG = {
   fireflies: { clusters: 9, per: 11, litClusters: 5 },
   respawnTime: 60,
 
-  modelScale: { et_door: 4.0, et_fence: 1.8, et_collar: 1.0, et_vaultdoor: 6.0, et_censer: 1.4, et_bench: 2.4, et_altar: 13.5,   // update 43: fences a third taller, the giants' bench, the altar   // update 42 (Higgsfield text-to-3D)
+  modelScale: { baryonyx: 3.4, edmonto: 4.2, sarco: 1.25, ptera: 0.95,   // update 99: the swamp's animals (heights: ~10 m, ~11 m, ~10 m long; a 6.5 m wingspan)
+    sw_cypress: 13, sw_araucaria: 13, sw_ginkgo: 12, sw_scaletree: 13, sw_treefern: 4.0, sw_cycad: 1.6, sw_horsetail: 1.8,   // update 99: its trees at the forest tree's height (13 m x each spot's own scale)
+    lab_bed: 0.75, lab_chest: 0.8, lab_fridge: 1.85, lab_desk: 1.3, lab_tank: 2.0, sample_case: 0.42, generator: 1.4,   // update 99: the lab
+    et_door: 4.0, et_fence: 1.8, et_collar: 1.0, et_vaultdoor: 6.0, et_censer: 1.4, et_bench: 2.4, et_altar: 13.5,   // update 43: fences a third taller, the giants' bench, the altar   // update 42 (Higgsfield text-to-3D)
     et_bed: 2.0, et_lamppost: 4.6, et_torchbearer: 5.2, et_chainpost: 3.6, et_ceilinglamp: 1.8, et_throne: 4.2, et_gate: 10,   // update 40
     etdagger3d: 0.95, etsword3d: 1.6, etspear3d: 2.6,   // update 40: the generated weapons (upright scans; turned to lie along -x in buildEternialWeapons)
     knightstatue: 3.0, koreano: 2.5, ricanda: 7.0, pinanga: 3.2,   /* update 93 */ trex: 5.4, trexgreen: 5.4, werewolf: 1.9, majunga: 5.4, theri: 7.0, pachy: 2.6, hendrik: 1.75, sv_tent: 4.2, sv_chest: 1.0, sv_skull: 28, sv_skull_lo: 28, sv_spine_lo: 9, sv_ribcage: 24, sv_ribcage_lo: 24, sv_skullmouth: 34, sv_boneportal: 30, sv_spine: 9, sv_skeleton: 12, bonementor: 6.0, prisoner_m1: 5.5, prisoner_m2: 5.4, prisoner_f1: 6.3, prisoner_f2: 5.1, sv_mouthcave: 16, sv_skullcliff: 34, sv_bonearch: 18, sv_amberlantern: 0.5, sv_bonespear: 2.4, sv_garlic: 1.6, /* update 81: Skull Valley */ pig: 0.85, chicken: 0.42, tree: 13, appletree: 6.5, chest: 0.75, statue: 2.7,
@@ -681,7 +688,8 @@ export const CFG = {
     et_witch: 1.72, et_hadro: 4.6, et_fishcrate: 1.0, et_woodpile: 1.5, et_herbstall: 3.8, et_barrel: 1.1, et_furnace: 1.35, et_silverore: 1.2, hf_farmer: 1.78, hf_wife: 1.68, hf_explorer: 1.8, hf_witch: 2.05, hf_warrior: 2.1, hf_historian: 1.7, hf_lady: 1.75, hf_fountain: 4.2, hf_fountain2: 4.2, hf_lantern: 0.55, hf_starflower: 0.95, hf_magicmush: 0.85, hf_voidbloom: 0.75, hf_infial: 1.1, hf_moonrock: 1.3, hf_lamppost: 3.2, hf_interior: 1.5, hf_pedestal: 1.7, hf_rottenbasket: 0.3, hf_rottencrate: 0.62, hf_minelantern: 0.62, hf_emberleaf: 0.8, hf_evildagger: 0.5, hf_holydagger: 0.5, hf_spear: 1.7, duco2: 0.93, hf_staff: 1.75, hf_dagger: 0.5, et_rock1: 1.3, et_rock2: 1.3, et_rock3: 0.35, et_vein1: 1.0, et_vein2: 0.4, et_vein3: 1.2,   // update 59: the mine's stones and its three vein shapes   // update 58: the hospital's cabinet, the house's chest, the mine shop   // update 39: the Eternials (3.10 m men, 2.80 m women) and the legend's statue
     k_potrack: 1.1, k_hutch: 2.0, k_basket: 0.3, k_shelf: 0.6, k_herbs: 0.7,
     b_basin: 0.88, b_towel: 0.45, b_cabinet: 0.75, b_mirror: 0.9, hall_lamp: 0.8 },
-  modelYaw: { et_door: Math.PI / 2, et_fence: Math.PI / 2, et_vaultdoor: Math.PI / 2,   // update 42: these scans are thin along x — turned so the face looks along z
+  modelYaw: { lab_fridge: -Math.PI / 2, lab_desk: -Math.PI / 2, lab_chest: -Math.PI / 2, sample_case: -Math.PI / 2,   // update 99: their fronts were on +x - now on +z like every model
+    et_door: Math.PI / 2, et_fence: Math.PI / 2, et_vaultdoor: Math.PI / 2,   // update 42: these scans are thin along x — turned so the face looks along z
     et_bed: Math.PI,   // update 40: the bed scan has its headboard at -z; the city puts the head at +z
     trex: 0, werewolf: 0, pig: 0, chicken: 0, tree: 0, appletree: 0, chest: 0, statue: 0,
     bedroll: 0, hutbed: 0, kitchen: 0, bill: 0, storagechest: 0, boulder: 0,
@@ -867,7 +875,7 @@ export const CFG = {
   // edge, edgeN segments of it carry the cliff ridge; the rest follows the river). World z grows south.
   skull: {
     poly: [[82, 868], [215, 1012], [420, 800], [800, 592], [1100, 382], [1345, 200], [1345, 1345], [302, 1345], [262, 1240], [197, 1120], [104, 975]],
-    edgeN: 5, edgeStart: 42, edgeRidge: { h: 26, w: 44 }, edgeWall: { h: 42, w: 80 },
+    edgeN: 5, edgeStart: 42, edgeRidge: { h: 26, w: 44 }, passes99: [[315, 908, 44, 46], [595, 704, 44, 70], [1059, 411, 44, 46]], passHw: 6, passNotch: 12, passEnd: 10, edgeWall: { h: 42, w: 80 },
     /* update 92: NO rock on the desert's side of the river (v91 ran the range across it as a mountain on the desert bank - the user: "why did you
        put a mountain here, I never asked"). The range ends on its OWN bank: west of the river's line everything is level (westClear), and on the
        valley's side the wall comes down to the water over 45 m (notch) instead of standing as a cut. The lattice still runs past the map's south edge. */
@@ -962,7 +970,7 @@ export const CFG = {
     veinChance: 0.35, fossilChance: 1 / 100, fossilChancePick: 1 / 50, mineTime: 2.4, digTime: 2.6,
     digLoot: [["bone", 10, 1], ["majunga_tooth", 3, 1], ["fossil_vein", 4, 1], ["rope", 2, 1]],
     giftRefillDays: 3, pickTradeVeins: 5, pickPerDay: 5, spadeVeins: 3,
-    amuletHp: 5, amuletSources: ["trex", "mother", "spino", "spinobaby", "croc", "alio", "pachy", "theri", "trike"],
+    amuletHp: 5, amuletSources: ["trex", "mother", "spino", "spinobaby", "croc", "alio", "pachy", "theri", "trike", "swspino", "baryonyx", "sarco", "edmonto"],
     whistleCd: 20, whistleAhead: 30, whistleR: 60,
     howl: [40, 90],
   },
@@ -1005,6 +1013,69 @@ export const CFG = {
     drops: [], respawn: 600, fleeR: 0, fleeSpeed: 0,
   },
 
+  // update 99: the Tethys Swamp's animals (swamp_life.js). Water and mud slow them exactly as they slow you (Swamp.slow).
+  // leashOut: how far past the swamp's line a beast that is chasing you follows before it turns back. wadeMax: the deepest water it wades.
+  swspino: { height: 6.2, leashOut: 40, wadeMax: 1.6, fishChance: 0.35, fishTime: [25, 50] },   // the two brown sail-backs: CFG.spino's ears, eyes and bite on top
+  baryonyx: {
+    height: 3.4, speed: 2.2, smellSpeed: 3.5, meatSpeed: 4.5, chaseSpeed: 8.5, hp: 600, smellR: 120, sightR: 24, noiseMult: 1.2,
+    loseDist: 40, loseTime: 5, losLose: 3, biteRange: 2.6, biteDmg: 35, biteCd: 1.5, stepInterval: 0.7, roarCd: 8,
+    eatTime: 6, eatR: 12, fullTime: 30, limpSpeed: 2.0, limpTime: 40, respawn: 480, leashOut: 40, wadeMax: 1.25,
+    drops: [["bary_claw", 1], ["raw_bary", 2]],
+  },
+  edmonto: {
+    height: 4.2, speed: 1.5, gait: 0.6, chargeSpeed: 6.5, stampedeSpeed: 7.2, chargeTime: 14, stampedeTime: 9,
+    trampleDmg: 30, trampleCd: 1.2, predatorR: 28, stampedeEvery: [300, 700], thunderChance: 0.5, homeR: 90, feedR: 4,
+    leashOut: 40, wadeMax: 1.25,
+  },
+  sarco: {
+    height: 1.25, speed: 1.2, stalkSpeed: 2.5, lungeSpeed: 11, lungeTime: 1.2, hp: 840, alertR: 16, lungeR: 9,
+    biteRange: 2.6, biteDmg: 40, biteCd: 1.8, sink: 1.1, leash: 3, lungeLeash: 6, respawn: 600,
+    fightR: 14, fightTime: [10, 15], fightCd: 60,
+    // a blow by what is in your hand (a thrown spear is CFG.spear's, like the T-Rex hunt): it takes many
+    hitDmg: { fists: 8, knife: 20, silver_dagger: 20, silver_dagger_plain: 20, trex_dagger: 30, imp_dagger: 30, evil_dagger: 30, monial_dagger: 30, et_dagger: 35,
+      machete: 40, axe: 40, spear: 40, bone_spear: 45, amber_spear: 45, amber_spear_ench: 45, et_spear: 60, et_sword: 60, arrow: 25, silver_arrow: 30, default: 20 },
+    drops: [["croc_skin", 2]],
+  },
+  swampLife: { spinos: 2, barys: 3, herds: 2, perHerd: 5, sarcos: 4, pteras: 3, flies: 6, nestEggs: 5, eggRegrow: 600, farR: 150 },
+
+  // update 99 (prompt 41): THE TETHYS SWAMP - north-east, above the Hidden Forest with forest between. The outline is the owner's red
+  // line (38 points, within 11 m of the drawn stroke). Its ground, water, plants, animals and the lab live in swamp_*.js.
+  swamp: {
+    poly: [[180, -1305], [210, -1330], [295, -1360], [350, -1370], [465, -1350], [655, -1395], [735, -1400], [865, -1385], [970, -1335], [1175, -1340], [1210, -1330], [1260, -1305], [1310, -1205], [1380, -1140], [1390, -1110], [1420, -1070], [1385, -930], [1390, -875], [1375, -855], [1295, -830], [1125, -815], [925, -940], [825, -920], [730, -940], [680, -915], [630, -855], [595, -835], [550, -840], [485, -885], [390, -870], [355, -890], [340, -955], [300, -1005], [350, -1080], [335, -1140], [305, -1155], [170, -1150], [130, -1170]],
+    waterY: -1.0,              // the swamp's one water level: its beds are carved below it, its banks run down to it
+    edgeKeep: 8, edgeFade: 30, // the outer 8 m keep the forest's own height exactly (no seam), the next 30 m turn into the swamp
+    lowY: -0.62, lowNoise: 0.2, bank: 9,
+    wade: 1.25,                // deeper water turns you back (the lake's rule)
+    channels: [
+      { pts: [[200, -1260], [260, -1230], [330, -1215], [420, -1205], [500, -1175], [590, -1165], [680, -1150], [760, -1150]], w: 9, depth: 0.8 },
+      { pts: [[760, -1150], [860, -1135], [950, -1110], [1040, -1070], [1130, -1030], [1220, -1000], [1290, -985]], w: 9, depth: 0.8 },
+      { pts: [[760, -1150], [740, -1080], [715, -1010], [700, -960]], w: 6, depth: 0.6 },
+      { pts: [[760, -1150], [720, -1220], [690, -1290], [640, -1330]], w: 6, depth: 0.6 },
+      { pts: [[420, -1205], [430, -1120], [470, -1040], [510, -960]], w: 5, depth: 0.5 },
+    ],
+    pools: [
+      { id: "lagoon", x: 760, z: -1150, rx: 70, rz: 48, depth: 2.6 },
+      { id: "bones", x: 250, z: -1250, rx: 45, rz: 32, depth: 0.7 },
+      { id: "east", x: 1260, z: -990, rx: 40, rz: 30, depth: 1.0 },
+      { id: "southeast", x: 1150, z: -880, rx: 35, rz: 22, depth: 0.6 },
+      { id: "still", x: 560, z: -1300, rx: 26, rz: 18, depth: 1.6 },
+    ],
+    labHill: { x: 1325, z: -1125, r: 55, h: 13 },
+    // the lab: its rooms under the hill (x0..x1, z0..z1), the floor, how far the hill lies over the roof, the cut before its door
+    lab: { x0: 1290, x1: 1310, z0: -1135, z1: -1115, floor: -0.55, cover: 3.9, roof: 3.4, trench: { x0: 1270, x1: 1290, z0: -1130, z1: -1120 } },
+    // the places it has (discovered by standing there; a fed Edmontosaurus and the portals take you to the ones you found)
+    spots: [
+      { id: "sw_gate", x: 590, z: -858, r: 16, arrive: [590, -872] },
+      { id: "sw_lagoon", x: 760, z: -1088, r: 22, arrive: [775, -1084] },
+      { id: "sw_docks", x: 745, z: -1092, r: 12, arrive: [735, -1084] },
+      { id: "sw_dome", x: 905, z: -1235, r: 18, arrive: [905, -1212] },
+      { id: "sw_cages", x: 460, z: -985, r: 16, arrive: [446, -975] },
+      { id: "sw_bones", x: 245, z: -1215, r: 20, arrive: [262, -1205] },
+      { id: "sw_rows", x: 1210, z: -905, r: 22, arrive: [1218, -925] },
+      { id: "sw_lab", x: 1262, z: -1125, r: 14, arrive: [1258, -1125] },
+      { id: "sw_pond", x: 560, z: -1325, r: 20, arrive: [585, -1322] },
+    ],
+  },
   locations: [
     { id: "temple", x: 0, z: 0, r: 26 },
     { id: "witch", x: 378, z: -450, r: 14 },   // update 70: the witch's hut (found by standing at it, teleportable like the rest)
@@ -1069,6 +1140,9 @@ export const CFG = {
     cave:  { sky: 0x0b101c, fog: 0x1a1410, fogNear: 30, fogFar: 150,
              hemiSky: 0x7a6c58, hemiGnd: 0x33291f, hemi: 0.66,
              sun: 0x9a8a70, sunI: 0.52 },
+    // update 99: the swamp's warm green-orange mist (blended in by how far into the swamp you stand)
+    swampDay: { sky: 0x7d7552, fog: 0x7d7552, fogNear: 12, fogFar: 88, hemiSky: 0xa89a6a, hemiGnd: 0x3a3520, hemi: 0.8, sun: 0xd8b878, sunI: 0.55 },
+    swampNight: { sky: 0x141810, fog: 0x161a10, fogNear: 6, fogFar: 48, hemiSky: 0x2a3020, hemiGnd: 0x0c0e08, hemi: 0.45, sun: 0x6a7a58, sunI: 0.25 },
     accent: 0xb06a2c,
   },
 

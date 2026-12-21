@@ -1,29 +1,31 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=98";
-import { SaveSystem } from "./save.js?v=98";
-import { STR } from "../strings.js?v=98";
+import { CFG, ASSET_V } from "./config.js?v=99";
+import { SaveSystem } from "./save.js?v=99";
+import { STR } from "../strings.js?v=99";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=98";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=98";
-import { Forest } from "./forest.js?v=98";   // update 69
-import { Potions } from "./potions.js?v=98";   // update 73
-import { Volcano } from "./volcano.js?v=98";   // update 74
-import { HiddenForest } from "./hidden.js?v=98";
-import { SkullValley } from "./skull.js?v=98";   // update 81
-import { BoneTunnel } from "./bonetunnel.js?v=98";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=98";
-import { AudioMan } from "./audio.js?v=98";
-import { UI } from "./ui.js?v=98";
-import { World } from "./world.js?v=98";
-import { Player } from "./player.js?v=98";
-import { Creature, ItemDrop } from "./entities.js?v=98";
-import { GameMap } from "./map.js?v=98";
-import { FarmGame } from "./farmgame.js?v=98";
-import { ElisiaSystem } from "./elisia.js?v=98";   // update 35
-import { DesertSystem } from "./desert.js?v=98";
-import { PortalSystem } from "./portals.js?v=98";
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=98";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=99";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=99";
+import { Forest } from "./forest.js?v=99";   // update 69
+import { Potions } from "./potions.js?v=99";   // update 73
+import { Volcano } from "./volcano.js?v=99";   // update 74
+import { HiddenForest } from "./hidden.js?v=99";
+import { SkullValley } from "./skull.js?v=99";   // update 81
+import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=99";   // update 99: the Tethys Swamp
+import { Swamp } from "./swamp.js?v=99";   // update 99
+import { BoneTunnel } from "./bonetunnel.js?v=99";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=99";
+import { AudioMan } from "./audio.js?v=99";
+import { UI } from "./ui.js?v=99";
+import { World } from "./world.js?v=99";
+import { Player } from "./player.js?v=99";
+import { Creature, ItemDrop } from "./entities.js?v=99";
+import { GameMap } from "./map.js?v=99";
+import { FarmGame } from "./farmgame.js?v=99";
+import { ElisiaSystem } from "./elisia.js?v=99";   // update 35
+import { DesertSystem } from "./desert.js?v=99";
+import { PortalSystem } from "./portals.js?v=99";
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=99";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -35,7 +37,8 @@ const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_in
   "t_sand", "t_riversand",   // update 37: the river bank
   "t_bonesand", "t_darkcliff",   // update 81: Skull Valley's white sand and dark cliffs
   "t_sandstone", "t_goldpanel", "t_cavern", "t_flag",
-  "t_trexgreen", "t_goldlattice", "t_greencarpet", "t_mountain", "t_relief", "t_glassgreen", "t_soil", "t_minerock", "t_minefloor", "t_mosslog", "t_cleanlog", "t_mossplank", "t_cleanplank"];   // update 50: the glass ring, the park's soil; update 55: the mine   // update 44: the jackal relief on the river wall   // update 39/40: Eternius City
+  "t_trexgreen", "t_goldlattice", "t_greencarpet", "t_mountain", "t_relief", "t_glassgreen", "t_soil", "t_minerock", "t_minefloor", "t_mosslog", "t_cleanlog", "t_mossplank", "t_cleanplank",
+  "t_swampmud", "t_swampmoss", "t_labwall", "t_rustmetal"];   // update 99: the swamp's mud and moss, the lab's tiles, its rusted iron   // update 50: the glass ring, the park's soil; update 55: the mine   // update 44: the jackal relief on the river wall   // update 39/40: Eternius City
 // ONE word per situation for the mobile context button, resolved from the
 // prompt label's leading constant. Built ONCE — update 26 profiling caught the
 // per-frame rebuild of this table as the main-thread's top garbage source.
@@ -73,7 +76,9 @@ const verbFor = (label) => {
   return STR.mobUse;
 };
 
-const GLB_IDS = ["majunga", "theri", "pachy", "hendrik", "sv_tent", "sv_chest", "sv_skull", "sv_ribcage", "sv_spine", "sv_skeleton",   // update 81: Skull Valley
+const GLB_IDS = ["baryonyx", "edmonto", "sarco", "ptera", "sw_cypress", "sw_araucaria", "sw_ginkgo", "sw_scaletree", "sw_treefern", "sw_cycad", "sw_horsetail",   // update 99: the Tethys Swamp
+  "lab_bed", "lab_chest", "lab_fridge", "lab_desk", "lab_tank", "sample_case", "generator",
+  "majunga", "theri", "pachy", "hendrik", "sv_tent", "sv_chest", "sv_skull", "sv_ribcage", "sv_spine", "sv_skeleton",   // update 81: Skull Valley
   "bonementor", "prisoner_m1", "prisoner_m2", "prisoner_f1", "prisoner_f2", "sv_mouthcave", "sv_skullcliff", "sv_bonearch", "sv_amberlantern", "sv_bonespear", "sv_garlic", "sv_ribcage_lo", "sv_skullmouth", "sv_boneportal", "sv_skull_lo", "sv_spine_lo", "knightstatue", "koreano", "ricanda", "pinanga",   /* update 93 */   // update 82: the Bone Mentor's tunnel; update 85: the lo-poly ribs, the skull mouth
   "trex", "trexgreen", "et_door", "et_fence", "et_collar", "et_vaultdoor", "et_censer", "et_bench", "et_altar", "werewolf", "pig", "chicken", "tree", "appletree", "chest", "statue",
   "bedroll", "hutbed", "kitchen", "bill", "storagechest", "boulder",
@@ -397,6 +402,7 @@ class Game {
     { const bt = this.bone, dg = this.skull && this.skull.dungeon; this.liftedColliders = this.world.liftSurfaceColliders((x, z, r) => { const a = bt.under(x, z, r); return a !== null ? a : dg ? dg.under(x, z) : null; }); }   /* update 94 */   // update 69: hills are the world's; the rest of the forest's new life lives here
     this.world.city = this.city;            // update 39: the city's floors, walls and mountain join the world's ground
     this.portals.build();                   // update 37: the portals stand once the ground exists
+    this.swamp = new Swamp(this); this.swamp.build();   /* update 99: the Tethys Swamp - after everything that is placed on the old ground, before the renderer compiles */
     this.world.fogMult = presetFx.fog;      // preset draw distance, from boot
     this.world.updateEnv(0);
     this.world.setFoliage(presetFx.grass);  // preset foliage density
@@ -720,8 +726,11 @@ class Game {
     this.dev = new URLSearchParams(location.search).has("dev");
     if (this.dev) document.getElementById("dev").style.display = "block";
 
+    /* update 99: the swamp's animals, made with their own dice (a creature rolls dice when it is made), after every other one */
+    if (this.swamp) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x5a9917) >>> 0); this.swamp.spawn(ctx); ctx.rng = keep; }
     /* update 96: the save - the fresh world is read ONCE here, before anything is played */
     if (this.skull && this.skull.applyEdge98) this.skull.applyEdge98();   /* update 98: Skull Valley's edge: separate mountains, on to the map's edge (after every placement, before the save reads the world) */
+    if (this.swamp) this.swamp.applyEdge99();   /* update 99: the swamp's ground goes in; what lay on the old ground is set onto it (in height only) */
     this.save = new SaveSystem(this); this.save.index();
     this.ui.saveApi = {
       info: () => SaveSystem.info(), fault: () => this.save.fault, cont: () => this.loadSave(), saveNow: () => this.save.now(), download: () => this.save.download(),
@@ -848,6 +857,7 @@ class Game {
       const hf = this.hidden;
       if (hf) { if (hf.active) hf.spawnPickups(); hf.pending = null; hf.k = -1; hf.updateLook(hf.active ? 1 : 0, true); }
     } catch (e) { /* the rest of the save stands */ }
+    try { if (this.swamp) this.swamp.afterLoad(); } catch (e) { /* update 99: the lab's power and light, laid on again */ }
     this.ui.renderHotbar(p.inv);
     return n > 0;
   }
@@ -1273,6 +1283,7 @@ class Game {
     if (this.hidden) this.hidden.update(dt);   // update 75
     if (this.skull) this.skull.update(dt);   // update 81
     if (this.bone) this.bone.update(dt);   // update 82
+    if (this.swamp) this.swamp.update(dt);   // update 99
     // update 82: the grey cloak - carried at night, the hunters barely see you and only loud noise close by gives you away
     { const k = this.world.nightK || 0, p = this.player; this.cloakNight = k > 0.2 && p.inv.has("grey_cloak"); if (this.cloakNight) { p.sightMult *= CFG.greyCloak.sightMult; p.noiseMult *= CFG.greyCloak.noiseMult; } }
     /* update 95: ONE countdown (skull.js counted it too, so it could pass zero unseen and "DIZZY 1s" stayed on screen), at the speed it always ran; and the label is taken down whenever the dizziness is over, however it ended */
@@ -1347,14 +1358,16 @@ class Game {
     // update 42: inside the mountain the night is the cavern's own — warm, a little dimmer (CFG.env.cave)
     const inMt = !!(this.city && this.city.inMountain(this.player.pos.x, this.player.pos.z, this.player.pos.y));
     let boneK = this.bone ? this.bone.envK(this.player, k) : null;   // update 82: the tunnel is black, then lantern-dim
-    const dunK = boneK === null && this.skull && this.skull.dungeon ? this.skull.dungeon.envK(this.player, k) : null; if (dunK !== null) boneK = dunK;   /* update 91: the Great Skull's dungeon is lamp-lit rock */
+    const dunK = boneK === null && this.skull && this.skull.dungeon ? this.skull.dungeon.envK(this.player, k) : null; if (dunK !== null) boneK = dunK;
+    const swK = boneK === null && this.swamp ? this.swamp.envK(this.player, k) : null; if (swK !== null) boneK = swK;   /* update 99: inside the lab */   /* update 91: the Great Skull's dungeon is lamp-lit rock */
     this.world.updateEnv(nvg ? 0.08 : boneK !== null ? boneK : inDun ? 0.55 : inMt ? k * 0.8 : k, (inMt || boneK !== null) && !nvg);
-    if (boneK !== null && !nvg) { if (dunK !== null) this.skull.dungeon.applyFog(this.scene, this.player); else this.bone.applyFog(this.scene); }   /* update 88: darkness, not mist, inside the tunnel; update 91: and in the dungeon */
+    if (boneK !== null && !nvg) { if (dunK !== null) this.skull.dungeon.applyFog(this.scene, this.player); else if (swK !== null) this.swamp.applyFog(this.scene); else this.bone.applyFog(this.scene); }   /* update 88: darkness, not mist, inside the tunnel; update 91: and in the dungeon */
+    if (this.swamp) this.swamp.afterEnv();   /* update 99: lightning */
     if (this.elisia) this.elisia.applyMist(dt);   // update 35: her mist sits on top of the day's fog
     this.ui.nightVig(nvg ? 0 : (boneK !== null ? boneK : inDun ? 0.55 : inMt ? k * 0.4 : k) * 0.7);
     this.ui.nvgOverlay(nvg, cloakSee && !((sel && sel.id === "goggles") || (this.potions && this.potions.fx.nightvision > 0)) ? "amber" : "green");
     // the soundscape follows the light — crickets fade in WITH the dusk
-    this.audio.nightMix(k);
+    this.audio.nightMix(k * (1 - (this.world.swampK || 0)));   // update 99: the forest's crickets fall silent in the swamp (it has its own night)
 
     let phase = STR.timeDay;
     if (t < dawnW) phase = STR.timeDawn;
@@ -1383,7 +1396,7 @@ class Game {
       else {
         this.fishing.t -= dt;
         if (this.fishing.t <= 0) {
-          const fishId = this.hidden && this.hidden.active && this.hidden.nearShore2(this.fishing.x, this.fishing.z) ? "moonfish" : "raw_fish";   // update 75: moonfish rise only in the hidden night
+          const fishId = this.fishing.swamp ? "raw_lepidotes" : this.hidden && this.hidden.active && this.hidden.nearShore2(this.fishing.x, this.fishing.z) ? "moonfish" : "raw_fish";   /* update 99: a Lepidotes from the swamp's water */   // update 75: moonfish rise only in the hidden night
           this.fishing = null;
           if (p.inv.add(fishId, 1)) { this.ui.toast(STR.fishCaught); this.audio.sPickup(); }
           else this.ui.toast(STR.inventoryFull);
@@ -1525,10 +1538,12 @@ class Game {
       sp.mesh.position.addScaledVector(sp.vel, dt);
       sp.mesh.lookAt(v.copy(sp.mesh.position).add(sp.vel));
       const P = sp.mesh.position;
+      sp.qy = inSwamp(P.x, P.z) ? Math.max(P.y, P.y - sp.vel.y * dt) : null;   /* update 99: in the swamp the ground is asked from where the spear was at the start of the frame (the hill over the lab is thin at its edge) */
       // beasts first — the skull is a small target worth TRIPLE
       let struck = null, head = false;
       for (const c of [...this.creatures, ...this.wolves]) {
         if (c.dead || (c.type === "croc" && c.hidden)) continue;
+        if (c._spearAt) { const k = c._spearAt(P); if (k) { struck = c; head = k === 2; break; } continue; }   // update 99: a swamp beast is hit along its long body (2 = the skull, 1 = the body)
         const h = c.cfg.height; // already the creature's WORLD height
         if (c.type === "trex" && c.rigged && c.rigged.userData.rig) {
           c.rigged.userData.rig.head.getWorldPosition(v);
@@ -1550,7 +1565,7 @@ class Game {
           // it clatters off lesser prey and can be picked back up
           if (sp.kind === "amber_spear_ench") this.returnSpear(sp);   // update 82: the enchanted spear flies back to the hand
           else if (struck.type !== "mother" && struck.type !== "spino" && struck.type !== "spinobaby") {
-            this.spawnDrop(sp.kind || "spear", 1, P.x, P.z, this.world.groundHeight(P.x, P.z, 0));
+            this.spawnDrop(sp.kind || "spear", 1, P.x, P.z, this.world.groundHeight(P.x, P.z, sp.qy == null ? 0 : sp.qy + 0.3));
           }
         }
         this.spearMult = sp.kind === "et_spear" ? CFG.etSpear.dmgMult : (sp.kind === "bone_spear" || sp.kind === "amber_spear" || sp.kind === "amber_spear_ench") ? CFG.boneSpear.dmgMult : 1;   // update 39; update 82
@@ -1562,10 +1577,10 @@ class Game {
         continue;
       }
       // ground, trees, walls — a missed spear lands and waits to be recovered
-      let stop = P.y <= this.world.groundHeight(P.x, P.z, P.y) + 0.05;
+      let stop = P.y <= this.world.groundHeight(P.x, P.z, sp.qy == null ? P.y : sp.qy) + 0.05;
       if (!stop) {
         for (const t of this.world.treesNear(P.x, P.z)) {
-          if (Math.hypot(P.x - t.x, P.z - t.z) < t.r * 0.7 && P.y < 14) { stop = true; break; }
+          if (t.tag === "swprop" && t.y0 !== undefined && (P.y < t.y0 || P.y > t.y1)) continue; if (Math.hypot(P.x - t.x, P.z - t.z) < t.r * 0.7 && P.y < 14) { stop = true; break; }   /* update 99: a swamp prop's collider counts only at its own height */
         }
       }
       if (!stop) {
@@ -1577,7 +1592,7 @@ class Game {
       if (stop || sp.t > 8) {
         this.scene.remove(sp.mesh);
         if (sp.kind === "amber_spear_ench") this.returnSpear(sp);   // update 82
-        else this.spawnDrop(sp.kind || "spear", 1, P.x, P.z, this.world.groundHeight(P.x, P.z, 0));
+        else this.spawnDrop(sp.kind || "spear", 1, P.x, P.z, this.world.groundHeight(P.x, P.z, sp.qy == null ? 0 : sp.qy + 0.3));
         this.emitNoise(P.x, P.z, 25); // the clatter carries — hunters come to look
         this.spears.splice(i, 1);
       }
@@ -1682,8 +1697,9 @@ class Game {
       this.audio.sDeny();
       return;
     }
-    this.world.climbSpot = { x: tx, z: tz, y: CFG.treeClimb.topY };
-    p.pos.set(tx, CFG.treeClimb.topY, tz);
+    const topY = CFG.treeClimb.topY + (swampOn() && swampCellAt(tx, tz) ? swampGround(tx, tz) : 0);   // update 99: a swamp tree's crown stands over its own ground
+    this.world.climbSpot = { x: tx, z: tz, y: topY };
+    p.pos.set(tx, topY, tz);
     p.vel.set(0, 0, 0);
     this.audio.sStepOn && this.audio.sStepOn("wood", false, false);
     // each tree pays out at most once a run — a 1-in-5 surprise up top
@@ -1780,9 +1796,9 @@ class Game {
     this.ui.renderHotbar(player.inv);
   }
   // a landed (or deflected) arrow returns to the world — minus the 1-in-10
-  landArrow(kind, x, z) {
+  landArrow(kind, x, z, qy) {
     if (this.rng() < CFG.crossbow.loseChance) return;
-    this.spawnDrop(kind, 1, x, z, this.world.groundHeight(x, z, this.player.pos.y + 2));
+    this.spawnDrop(kind, 1, x, z, this.world.groundHeight(x, z, qy == null ? this.player.pos.y + 2 : qy + 0.3));   /* update 99: in the swamp, where the bolt really was */
   }
   updateArrows(dt) {
     if (!this.arrows.length) return;
@@ -1795,9 +1811,11 @@ class Game {
       ar.mesh.position.addScaledVector(ar.vel, dt);
       ar.mesh.lookAt(v.copy(ar.mesh.position).add(ar.vel));
       const P = ar.mesh.position;
+      ar.qy = inSwamp(P.x, P.z) ? Math.max(P.y, P.y - ar.vel.y * dt) : null;   /* update 99: as for spears */
       let struck = null;
       for (const c of [...this.creatures, ...this.wolves]) {
         if (c.dead || (c.type === "croc" && c.hidden)) continue;
+        if (c._spearAt) { if (c._spearAt(P)) { struck = c; break; } continue; }   // update 99: a swamp beast is hit along its long body
         const h = c.cfg.height;
         const gy = this.world.groundHeight(c.pos.x, c.pos.z, c.group.position.y + 1);
         if (Math.hypot(P.x - c.pos.x, P.z - c.pos.z) < Math.max(0.5, h * 0.22)
@@ -1819,13 +1837,13 @@ class Game {
         } else {
           struck.hit(CB.dmg * (silver ? CB.silverMult : 1), this, silver ? "silver_arrow" : "arrow");
         }
-        this.landArrow(ar.kind, P.x, P.z);
+        this.landArrow(ar.kind, P.x, P.z, ar.qy);
         continue;
       }
-      let stop = P.y <= this.world.groundHeight(P.x, P.z, P.y) + 0.04;
+      let stop = P.y <= this.world.groundHeight(P.x, P.z, ar.qy == null ? P.y : ar.qy) + 0.04;
       if (!stop) {
         for (const t of this.world.treesNear(P.x, P.z)) {
-          if (Math.hypot(P.x - t.x, P.z - t.z) < t.r * 0.7 && P.y < 14) { stop = true; break; }
+          if (t.tag === "swprop" && t.y0 !== undefined && (P.y < t.y0 || P.y > t.y1)) continue; if (Math.hypot(P.x - t.x, P.z - t.z) < t.r * 0.7 && P.y < 14) { stop = true; break; }   /* update 99: a swamp prop's collider counts only at its own height */
         }
       }
       if (!stop) {
@@ -1836,7 +1854,7 @@ class Game {
       }
       if (stop || ar.t > 7) {
         this.scene.remove(ar.mesh);
-        this.landArrow(ar.kind, P.x, P.z);
+        this.landArrow(ar.kind, P.x, P.z, ar.qy);
         this.arrows.splice(i, 1);
       }
     }
@@ -1846,7 +1864,8 @@ class Game {
   updateHunt() {
     const t = this.huntTarget;
     if (t && !t.dead && t.hp < t.maxHp && t.distToPlayer() < 70) {
-      const label = t.type === "elisia" ? STR.huntElisia : t.enraged ? `${STR.huntTrex} — ${STR.huntEnraged}` : STR.huntTrex;
+      const base = t._huntLabel || (t.type === "elisia" ? STR.huntElisia : STR.huntTrex);   // update 99: a swamp beast's own name on the bar
+      const label = t.type !== "elisia" && t.enraged ? `${base} — ${STR.huntEnraged}` : base;
       this.ui.huntBar(label, Math.max(0, t.hp) / t.maxHp, t.enraged);
     } else {
       this.ui.huntBar(null, null);
@@ -1884,7 +1903,7 @@ class Game {
       if (!inv.add("lit_torch", 1)) {
         // hands too full to hold the burning thing — it lands at your feet
         this.spawnDrop("lit_torch", 1, player.pos.x, player.pos.z,
-          this.world.groundHeight(player.pos.x, player.pos.z, 0));
+          this.world.groundHeight(player.pos.x, player.pos.z, inSwamp(player.pos.x, player.pos.z) ? player.pos.y + 0.5 : 0));   /* update 99 */
       }
       this.audio.sCook();
       this.ui.toast(STR.torchLitMsg);
@@ -1909,6 +1928,7 @@ class Game {
 
   tryFish() {
     const p = this.player;
+    if (this.swamp && this.swamp.life && this.swamp.life.castLine && this.swamp.life.castLine(p)) return;   // update 99: the swamp's water has its own fish
     if (!this.world.nearShore(p.pos.x, p.pos.z) && !(this.hidden && this.hidden.nearShore2(p.pos.x, p.pos.z))) { this.ui.toast(STR.items.fishing_rod.desc); return; }   // update 75: the hidden lake too
     if (this.fishing) return;
     if (!p.inv.has("bait")) { this.ui.toast(STR.needBait); this.audio.sDeny(); return; }   // update 63: one bait on the hook for every cast
@@ -2065,7 +2085,8 @@ class Game {
         const sq = CFG.world.square - 5;
         x = Math.max(-sq, Math.min(sq, x));
         z = Math.max(-sq, Math.min(sq, z));
-      } while ((this.world.inFarm(x, z) || (this.city && this.city.inZone(x, z)) || this.world.isSafe(x, z, this.world.groundHeight(x, z, 50))) && ++tries < 16);   // update 98: nor in any safe zone   // update 29: never born inside the farm; update 42: nor in Eternius
+      } while ((this.world.inFarm(x, z) || (this.city && this.city.inZone(x, z)) || inSwamp(x, z) || this.world.isSafe(x, z, this.world.groundHeight(x, z, 50))) && ++tries < 16);   // update 98: nor in any safe zone   // update 29: never born inside the farm; update 42: nor in Eternius
+      if (inSwamp(x, z)) break;   // update 99: no werewolf is ever born in the swamp (deep in it, none come that night)
       this.wolves.push(new Creature("werewolf", this.assets.glb.werewolf, x, z, this.ctx));
     }
     for (const w of this.wolves) if (w.dead && w.respawnT > 1e8 && !w.raider) w.respawn();
@@ -2820,7 +2841,7 @@ class Game {
     this.portals.interact(consider, p);  // update 37
     this.city.interact(consider, p);     // update 39
     // update 27: the canopy — climbable once the scroll has taught you
-    if (this.learned.has("treeClimb") && !this.world.climbSpot && this.world.treePoints && p.pos.y < 2) {
+    if (this.learned.has("treeClimb") && !this.world.climbSpot && this.world.treePoints && (p.pos.y < 2 || (swampOn() && swampCellAt(p.pos.x, p.pos.z) && p.onGround && p.pos.y < swampGround(p.pos.x, p.pos.z) + 0.6))) {   /* update 99: on the swamp's hill too */
       let bt = null, btd = 2.5;
       for (const tp of this.world.treePoints) {
         const dtp = Math.hypot(tp[0] - p.pos.x, tp[1] - p.pos.z);
@@ -2832,6 +2853,7 @@ class Game {
     if (this.potions) this.potions.interact(consider, p);   // update 73: aloe vera
     if (this.volcano) this.volcano.interact(consider, p);   // update 74: ember leaf, the ores, the furnace, the wolves
     if (this.hidden) this.hidden.interact(consider, p);   // update 75: the Monial, the night's pickings, the beds
+    if (this.swamp) this.swamp.interact(consider, p);   // update 99
     if (this.skull) this.skull.interact(consider, p);   // update 81: Hendrik, the dens, the stones, the mounds, the climb
     if (this.bone) this.bone.interact(consider, p);   // update 82: the prisoners, the amber, the great chest
     this._lastBest = best;   // update 98: pickSwing reads it
@@ -3018,7 +3040,7 @@ class Game {
         } else {
           // no room in the pack — the meal lands at your feet, not in the void
           const p = this.player;
-          this.spawnDrop(cooked, 1, p.pos.x, p.pos.z, this.world.groundHeight(p.pos.x, p.pos.z, 0));
+          this.spawnDrop(cooked, 1, p.pos.x, p.pos.z, this.world.groundHeight(p.pos.x, p.pos.z, inSwamp(p.pos.x, p.pos.z) ? p.pos.y + 0.5 : 0));   /* update 99 */
           this.ui.toast(`${STR.cooked}: ${STR.items[cooked].name} — ${STR.cookedDropped}`);
         }
         this.audio.sEat();
@@ -3043,14 +3065,15 @@ class Game {
     if (!this.playing) return;
     const danger = this.creatures.some((c) => (c.type === "trex" && (c.state === "chase" || c.state === "window" || c.state === "foe"))
         || (c.type === "elisia" && c.state === "evil") || ((c.type === "remotus" || c.type === "altai") && c.state === "chase"))
-      || this.wolves.some((w) => !w.dead && w.state === "chase");
+      || this.wolves.some((w) => !w.dead && w.state === "chase") || !!(this.swamp && this.swamp.danger());   // update 99
+    const swM = this.swamp ? this.swamp.music() : null;   // update 99: the swamp's own track
     // update 38: the dark form has her own chase music
     const elisiaOut = this.creatures.some((c) => c.type === "elisia" && (c.state === "evil" || c.state === "eat") && !c.dead);
     // update 39: the city has its own music inside its walls
     const inCity = this.city && this.city.inside(this.player.pos.x, this.player.pos.z, this.player.pos.y);
     const inHidden = this.hidden && this.hidden.active && this.audio.buf.hidden;   // update 75: the hidden forest's own track (assets/audio/a_hidden.m4a)
     const boneM = this.bone && this.bone.music ? this.bone.music(this.player) : null;   /* update 94 */
-    this.audio.music(boneM && this.audio.buf[boneM] ? boneM : inHidden ? "hidden" : elisiaOut && this.audio.buf.elisiaChase ? "elisiaChase" : danger ? "chase" : (inCity && this.audio.buf.eternius) ? "eternius" : "ambient");
+    this.audio.music(boneM && this.audio.buf[boneM] ? boneM : inHidden ? "hidden" : elisiaOut && this.audio.buf.elisiaChase ? "elisiaChase" : danger ? "chase" : swM ? swM : (inCity && this.audio.buf.eternius) ? "eternius" : "ambient");
   }
 
   spawnDrop(id, n, x, z, y, ttl = 0, opts) {
@@ -3131,6 +3154,7 @@ class Game {
     const kept = p.inv.slots.filter((s) => s && s.id !== "death_compass" && s.id !== "water_bottle").map((s) => ({ ...s }));
     for (let i = 0; i < p.inv.slots.length; i++) if (p.inv.slots[i] && p.inv.slots[i].id === "water_bottle") p.inv.slots[i] = null;
     this.desert.onPlayerDeath();
+    if (this.swamp) this.swamp.onPlayerDeath();   // update 99
     this.portals.onDeath();   // update 37
     if (this.carriedEgg) { this.carriedEgg = false; this.returnEggToNest(true); }
     if (kept.length) {

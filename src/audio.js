@@ -1,4 +1,4 @@
-import { CFG } from "./config.js?v=98";
+import { CFG } from "./config.js?v=99";
 
 // Generated clips (manifest ids) + procedural WebAudio synth for the small
 // feedback sounds. Mix per the audio reference: music quiet under sfx,
@@ -50,6 +50,23 @@ const GEN = {
   boneAmbient: "./assets/audio/a_bone_ambient.mp3",              // update 94: the lit part of the Bone Mentor's tunnel
   boneBattle: "./assets/audio/a_bone_battle.mp3",                // update 94: when he has seen you
   teleport: "./assets/audio/sfx_teleport.mp3",                   // update 38: a portal takes you
+  // update 99: the Tethys Swamp - its own music, its day and night sounds, rain and thunder, its animals and the five drives' voices
+  swamp: "./assets/audio/a_swamp.m4a",
+  swampDay: "./assets/audio/a_swamp_day.mp3",
+  swampNight: "./assets/audio/a_swamp_night.mp3",
+  swRain: "./assets/audio/sfx_sw_rain.mp3",
+  swThunder: "./assets/audio/sfx_sw_thunder.mp3",
+  baryGrowl: "./assets/audio/sfx_bary_growl.mp3",
+  baryRoar: "./assets/audio/sfx_bary_roar.mp3",
+  edmontoCall: "./assets/audio/sfx_edmonto_call.mp3",
+  edmontoAlarm: "./assets/audio/sfx_edmonto_alarm.mp3",
+  sarcoHiss: "./assets/audio/sfx_sarco_hiss.mp3",
+  sarcoLunge: "./assets/audio/sfx_sarco_lunge.mp3",
+  swFight: "./assets/audio/sfx_sw_fight.mp3",
+  ptera: "./assets/audio/sfx_ptera.mp3",
+  generator: "./assets/audio/sfx_generator.mp3",
+  mud: "./assets/audio/sfx_mud.mp3",
+  drive1: "./assets/audio/v_drive1.mp3", drive2: "./assets/audio/v_drive2.mp3", drive3: "./assets/audio/v_drive3.mp3", drive4: "./assets/audio/v_drive4.mp3", drive5: "./assets/audio/v_drive5.mp3",
 };
 
 export class AudioMan {
@@ -81,6 +98,7 @@ export class AudioMan {
         this.buf[k] = await this.ctx.decodeAudioData(await r.arrayBuffer());
       } catch (e) { /* clip stays silent */ }
     }));
+    this.humBuf();   // update 99: the lab generator's hum, made now and not in play
   }
   unlock() {
     if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
@@ -263,6 +281,44 @@ export class AudioMan {
       if (k <= 0.02) { const s = this.windSrc; this.windSrc = null; this.windGain = null; try { s.stop(t + 0.6); } catch (e) {} }
     }
   }
+  // update 99: the lab's generator - a low hum with a 50 Hz body and its rattling harmonics, made in code; k = loudness 0..1
+  // update 99: the generator's hum, 4 s of sound made once (while the game loads) and kept: making it takes 20-50 ms
+  humBuf() {
+    if (this._humBuf || !this.ctx) return this._humBuf;
+    const sr = this.ctx.sampleRate, len = sr * 4, b = this._humBuf = this.ctx.createBuffer(1, len, sr), d = b.getChannelData(0);
+    let v = 0;
+    for (let i = 0; i < len; i++) { const t = i / sr; v = v * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = 0.34 * Math.sin(2 * Math.PI * 50 * t) + 0.16 * Math.sin(2 * Math.PI * 100 * t) + 0.08 * Math.sin(2 * Math.PI * 150 * t + 0.4) + 0.05 * Math.sign(Math.sin(2 * Math.PI * 25 * t)) * (0.5 + 0.5 * Math.sin(t * 3.1)) + v; }
+    return b;
+  }
+  humMix(k) {
+    if (!this.ctx) return;
+    k = Math.max(0, Math.min(1, k));
+    if (k > 0.02 && !this.humSrc) {
+      const b = this.humBuf();
+      const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = true;
+      const f = this.ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 700;
+      const g = this.ctx.createGain(); g.gain.value = 0;
+      s.connect(f); f.connect(g); g.connect(this.sfxBus); s.start();
+      this.humSrc = s; this.humGain = g;
+    }
+    if (this.humSrc && this.humGain) {
+      const t = this.ctx.currentTime;
+      this.humGain.gain.cancelScheduledValues(t);
+      this.humGain.gain.setValueAtTime(this.humGain.gain.value, t);
+      this.humGain.gain.linearRampToValueAtTime(0.35 * k, t + 0.4);
+      if (k <= 0.02) { const s = this.humSrc; this.humSrc = null; this.humGain = null; try { s.stop(t + 0.6); } catch (e) {} }
+    }
+  }
+  // update 99: a spoken log - one at a time, on the music bus's neighbour (sfx), returns the source so the caller can stop it
+  voice(key, vol = 1) {
+    this.stopVoice();
+    if (!this.ctx || !this.buf[key]) return null;
+    const s = this.ctx.createBufferSource(); s.buffer = this.buf[key];
+    const g = this.ctx.createGain(); g.gain.value = vol; s.connect(g); g.connect(this.sfxBus); s.start();
+    this.voiceSrc = s; s.onended = () => { if (this.voiceSrc === s) this.voiceSrc = null; };
+    return s;
+  }
+  stopVoice() { if (this.voiceSrc) { try { this.voiceSrc.stop(); } catch (e) {} this.voiceSrc = null; } }
   // positional clip with a procedural stand-in when the file is missing
   s3(key, dist, side, maxDist, vol = 1, fallback = null) {
     if (this.buf[key]) this.play3d(key, dist, side, maxDist, vol);
@@ -297,6 +353,7 @@ export class AudioMan {
     if (surface === "wood" && this.buf.stepWood) return this.play("stepWood", { vol, rate });
     if (surface === "stone" && this.buf.stepStone) return this.play("stepStone", { vol, rate });
     if (surface === "metal" && this.buf.stepMetal) return this.play("stepMetal", { vol: vol * 1.1, rate });
+    if (surface === "mud") { if (this.buf.stepWater) this.play("stepWater", { vol: vol * 0.7, rate: rate * 0.72 }); return this.noise(0.12, 420, sneak ? 0.06 : 0.16); }   // update 99: the swamp's soft banks
     this.sStep(sneak);
   }
   sTwig() { this.noise(0.06, 2400, 0.55, "highpass"); this.blip(180, 0.08, "square", 0.3, -120); }

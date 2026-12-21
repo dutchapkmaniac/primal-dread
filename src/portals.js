@@ -13,8 +13,8 @@
 // and the day's chests reset. An awake portal carries you to any named place
 // you have discovered, and to any portal you have found. One-way.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=98";
-import { STR } from "../strings.js?v=98";
+import { CFG } from "./config.js?v=99";
+import { STR } from "../strings.js?v=99";
 
 const P = () => CFG.portals;
 export const PORTAL_IDS = ["red", "green", "yellow", "blue", "white"];
@@ -223,7 +223,8 @@ export class PortalSystem {
   slept(x, z) {
     if (this.on.blue) return;
     const w = this.g.world;
-    const all = [...w.beds, w.campBed, w.desert && w.desert.bed].filter(Boolean);
+    const lab = this.g.swamp && this.g.swamp.lab && this.g.swamp.lab.bedSpot ? this.g.swamp.lab.bedSpot() : null;   /* update 99: the lab's bed is one bed */
+    const all = [...w.beds, w.campBed, w.desert && w.desert.bed, lab].filter(Boolean);
     let best = null, bd = 4;
     for (const b of all) { const d = Math.hypot(b.x - x, b.z - z); if (d < bd) { bd = d; best = b; } }
     const key = best ? `${best.x.toFixed(1)},${best.z.toFixed(1)}` : `${Math.round(x)},${Math.round(z)}`;
@@ -358,6 +359,7 @@ export class PortalSystem {
       if (Math.abs(x) > CFG.world.laySquare - 3 || Math.abs(z) > CFG.world.laySquare - 3) continue;
       const y = w.groundHeight(x, z, 40);
       if (w.desert.inRiver(x, z) || w.desert.inOasisWater(x, z) || w.lakePenetration(x, z) > -1) continue;
+      if (w.swampZone && w.swampZone.depth(x, z) > 0.05) continue;   // update 99: never into the swamp's water
       const c = w.collide(x, z, 0.45, y);
       if (Math.hypot(c.x - x, c.z - z) < 0.02) return { x, z, y, yaw: Math.atan2(x - L.x, z - L.z) };   // update 70: forward is (-sin, -cos) — this yaw FACES the place (it faced away)
     }
