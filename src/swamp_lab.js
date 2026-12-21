@@ -91,7 +91,7 @@ export class SwampLab {
     this.chestA = new Inventory(CFG.storageSlots, CFG.storageStackMax);
     this.chestB = new Inventory(CFG.storageSlots, CFG.storageStackMax);
     // machinery
-    this._built = false; this._t = 0; this._doorK = 0; this._lit = 0; this._startT = -1; this._startK = 0;
+    this._built = false; this._t = 0; this._doorK = 0; this._lit = 1; this._startT = -1; this._startK = 0;
     this._flT = 0; this._flOn = 0; this._badK = 1; this._badT = 0; this._envT = 0; this._wasIn = false; this._safeAt = -999;
     this._ceil = LB().floor + LB().roof; this._zc = (LB().trench.z0 + LB().trench.z1) / 2;
     this._mine = new Set(); this._acts = {}; this._lights = []; this._gen = null; this._genObj = null; this._clashes = [];
@@ -467,7 +467,7 @@ export class SwampLab {
     const m5 = new THREE.Matrix4().makeTranslation(0, -0.032, 0); m5.premultiply(m4); B.bad.obox(m5, 1.2, 0.006, 0.18);
     B.dark.bar([bx + 0.27, C, bz], [bx + 0.27, C - 0.04, bz], 0.008);
     B.dark.bar([bx - 0.8, C, bz], [bx - 0.84, C - 0.72, bz], 0.006);
-    this._lampPos = [[L.x0 + 5, C - 0.4, zc + 1], [L.x0 + 14, C - 0.4, zc + 1]];
+    this._lampPos = [[L.x0 + 5, C - 0.4, zc + 1], [L.x0 + 14, C - 0.4, zc + 1], [L.x0 + 5, C - 0.4, L.z0 + 3], [L.x0 + 15, C - 0.4, L.z0 + 3]];   /* update 99 fix: the two south strips light their rooms too (the sleeping room was dim) */
     // the observation window's broken glass, still in its frame
     const [wa, wb, wy0, wy1] = dW3[1];
     B.iRust.box(xW3 - h2 - 0.03, xW3 + h2 + 0.03, wy0 - 0.03, wy0, wa, wb);
@@ -719,7 +719,7 @@ export class SwampLab {
     if (scene && scene.background && scene.background.isColor) scene.background.lerp(_c, t);
     if (Lt && Lt.sun) Lt.sun.intensity *= 1 - 0.92 * t;
     if (Lt && Lt.hemi) {
-      Lt.hemi.intensity *= 1 - (0.82 - 0.5 * lit) * t;
+      Lt.hemi.intensity *= 1 - (0.82 - 0.58 * lit) * t;   /* update 99 fix: 76% of the sky light under the lit roof (was 68%) */
       if (lit > 0) { if (Lt.hemi.color) Lt.hemi.color.lerp(LAMP_SKY, 0.6 * lit * t); if (Lt.hemi.groundColor) Lt.hemi.groundColor.lerp(LAMP_GND, 0.6 * lit * t); }
     }
   }
@@ -744,13 +744,10 @@ export class SwampLab {
     }
     // the power: the start-up (lamps that catch, drop and catch again), then steady
     if (this.power) {
-      if (this._startT >= 0) {
-        const s = (this._t - this._startT) / 3.5;
-        this._startK = clamp01(s * 1.4);
-        if (s >= 1) { this._startT = -1; this._lit = 1; }
-        else { this._flT -= dt; if (this._flT <= 0) { this._flOn = Math.random() < 0.2 + s * 0.75 ? 1 : 0; this._flT = 0.05 + Math.random() * (0.25 - s * 0.15); } this._lit = this._flOn ? 0.4 + 0.6 * s : 0.05; }
-      } else { this._startK = 1; this._lit = 1; }
-    } else { this._startK = 0; this._lit = 0; }
+      if (this._startT >= 0) { const s = (this._t - this._startT) / 3.5; this._startK = clamp01(s * 1.4); if (s >= 1) this._startT = -1; }
+      else this._startK = 1;
+    } else this._startK = 0;
+    this._lit = 1;   /* update 99 fix: the lamps burn from the start, by day and by night (the lab was pitch black until the generator ran); the generator powers the cold store and the archive computer */
     if (far > 160) { if (this._out.visible) { this._out.visible = false; this._in.visible = false; } return; }
     this._out.visible = true;
     const inside = this._inRooms(p.pos.x, p.pos.z, p.pos.y);
@@ -761,7 +758,7 @@ export class SwampLab {
     M.lamp.emissiveIntensity = 1.7 * this._lit;
     if (this._lit > 0) { this._badT -= dt; if (this._badT <= 0) { this._badK = Math.random() < 0.7 ? 0.6 + Math.random() * 0.5 : 0.04; this._badT = 0.04 + Math.random() * (this._badK < 0.1 ? 0.12 : 0.9); } M.bad.emissiveIntensity = 1.6 * this._lit * this._badK; }
     else M.bad.emissiveIntensity = 0;
-    const li = showIn ? 16 * this._lit : 0;
+    const li = showIn ? 20 * this._lit : 0;   /* update 99 fix: brighter (was 16) */
     for (let i = 0; i < this._lights.length; i++) this._lights[i].intensity = i === 1 ? li * (0.8 + 0.2 * this._badK) : li;
     this._paintScreen();
     // the generator shivers while it runs
@@ -771,8 +768,7 @@ export class SwampLab {
     }
     // entering: in the dark the place says so; with power, that nothing gets in
     if (inside && !this._wasIn) {
-      if (!this.power) this._sw.toast((STR.swamp && STR.swamp.labDark) || "");
-      else if (this._t - this._safeAt > 90) { this._safeAt = this._t; this._sw.toast((STR.swamp && STR.swamp.labSafe) || ""); }
+      if (this._t - this._safeAt > 90) { this._safeAt = this._t; this._sw.toast((STR.swamp && STR.swamp.labSafe) || ""); }   /* update 99 fix: lit from the start, so no "pitch dark" line */
     }
     this._wasIn = inside;
   }
@@ -887,7 +883,7 @@ export class SwampLab {
     if (typeof this.wineDay !== "number" || !isFinite(this.wineDay)) this.wineDay = -1;
     this.power = !!this.power; this.doorOpen = !!this.doorOpen; this.drawer = !!this.drawer;
     for (const k of ["chestA", "chestB"]) if (!(this[k] instanceof Inventory)) { const o = this[k]; this[k] = new Inventory(CFG.storageSlots, CFG.storageStackMax); if (o && Array.isArray(o.slots)) this[k].slots = o.slots; }
-    this._startT = -1; this._startK = this.power ? 1 : 0; this._lit = this.power ? 1 : 0;
+    this._startT = -1; this._startK = this.power ? 1 : 0; this._lit = 1;
     this._doorK = this.doorOpen ? 1 : 0; this._placeLeaf(); this._setDoorBox();
     const p = this._g && this._g.player; this._wasIn = !!(p && this._inRooms(p.pos.x, p.pos.z, p.pos.y));
     this._paintScreen();
