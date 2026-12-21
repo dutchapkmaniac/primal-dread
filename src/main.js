@@ -803,6 +803,7 @@ class Game {
       if (t && !seen.has(t)) { seen.add(t); r.initTexture(t); }
     }
     if (this.assets.flame && !seen.has(this.assets.flame)) r.initTexture(this.assets.flame);
+    if (this.lpool) this.scanLights();   /* update 99: the virtual lamps go dark BEFORE the shaders are built, as the first frame would: every lamp made after the pool began was still lit here, so each shader was built for ~1000 point lights and built AGAIN for the pool's at first sight (the swamp's gate: a 1.9 s frame) */
     r.compile(this.scene, this.camera);
     r.shadowMap.needsUpdate = true;
   }
