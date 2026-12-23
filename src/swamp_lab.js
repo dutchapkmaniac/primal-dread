@@ -5,10 +5,10 @@
 // every tree, box and pickup that stood before; machinery fields start with "_" (the save skips them); the progress fields
 // (power, doorOpen, wineDay, drives, drawer, chestA, chestB) are plain data and exist from the start.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=99";
-import { STR } from "../strings.js?v=99";
-import { Inventory } from "./items.js?v=99";
-import { swampGround } from "./swamp_shape.js?v=99";
+import { CFG } from "./config.js?v=100";
+import { STR } from "../strings.js?v=100";
+import { Inventory } from "./items.js?v=100";
+import { swampGround } from "./swamp_shape.js?v=100";
 
 const LB = () => CFG.swamp.lab;
 const WT = 0.3;            // the rooms' outer walls
@@ -380,6 +380,7 @@ export class SwampLab {
     const X0 = L.x0 + WT, X1 = L.x1 - WT, Z0 = L.z0 + WT, Z1 = L.z1 - WT;
     const zW1 = L.z0 + 6, xW2 = L.x0 + 10, xW3 = L.x0 + 7, h2 = PT / 2;
     this._R = { X0, X1, Z0, Z1, zW1, xW2, xW3 };
+    this._doors = { w1: [[L.x0 + 3.0, L.x0 + 4.6], [L.x0 + 13.6, L.x0 + 15.2]], w3: [[zc - 1.2, zc + 1.2]] };   /* update 100: the doorways a hand can reach through */
     // one face of a wall at x (facing n = +1/-1) from z0 to z1, less its holes [za, zb, ya, yb]
     const faceX = (x, n, z0, z1, holes = []) => {
       let z = z0;
@@ -793,14 +794,29 @@ export class SwampLab {
     const pd = this._plaqueDoor; if (pd) consider(pd.x, pd.z, pd.y, `${S.readPlaque} [${I}]`, () => this._sw.toast(P.labDoor), null, 0.5);
     if (!A.bed) return;
     // inside: the bed and its card, the two chests, the cold store and its note, the computer and the sealed drawer
-    consider(A.bed.x, A.bed.z, A.bed.y, `${S.bed} [${I}]`, () => g.trySleep());
-    consider(A.card.x, A.card.z, A.card.y, `${S.readCard} [${I}]`, () => this._read(S.cardTitle || "Card", [N.beds]));
-    consider(A.chestA.x, A.chestA.z, A.chestA.y, `${STR.openChest} [${I}]`, () => g.openStorage(this.chestA, S.chestTitle));
-    consider(A.chestB.x, A.chestB.z, A.chestB.y, `${STR.openChest} [${I}]`, () => g.openStorage(this.chestB, S.chestTitle));
-    consider(A.fridge.x, A.fridge.z, A.fridge.y, `${S.fridgeOpen} [${I}]`, () => this._fridge());
-    consider(A.note.x, A.note.z, A.note.y, `${S.readNote} [${I}]`, () => this._read(S.noteTitle || "Note", [N.fridge]));
-    if (A.computer) consider(A.computer.x, A.computer.z, A.computer.y, `${S.useComputer} [${I}]`, () => this._computer());
-    if (A.drawer) consider(A.drawer.x, A.drawer.z, A.drawer.y, `${this.drawer ? (S.readNotebook || "Read the notebook") : S.openDrawer} [${I}]`, () => this._openDrawer());
+    // update 100: only what you can reach WITHOUT a wall between you and it (the chest was opened from the sleeping room, through the wall)
+    const at = (a, label, fn) => { if (a && this._reach(px, pz, a.x, a.z)) consider(a.x, a.z, a.y, label, fn); };
+    at(A.bed, `${S.bed} [${I}]`, () => g.trySleep());
+    at(A.card, `${S.readCard} [${I}]`, () => this._read(S.cardTitle || "Card", [N.beds]));
+    at(A.chestA, `${STR.openChest} [${I}]`, () => g.openStorage(this.chestA, S.chestTitle));
+    at(A.chestB, `${STR.openChest} [${I}]`, () => g.openStorage(this.chestB, S.chestTitle));
+    at(A.fridge, `${S.fridgeOpen} [${I}]`, () => this._fridge());
+    at(A.note, `${S.readNote} [${I}]`, () => this._read(S.noteTitle || "Note", [N.fridge]));
+    at(A.computer, `${S.useComputer} [${I}]`, () => this._computer());
+    at(A.drawer, `${this.drawer ? (S.readNotebook || "Read the notebook") : S.openDrawer} [${I}]`, () => this._openDrawer());
+  }
+  // update 100: is the straight line from where you stand to a thing free of the lab's walls? (the outer walls, and the three
+  // inner walls less their doorways; the broken window is a wall to a hand)
+  _reach(px, pz, x, z) {
+    const R = this._R, D = this._doors; if (!R || !D) return true;
+    if (px < R.X0 || px > R.X1 || pz < R.Z0 || pz > R.Z1) return false;   // you stand outside the rooms
+    const gap = (v, list) => list.some(([a, b]) => v > a + 0.05 && v < b - 0.05);
+    const crossZ = (zw, x0, x1, doors) => { if ((pz - zw) * (z - zw) >= 0) return false; const xi = px + (x - px) * ((zw - pz) / (z - pz)); return xi >= x0 && xi <= x1 && !gap(xi, doors); };
+    const crossX = (xw, z0, z1, doors) => { if ((px - xw) * (x - xw) >= 0) return false; const zi = pz + (z - pz) * ((xw - px) / (x - px)); return zi >= z0 && zi <= z1 && !gap(zi, doors); };
+    if (crossZ(R.zW1, R.X0, R.X1, D.w1)) return false;        // the hall and the lab | the sleeping room and the store
+    if (crossX(R.xW2, R.Z0, R.zW1, [])) return false;         // the sleeping room | the store
+    if (crossX(R.xW3, R.zW1, R.Z1, D.w3)) return false;       // the hall | the lab
+    return true;
   }
 
   _toggleDoor() {

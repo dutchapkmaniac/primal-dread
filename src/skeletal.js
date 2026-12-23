@@ -112,7 +112,7 @@ PLANS.spino = {
   legs: [[-0.14, 0.44], [0.14, 0.44]],
   // legTight: a leg bone may only claim verts CLOSE to its anchor in x AND z.
   // The 0.45 whole-body radius was grabbing the BELLY — the split-in-two shear.
-  legR: 0.3, legTight: { x: 0.4, z: 0.11, zFoot: 0.26 },
+  legR: 0.3, legTight: { x: 0.4, z: 0.11, zFoot: 0.26 }, legFlood: {},   /* update 100: the feet go to the leg they are attached to */
   tail: { zFrac: 0.34 }, tail2: true,
   // a giant strides SLOWLY — the old trex cadence read as puppet legs.
   // lift: the swinging foot rises off the ground — a FRACTION of body height
@@ -131,9 +131,28 @@ PLANS.theri = {   // update 82: the Therizinosaurus stands upright - short legs 
   head: { zFrac: 0.6, yFrac: 0.72 }, tail: { zFrac: 0.2 }, knee: 0.22, ankle: 0.09,
   gait: { freq: 1.5, legAmp: 0.4, neckAmp: 0.05, tailAmp: 0.1, lift: 0.06, kneeAmp: 0.35 },
 };
-// update 39: the Imperator — a T-Rex whose small arms (shrunk in the mesh) stay pinned to the body:
-// the box in front of the chest is fenced off from both the neck and the legs
-PLANS.imperator = { ...PLANS.trex, armFence: { y0: 0.14, y1: 0.7, z0: 0.6, z1: 1.0 } };   // update 80: the fence reaches the claws' tips, so the hands stay on the body instead of stretching toward the legs
+// update 100: the Imperator has a plan of its own. Its scan is far longer in the tail than a T-Rex (the legs stand at 59%
+// of its length, not 42%), so on the T-Rex plan the leg bones hung three metres behind the real legs with a claim radius
+// that swallowed the belly, while the old arm fence held the front half of both legs still: half of each leg swung and the
+// other half stood - "a statue of him inside of him". Now the legs are found in the mesh, each foot goes to the leg it is
+// attached to (legFlood), it steps with a knee and an ankle at the T-Rex's own cadence, and the fence only keeps the new arms still
+PLANS.imperator = {
+  legs: [[-0.28, 0.59], [0.28, 0.59]], legR: 0.16, hipFrac: 0.5, autoLegs: true, legFlood: {},
+  head: { zFrac: 0.78, yFrac: 0.62 }, tail: { zFrac: 0.5 }, tail2: true,
+  knee: 0.27, ankle: 0.09,
+  armFence: { y0: 0.3, y1: 0.66, z0: 0.655, z1: 0.775 },
+  gait: { freq: 2.6, legAmp: 0.5, neckAmp: 0.09, tailAmp: 0.16, lift: 0.045, kneeAmp: 0.5 },
+};
+PLANS.bary = { ...PLANS.theri, legFlood: {} };
+// update 100: the Quetzalcoatlus walks on all fours - its folded wings are its front legs (wide apart), its hind legs stand
+// close together under the hips; the long neck and the head are one bone. The folded wing fingers stay with the body.
+PLANS.quetz_l = {
+  legs: [[-0.45, 0.445], [0.45, 0.445], [-0.21, 0.14], [0.21, 0.14]], legR: 0.1, hipFrac: 0.36, legFlood: {},
+  head: { zFrac: 0.5, yFrac: 0.62 }, tail: null, knee: 0.2, ankle: 0.06,
+  gait: { freq: 2.2, legAmp: 0.3, neckAmp: 0.05, tailAmp: 0, lift: 0.045, kneeAmp: 0.4 },
+};
+PLANS.quetz_n = { ...PLANS.quetz_l, legs: [[-0.44, 0.52], [0.44, 0.52], [-0.24, 0.17], [0.24, 0.17]], head: { zFrac: 0.57, yFrac: 0.66 },
+  gait: { freq: 1.6, legAmp: 0.3, neckAmp: 0.04, tailAmp: 0, lift: 0.045, kneeAmp: 0.4 } };   // update 100: the swamp's Baryonyx - the Therizinosaurus's plan, with its feet flooded
 PLANS.goat = PLANS.pig; // the mountain herd: same four-legged plan
 PLANS.trike = {         // the battering ram: quadruped with a heavy tail
   legs: [[-0.24, 0.7], [0.24, 0.7], [-0.24, 0.28], [0.24, 0.28]],
@@ -220,6 +239,82 @@ function legsFromMesh(pos, bb, size, plan, seeds) {
     const p90 = (a) => (a.length ? a[Math.min(a.length - 1, Math.floor(a.length * 0.9))] : 0);
     return { x: c[0], z: c[1], n: dx.length, hx: p90(dx), hz: p90(dz) };
   });
+}
+
+// update 100: legFlood. Which leg a foot belongs to used to be decided by which leg ANCHOR a vertex lay nearest to,
+// inside a set of fences. A toe that pointed across the midline, or reached past a fence, was then left on the body or
+// handed to the other leg: the foot lifted and its toe tips stayed nailed to the ground with the sole stretched between
+// them (the Spinosaurus and the Baryonyx). Here the mesh itself answers: cut the body at a height where the legs hang
+// free of each other, and every piece of skin below that cut that stands on the ground and is joined to a leg IS that
+// leg - toes, claws and all. Returns { cutY, leg: Int8Array per vertex (-1 = not a leg) } or null when no cut separates them.
+function floodLegs(geo, bb, size, anchors, plan) {
+  const pos = geo.attributes.position, index = geo.index, n = pos.count;
+  if (!index) return null;
+  const q = 1 / Math.max(1e-7, size.y * 2e-4);
+  const ids = new Map(), w = new Int32Array(n), wx = [], wy = [], wz = [];
+  for (let i = 0; i < n; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const k = Math.round(x * q) + "_" + Math.round(y * q) + "_" + Math.round(z * q);
+    let id = ids.get(k);
+    if (id === undefined) { id = wx.length; ids.set(k, id); wx.push(x); wy.push(y); wz.push(z); }
+    w[i] = id;
+  }
+  const nw = wx.length, par = new Int32Array(nw), ia = index.array;
+  const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  const join = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) par[ra] = rb; };
+  const groundY = bb.min.y + size.y * 0.05, reach = Math.max(size.x, size.z) * 0.12;
+  const attempt = (cutY) => {
+    for (let i = 0; i < nw; i++) par[i] = i;
+    for (let t = 0; t < ia.length; t += 3) {
+      const a = w[ia[t]], b = w[ia[t + 1]], c = w[ia[t + 2]];
+      const la = wy[a] < cutY, lb = wy[b] < cutY, lc = wy[c] < cutY;
+      if (la && lb) join(a, b);
+      if (lb && lc) join(b, c);
+      if (la && lc) join(a, c);
+    }
+    const comps = new Map();
+    for (let i = 0; i < nw; i++) {
+      if (wy[i] >= cutY) continue;
+      const r = find(i);
+      let c = comps.get(r);
+      if (!c) { c = { n: 0, minY: 1e9, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, sx: 0, sz: 0, leg: -1 }; comps.set(r, c); }
+      c.n++; c.sx += wx[i]; c.sz += wz[i];
+      if (wy[i] < c.minY) c.minY = wy[i];
+      if (wx[i] < c.x0) c.x0 = wx[i]; if (wx[i] > c.x1) c.x1 = wx[i];
+      if (wz[i] < c.z0) c.z0 = wz[i]; if (wz[i] > c.z1) c.z1 = wz[i];
+    }
+    const per = anchors.map(() => null);
+    for (const c of comps.values()) {
+      if (c.minY > groundY || c.n < 24) continue;
+      let hit = -1, hits = 0;
+      for (let l = 0; l < anchors.length; l++) if (anchors[l].x > c.x0 && anchors[l].x < c.x1 && anchors[l].z > c.z0 && anchors[l].z < c.z1) { hit = l; hits++; }
+      if (hits > 1) return null;                     /* two legs still joined at this height: cut lower */
+      if (hits === 0) {
+        let bd = 1e9;
+        for (let l = 0; l < anchors.length; l++) { const d = Math.hypot(c.sx / c.n - anchors[l].x, c.sz / c.n - anchors[l].z); if (d < bd) { bd = d; hit = l; } }
+        if (bd > reach) continue;                    /* a tail tip or a hand on the ground is not a leg */
+      }
+      c.leg = hit;
+      if (!per[hit] || c.n > per[hit].n) per[hit] = c;
+    }
+    if (per.some((c) => !c)) return null;
+    /* loose islands (a claw the scan left unattached) that sit inside a leg's own box go with that leg */
+    for (const c of comps.values()) {
+      if (c.leg >= 0) continue;
+      const mx = c.sx / c.n, mz = c.sz / c.n;
+      for (let l = 0; l < per.length; l++) {
+        const p = per[l], m = size.y * 0.02;
+        if (mx > p.x0 - m && mx < p.x1 + m && mz > p.z0 - m && mz < p.z1 + m) { c.leg = l; break; }
+      }
+    }
+    const leg = new Int8Array(n).fill(-1);
+    for (let i = 0; i < n; i++) if (wy[w[i]] < cutY) leg[i] = comps.get(find(w[i])).leg;
+    return { cutY, cut: (cutY - bb.min.y) / size.y, leg, sizes: per.map((c) => c.n),
+      box: per.map((c) => ({ x: (c.x0 + c.x1) / 2, z: (c.z0 + c.z1) / 2 })) };
+  };
+  const top = plan.legFlood.top || plan.hipFrac, bot = (plan.ankle || 0.1) + 0.04;
+  for (let f = top; f >= bot; f -= 0.02) { const r = attempt(bb.min.y + size.y * f); if (r) return r; }
+  return null;
 }
 
 export function riggedCreature(sourceGroup, type) {
@@ -353,6 +448,8 @@ export function riggedCreature(sourceGroup, type) {
     }
   }
   const legBase = bones.indexOf(legs[0]);
+  const flood = plan.legFlood ? floodLegs(geo, bb, size, anchors, plan) : null;   /* update 100 */
+  let floodChanged = 0;
   const tailIdx = tail ? bones.indexOf(tail) : -1;
   const tail2Idx = tail2 ? bones.indexOf(tail2) : -1;
 
@@ -398,7 +495,13 @@ export function riggedCreature(sourceGroup, type) {
         tightOk = Math.abs(v.x - anchors[best].x) < f.x * widen
           && dzz > -f.z * widen && dzz < f.z * widen * (footLvl && dzz > 0 ? 1.4 : 1);
       }
-      if ((bd < legR || toe) && tightOk && !inArm) {
+      let isLeg = (bd < legR || toe) && tightOk && !inArm;
+      if (flood && v.y < flood.cutY) {   /* update 100: below the cut the mesh itself says whose foot this is */
+        const fl = flood.leg[i];
+        if ((fl >= 0) !== isLeg || (fl >= 0 && fl !== best)) floodChanged++;
+        isLeg = fl >= 0; if (isLeg) best = fl;
+      }
+      if (isLeg) {
         blend = Math.min(1, (hipY - v.y) / (size.y * 0.06));   // update 80: a short ramp at the hip - the long one smeared the thigh root across the belly
         const thighB = legBase + best;
         const kneeB = knees ? bones.indexOf(knees[best]) : -1;
@@ -523,6 +626,7 @@ export function riggedCreature(sourceGroup, type) {
     kneeRestY: knees ? knees.map((b) => b.position.y) : null,
     liftAbs: size.y * (plan.gait.lift || 0),     // step height scales WITH the animal
     legVerts, verts: pos.count,                    // update 30: QA — how much of the mesh the legs own
+    flood: flood ? { cut: flood.cut, sizes: flood.sizes, changed: floodChanged } : null,   /* update 100: QA - where the legs were cut free, and how many vertices changed owner */
     headYaw0,                                      // update 31: the head turn baked into the mesh
     sit: 0, sitDrop: size.y * 0.26,                // update 32: haunches, and how far the rump falls onto them
     lie: 0, lieDrop: size.y * 0.42 };              // update 33: lying flat, and how far the body comes down

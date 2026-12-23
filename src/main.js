@@ -1,31 +1,31 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=99";
-import { SaveSystem } from "./save.js?v=99";
-import { STR } from "../strings.js?v=99";
+import { CFG, ASSET_V } from "./config.js?v=100";
+import { SaveSystem } from "./save.js?v=100";
+import { STR } from "../strings.js?v=100";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=99";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=99";
-import { Forest } from "./forest.js?v=99";   // update 69
-import { Potions } from "./potions.js?v=99";   // update 73
-import { Volcano } from "./volcano.js?v=99";   // update 74
-import { HiddenForest } from "./hidden.js?v=99";
-import { SkullValley } from "./skull.js?v=99";   // update 81
-import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=99";   // update 99: the Tethys Swamp
-import { Swamp } from "./swamp.js?v=99";   // update 99
-import { BoneTunnel } from "./bonetunnel.js?v=99";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=99";
-import { AudioMan } from "./audio.js?v=99";
-import { UI } from "./ui.js?v=99";
-import { World } from "./world.js?v=99";
-import { Player } from "./player.js?v=99";
-import { Creature, ItemDrop } from "./entities.js?v=99";
-import { GameMap } from "./map.js?v=99";
-import { FarmGame } from "./farmgame.js?v=99";
-import { ElisiaSystem } from "./elisia.js?v=99";   // update 35
-import { DesertSystem } from "./desert.js?v=99";
-import { PortalSystem } from "./portals.js?v=99";
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=99";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=100";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=100";
+import { Forest } from "./forest.js?v=100";   // update 69
+import { Potions } from "./potions.js?v=100";   // update 73
+import { Volcano } from "./volcano.js?v=100";   // update 74
+import { HiddenForest } from "./hidden.js?v=100";
+import { SkullValley } from "./skull.js?v=100";   // update 81
+import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=100";   // update 99: the Tethys Swamp
+import { Swamp } from "./swamp.js?v=100";   // update 99
+import { BoneTunnel } from "./bonetunnel.js?v=100";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=100";
+import { AudioMan } from "./audio.js?v=100";
+import { UI } from "./ui.js?v=100";
+import { World } from "./world.js?v=100";
+import { Player } from "./player.js?v=100";
+import { Creature, ItemDrop } from "./entities.js?v=100";
+import { GameMap } from "./map.js?v=100";
+import { FarmGame } from "./farmgame.js?v=100";
+import { ElisiaSystem } from "./elisia.js?v=100";   // update 35
+import { DesertSystem } from "./desert.js?v=100";
+import { PortalSystem } from "./portals.js?v=100";
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=100";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -76,7 +76,7 @@ const verbFor = (label) => {
   return STR.mobUse;
 };
 
-const GLB_IDS = ["baryonyx", "edmonto", "sarco", "ptera", "sw_cypress", "sw_araucaria", "sw_ginkgo", "sw_scaletree", "sw_treefern", "sw_cycad", "sw_horsetail",   // update 99: the Tethys Swamp
+const GLB_IDS = ["quetz_l", "quetz_n", "quetz_l_fly", "quetz_n_fly", "baryonyx", "edmonto", "sarco", "ptera", "sw_cypress", "sw_araucaria", "sw_ginkgo", "sw_scaletree", "sw_treefern", "sw_cycad", "sw_horsetail",   // update 99: the Tethys Swamp
   "lab_bed", "lab_chest", "lab_fridge", "lab_desk", "lab_tank", "sample_case", "generator",
   "majunga", "theri", "pachy", "hendrik", "sv_tent", "sv_chest", "sv_skull", "sv_ribcage", "sv_spine", "sv_skeleton",   // update 81: Skull Valley
   "bonementor", "prisoner_m1", "prisoner_m2", "prisoner_f1", "prisoner_f2", "sv_mouthcave", "sv_skullcliff", "sv_bonearch", "sv_amberlantern", "sv_bonespear", "sv_garlic", "sv_ribcage_lo", "sv_skullmouth", "sv_boneportal", "sv_skull_lo", "sv_spine_lo", "knightstatue", "koreano", "ricanda", "pinanga",   /* update 93 */   // update 82: the Bone Mentor's tunnel; update 85: the lo-poly ribs, the skull mouth
@@ -451,7 +451,7 @@ class Game {
       /* update 95: every one of the thirty is born somewhere in the whole forest, each spot as likely as another (seven stood round
          the temple, three on the frontier, twenty outside the old circle). Their own dice: the game's dice above still fall as they
          did, so nothing else that is placed after them moves. Not within 90 m of where you wake up. */
-      { const tr = mulberry32((CFG.seed ^ 0x7e3a95) >>> 0); for (const s of specs) { const [x, z] = this.world.randomHuntGround(tr, CFG.ruin.spawn, 90); s[0] = x; s[1] = z; s[2] = {}; } }
+      { const tr = mulberry32((CFG.seed ^ 0x7e3a95) >>> 0); for (const s of specs) { const [x, z] = this.world.randomHuntGround(tr, CFG.ruin.spawn, 90, CFG.world.sq99); s[0] = x; s[1] = z; s[2] = {}; } }
       specs.forEach(([x, z, o], i) => {
         const isImp = imps.has(i);
         this.creatures.push(new Creature("trex", (isImp && this.assets.glb.imperator) || this.assets.glb.trex, x, z, ctx, { ...o, imperator: isImp }));

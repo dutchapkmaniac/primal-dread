@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=99";
-import { STR } from "../strings.js?v=99";
-import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=99";
+import { CFG } from "./config.js?v=100";
+import { STR } from "../strings.js?v=100";
+import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=100";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { Creature, ItemDrop } from "./entities.js?v=99";
-import { hiddenLakeR } from "./hidden.js?v=99";
-import { riverProfileY } from "./desert.js?v=99";   // update 80   // update 79: the hidden lake is a bowl in the hills
-import { iconUrl } from "./items.js?v=99";
-import { inSwamp } from "./swamp_shape.js?v=99";   // update 99
+import { Creature, ItemDrop } from "./entities.js?v=100";
+import { hiddenLakeR } from "./hidden.js?v=100";
+import { riverProfileY } from "./desert.js?v=100";   // update 80   // update 79: the hidden lake is a bowl in the hills
+import { iconUrl } from "./items.js?v=100";
+import { inSwamp } from "./swamp_shape.js?v=100";   // update 99
 
 // ============================================================================
 // update 69 (prompt37, update 1): the forest dressed up. Mild hills (makeHills, used by World.groundHeight and the forest
@@ -33,14 +33,16 @@ export function makeHills(world) {
   const hash = (ix, iz) => { let h = (Math.imul(ix, 374761393) + Math.imul(iz, 668265263) + 1013904223) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
   const vn = (x, z, w) => { const gx = x / w, gz = z / w, ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz); const a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1); return (a + (b - a) * sx) * (1 - sz) + (c + (d - c) * sx) * sz; };
   // the forest-edge mask: nine samples round an 8 m cell, then blended between cells (no steps)
-  const cellMask = new Map(), LQ = CFG.world.laySquare;
+  const cellMask = new Map(), LQ = CFG.world.laySquare, Q99 = CFG.world.sq99;
   const cellM = (kx, kz) => {
     const key = kx * 200003 + kz; let m = cellMask.get(key); if (m !== undefined) return m;
     const cx = kx * 8, cz = kz * 8; let out = 0;
     for (let i = 0; i < 9; i++) { const sx = i === 0 ? cx : cx + Math.cos(i * Math.PI / 4) * H.edge, sz = i === 0 ? cz : cz + Math.sin(i * Math.PI / 4) * H.edge; if (!world.inForestL(sx, sz)) out++; }
     m = 1 - out / 9;
     /* update 95: the new ring has hills of its own. They begin 36 m outside the old edge, so that no height inside the old square changes by a millimetre */
-    if (Math.max(Math.abs(cx), Math.abs(cz)) > LQ - 30) { let inB = 0; for (let i = 0; i < 9; i++) { const sx = i === 0 ? cx : cx + Math.cos(i * Math.PI / 4) * H.edge, sz = i === 0 ? cz : cz + Math.sin(i * Math.PI / 4) * H.edge; if (Math.max(Math.abs(sx), Math.abs(sz)) > LQ + 36 && world.inForest(sx, sz)) inB++; } m = Math.min(1, m + inB / 9); }
+    if (Math.max(Math.abs(cx), Math.abs(cz)) > LQ - 30) { let inB = 0; for (let i = 0; i < 9; i++) { const sx = i === 0 ? cx : cx + Math.cos(i * Math.PI / 4) * H.edge, sz = i === 0 ? cz : cz + Math.sin(i * Math.PI / 4) * H.edge; if (Math.max(Math.abs(sx), Math.abs(sz)) > LQ + 36 && world.inForest(sx, sz, Q99)) inB++; } m = Math.min(1, m + inB / 9); }
+    /* update 100: and the ring of update 100 the same way: its hills begin 36 m outside the edge of update 99, so no height inside that edge changes */
+    if (Math.max(Math.abs(cx), Math.abs(cz)) > Q99 - 30) { let inC = 0; for (let i = 0; i < 9; i++) { const sx = i === 0 ? cx : cx + Math.cos(i * Math.PI / 4) * H.edge, sz = i === 0 ? cz : cz + Math.sin(i * Math.PI / 4) * H.edge; if (Math.max(Math.abs(sx), Math.abs(sz)) > Q99 + 36 && world.inForest(sx, sz)) inC++; } m = Math.min(1, m + inC / 9); }
     cellMask.set(key, m); return m;
   };
   const maskAt = (x, z) => {

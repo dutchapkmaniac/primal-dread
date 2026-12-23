@@ -3,7 +3,7 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=99";
+export const ASSET_V = "?v=100";
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -12,7 +12,7 @@ export const CFG = {
 
   world: {
     boundaryR: 402,          // the old circle — still the frame the rings hang on
-    square: 1468, laySquare: 1398,   /* update 95: 5% larger again (1398 -> 1468 m). laySquare is the square every seeded placement was rolled in; it stays as it was, so nothing that stands moves - the new ring gets dice of its own */   /* update 93: 5% larger (1331 -> 1398) - the Bone Mentor's tunnel runs along x = 1331 and its east half lay past the old edge: an invisible wall down its middle */   // update 55: a tenth larger — the mine of floor -1 ran past the old edge
+    square: 1762, sq99: 1468, laySquare: 1398,   /* update 100: a fifth larger (1468 -> 1762 m). sq99 is the edge as it was: everything rolled against it is still rolled against it, and the new ring gets dice of its own - nothing that stands moves */   /* update 95: 5% larger again (1398 -> 1468 m). laySquare is the square every seeded placement was rolled in; it stays as it was, so nothing that stands moves - the new ring gets dice of its own */   /* update 93: 5% larger (1331 -> 1398) - the Bone Mentor's tunnel runs along x = 1331 and its east half lay past the old edge: an invisible wall down its middle */   // update 55: a tenth larger — the mine of floor -1 ran past the old edge
     extraApples: 20,           // update 39: twenty more apple trees, in the emptiest forest left            // update 38: +10% — ring9 grows the frontier (916 before)
     oldBoundaryR: 150,       // the original map stays untouched inside this
     fieldR: 52,              // open field radius around the ruin
@@ -641,7 +641,8 @@ export const CFG = {
   fireflies: { clusters: 9, per: 11, litClusters: 5 },
   respawnTime: 60,
 
-  modelScale: { baryonyx: 3.4, edmonto: 4.2, sarco: 1.25, ptera: 0.95,   // update 99: the swamp's animals (heights: ~10 m, ~11 m, ~10 m long; a 6.5 m wingspan)
+  modelScale: { quetz_l: 3.0, quetz_n: 8.0, quetz_l_fly: 0.72, quetz_n_fly: 1.94,   /* update 100: the Quetzalcoatlus - 3 m and 8 m tall standing; 6.5 m and 16 m across on the wing */
+    baryonyx: 3.4, edmonto: 4.2, sarco: 1.25, ptera: 0.95,   // update 99: the swamp's animals (heights: ~10 m, ~11 m, ~10 m long; a 6.5 m wingspan)
     sw_cypress: 13, sw_araucaria: 13, sw_ginkgo: 12, sw_scaletree: 13, sw_treefern: 4.0, sw_cycad: 1.6, sw_horsetail: 1.8,   // update 99: its trees at the forest tree's height (13 m x each spot's own scale)
     lab_bed: 0.75, lab_chest: 0.8, lab_fridge: 1.85, lab_desk: 1.3, lab_tank: 2.0, sample_case: 0.42, generator: 1.4,   // update 99: the lab
     et_door: 4.0, et_fence: 1.8, et_collar: 1.0, et_vaultdoor: 6.0, et_censer: 1.4, et_bench: 2.4, et_altar: 13.5,   // update 43: fences a third taller, the giants' bench, the altar   // update 42 (Higgsfield text-to-3D)
@@ -1035,6 +1036,16 @@ export const CFG = {
     hitDmg: { fists: 8, knife: 20, silver_dagger: 20, silver_dagger_plain: 20, trex_dagger: 30, imp_dagger: 30, evil_dagger: 30, monial_dagger: 30, et_dagger: 35,
       machete: 40, axe: 40, spear: 40, bone_spear: 45, amber_spear: 45, amber_spear_ench: 45, et_spear: 60, et_sword: 60, arrow: 25, silver_arrow: 30, default: 20 },
     drops: [["croc_skin", 2]],
+  },
+  // update 100 (prompt 41b): the Quetzalcoatlus (swamp_quetz.js). chance: how often it is the small one. minIn/rollEvery/rollP: after
+  // minIn seconds on dry swamp ground, every rollEvery seconds a rollP chance that the mist closes in (once a game day at most).
+  // grace: the seconds after it appears before what you do counts. Speeds in m/s (you walk 4.0, run 7.0).
+  quetz: {
+    chance: 0.66, minIn: 45, rollEvery: 5, rollP: 0.045, mistTime: 4, mistFar: 38, mistFade: 8, grace: 2,
+    l: { height: 3, appear: [16, 21], stillTime: 3, walk: 1.2, attack: 5.4, gait: 1.1, biteRange: 2.5, biteCd: 1.5, biteDmg: 45, sniffR: 3.2, sniffTime: 4.5,
+      loseDist: 30, loseTime: 2, gainTime: 6, gain: 5, tire: 14, tireDist: 9, leashOut: 40, wadeMax: 0.7, fly: 11, alt: 14, climb: 7, sink: 8, flap: 1.5, landR: 9 },
+    n: { height: 8, appear: [24, 30], stillTime: 3, walk: 1.5, run: 9.5, gait: 0.55, biteRange: 4.4, biteCd: 1.2, touchR: 5.2, touchTime: 5,
+      fightTime: 14, sightR: 60, leashOut: 60, wadeMax: 1.7, fly: 13, alt: 17, climb: 9, sink: 10, flap: 0.95, landR: 10 },
   },
   swampLife: { spinos: 2, barys: 3, herds: 2, perHerd: 5, sarcos: 4, pteras: 3, flies: 6, nestEggs: 5, eggRegrow: 600, farR: 150 },
 

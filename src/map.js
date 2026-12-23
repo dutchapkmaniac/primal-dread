@@ -1,6 +1,6 @@
-import { CFG, ASSET_V } from "./config.js?v=99";
-import { skullInside, skullH } from "./skull_shape.js?v=99";   // update 81
-import { STR } from "../strings.js?v=99";
+import { CFG, ASSET_V } from "./config.js?v=100";
+import { skullInside, skullH } from "./skull_shape.js?v=100";   // update 81
+import { STR } from "../strings.js?v=100";
 
 // Top-down expedition map: the full parchment map (pause menu) and the small
 // living minimap in the HUD corner. Terrain is always drawn; NAMED landmarks
@@ -135,9 +135,15 @@ export class GameMap {
       if (Math.abs(x - CFG.farm.x) < CFG.farm.hw + 4 && Math.abs(z - CFG.farm.z) < CFG.farm.hd + 4) continue;   // update 29
       tree(x, z, 4.2 + rnd() * 3.4);
     }
-    { const keep = seed, LQ = W.laySquare - 8, NQ = W.square - 8; seed = 9517;   /* update 95: the new ring is wooded on the map too */
+    { const keep = seed, LQ = W.laySquare - 8, NQ = W.sq99 - 8; seed = 9517;   /* update 95: the new ring is wooded on the map too */
       for (let i = 0; i < 420; i++) { const t = (rnd() * 2 - 1) * NQ, d = LQ + rnd() * (NQ - LQ), side = Math.floor(rnd() * 4), x = side === 0 ? d : side === 1 ? -d : t, z = side === 2 ? d : side === 3 ? -d : t, r = 4.2 + rnd() * 3.4;
         if (this.game.world.inMountain(x, z) || this.game.world.desert.inDesert(x, z) || this.game.world.desert.riverDist(x, z) < 20) continue;
+        if (CFG.skull && (skullInside(x, z) || skullH(x, z) > 0.3)) continue;
+        tree(x, z, r); }
+      seed = keep; }
+    { const keep = seed, LQ = W.sq99 - 8, NQ = W.square - 8; seed = 10017;   /* update 100: and the ring of update 100 */
+      for (let i = 0; i < 1900; i++) { const t = (rnd() * 2 - 1) * NQ, d = LQ + rnd() * (NQ - LQ), side = Math.floor(rnd() * 4), x = side === 0 ? d : side === 1 ? -d : t, z = side === 2 ? d : side === 3 ? -d : t, r = 4.2 + rnd() * 3.4;
+        if (this.game.world.desert.inDesert(x, z) || this.game.world.desert.riverDist(x, z) < 20) continue;
         if (CFG.skull && (skullInside(x, z) || skullH(x, z) > 0.3)) continue;
         tree(x, z, r); }
       seed = keep; }

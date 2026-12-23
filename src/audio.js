@@ -1,4 +1,4 @@
-import { CFG } from "./config.js?v=99";
+import { CFG } from "./config.js?v=100";
 
 // Generated clips (manifest ids) + procedural WebAudio synth for the small
 // feedback sounds. Mix per the audio reference: music quiet under sfx,
@@ -64,6 +64,7 @@ const GEN = {
   sarcoLunge: "./assets/audio/sfx_sarco_lunge.mp3",
   swFight: "./assets/audio/sfx_sw_fight.mp3",
   ptera: "./assets/audio/sfx_ptera.mp3",
+  quetzScream: "./assets/audio/sfx_quetz_scream.mp3", quetzHiss: "./assets/audio/sfx_quetz_hiss.mp3", quetzFlap: "./assets/audio/sfx_quetz_flap.mp3", quetzCurious: "./assets/audio/sfx_quetz_curious.mp3",   /* update 100 */
   generator: "./assets/audio/sfx_generator.mp3",
   mud: "./assets/audio/sfx_mud.mp3",
   drive1: "./assets/audio/v_drive1.mp3", drive2: "./assets/audio/v_drive2.mp3", drive3: "./assets/audio/v_drive3.mp3", drive4: "./assets/audio/v_drive4.mp3", drive5: "./assets/audio/v_drive5.mp3",

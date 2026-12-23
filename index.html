@@ -116,6 +116,17 @@ canvas{display:block}
 .knav{outline:2px solid #e8c07a !important;outline-offset:2px;filter:brightness(1.18)}
 .screen .sub{font-size:12px;color:#68705c;margin-top:12px}
 .dlgHead{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:#c07a34;text-align:left;margin:16px 2px 6px;border-bottom:1px solid rgba(192,122,52,.35);padding-bottom:4px}
+.mapNav{position:relative;width:min(92vw,660px);margin:4px auto 0;border:2px solid #5a4a2a;border-radius:6px;background:#b9ac84;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.mapNav canvas{display:block;width:100%;height:100%;border-radius:4px}
+.screen button.mapPin{position:absolute;margin:0;padding:0;width:0;height:0;border:0;background:none;overflow:visible;outline:0 !important;filter:none}
+.screen button.mapPin i{position:absolute;left:-9px;top:-9px;width:18px;height:18px;box-sizing:border-box;border-radius:50%;background:#c07a34;border:2px solid #2a1c0c;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.screen button.mapPin span{position:absolute;left:0;top:11px;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:800;letter-spacing:.3px;color:#1c160a;background:rgba(232,220,184,.88);border:1px solid rgba(60,46,20,.6);border-radius:4px;padding:1px 6px}
+.screen button.mapPin.up span{top:auto;bottom:11px}
+.screen button.mapPin:hover i{background:#e8a04a}
+.screen button.mapPin.knav{z-index:3}
+.screen button.mapPin.knav i{background:#ffd27a;border-color:#fff;box-shadow:0 0 0 3px #e8c07a,0 0 14px 4px rgba(255,210,122,.75);transform:scale(1.25)}
+.screen button.mapPin.knav span{background:#ffe9b8;border-color:#fff;color:#000}
+.mapYou{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#e8362a;border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.7)}
 .dlgGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dlgGrid.one{grid-template-columns:1fr}
 .screen .dlgGrid button{margin:0;width:100%;font-size:13px;padding:11px 10px;letter-spacing:.2px}
 .ctrlRow{display:flex;justify-content:space-between;gap:14px;padding:5.5px 2px;border-bottom:1px solid #242a20;
@@ -194,7 +205,7 @@ body.touch #bars{left:70px}
   <div id="clock" class="glass"><div class="day"></div><div class="tod"></div></div>
   <div id="drunk" class="glass"></div>
   <div id="helper" class="glass"></div>
-  <div id="miniWrap"><img id="compass" src="./assets/ui_compass.png?v=99" alt="compass"><canvas id="minimap" width="158" height="158"></canvas></div>
+  <div id="miniWrap"><img id="compass" src="./assets/ui_compass.png?v=100" alt="compass"><canvas id="minimap" width="158" height="158"></canvas></div>
   <div id="goal" class="glass"></div>
   <div id="hunt"><div class="nm"></div><div class="tr"><i></i></div></div>
   <div id="hunt2"><div class="nm"></div><div class="tr"><i></i></div></div>
@@ -230,8 +241,8 @@ addEventListener("error", (e) => window.__errs.push((e.message || "?") + " @ " +
 addEventListener("unhandledrejection", (e) => window.__errs.push("rejection: " + String((e.reason && (e.reason.stack || e.reason.message)) || e.reason)));
 </script>
 <script type="importmap">
-{"imports":{"three":"./vendor/three.module.js?v=99","three/addons/loaders/GLTFLoader.js":"./vendor/GLTFLoader.js?v=99","three/addons/utils/BufferGeometryUtils.js":"./vendor/BufferGeometryUtils.js?v=99","three/addons/utils/SkeletonUtils.js":"./vendor/SkeletonUtils.js?v=99"}}
+{"imports":{"three":"./vendor/three.module.js?v=100","three/addons/loaders/GLTFLoader.js":"./vendor/GLTFLoader.js?v=100","three/addons/utils/BufferGeometryUtils.js":"./vendor/BufferGeometryUtils.js?v=100","three/addons/utils/SkeletonUtils.js":"./vendor/SkeletonUtils.js?v=100"}}
 </script>
-<script type="module" src="./src/main.js?v=99"></script>
+<script type="module" src="./src/main.js?v=100"></script>
 </body>
 </html>

@@ -3,12 +3,12 @@
 // clock, the werewolf raid roll. Geometry lives in farm.js.
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=99";
-import { STR } from "../strings.js?v=99";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=99";
-import { Creature } from "./entities.js?v=99";
-import { Inventory, iconUrl } from "./items.js?v=99";
-import { inFarm, inField, inHouseRooms, inPasture, X, Z } from "./farm.js?v=99";
+import { CFG } from "./config.js?v=100";
+import { STR } from "../strings.js?v=100";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=100";
+import { Creature } from "./entities.js?v=100";
+import { Inventory, iconUrl } from "./items.js?v=100";
+import { inFarm, inField, inHouseRooms, inPasture, X, Z } from "./farm.js?v=100";
 
 const FA = CFG.farm;
 

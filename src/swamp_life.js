@@ -6,11 +6,11 @@
 // "_" (the save skips them - "eggs" is the one thing kept); a beast far from you costs next to nothing.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CFG } from "./config.js?v=99";
-import { STR } from "../strings.js?v=99";
-import { Creature } from "./entities.js?v=99";
-import { driveCreature } from "./skeletal.js?v=99";
-import { swampOn, inSwamp, swampBounds, swampEdgeDist, swampDepth, swampGround, swampMud, waterField, inStillPond, inLabRect, inLabTrench } from "./swamp_shape.js?v=99";
+import { CFG } from "./config.js?v=100";
+import { STR } from "../strings.js?v=100";
+import { Creature } from "./entities.js?v=100";
+import { driveCreature } from "./skeletal.js?v=100";
+import { swampOn, inSwamp, swampBounds, swampEdgeDist, swampDepth, swampGround, swampMud, waterField, inStillPond, inLabRect, inLabTrench } from "./swamp_shape.js?v=100";
 
 const SW = () => CFG.swamp;
 const LC = () => CFG.swampLife;
@@ -39,12 +39,14 @@ const SLOTS = [[0, 0], [10, 3], [-10, 3], [5, -10], [-5, -10]];
 // per beast: its type, the walk it borrows (skeletal.js plans), how high its head rides, how slowly its legs swing for its size,
 // how its whole body dips in a bite (the sail-back's plan is turned round), and the name its kills go by (ui.js)
 const TYPE = { spino: "swspino", bary: "baryonyx", edmonto: "edmonto", sarco: "sarco" };
-const RIG = { spino: "spino", bary: "theri", edmonto: "koro", sarco: "croc" };
+const RIG = { spino: "spino", bary: "bary", edmonto: "koro", sarco: "croc" };
 const HEAD_Y = { spino: 0.75, bary: 0.78, edmonto: 0.8, sarco: 0.6 };
 const GAIT = { spino: 1, bary: 1, edmonto: 0.6, sarco: 0.5 };
 const LUNGE = { spino: -0.16, bary: 0.16, edmonto: 0.1, sarco: -0.22 };
 const REASON = { spino: "swspino", bary: "baryonyx", edmonto: "edmonto", sarco: "sarco" };
 
+// update 100: where along its spine (in half-lengths) a body is tested against the trunks, and how wide (in half-widths) it is there
+const TREE_F = [[0.68, 0.5], [0.34, 0.85], [0, 0.9], [-0.36, 0.7]], TREE_H = [[0.3, 0.5], [0, 0.55]];
 // a plane lying flat, image-up = +z (forest.js draws its Meganeura with the same three)
 const flatPlane = (w, h, u0 = 0, u1 = 1, cx = 0) => { const g = new THREE.PlaneGeometry(w, h); g.rotateX(Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, u0 + uv.getX(i) * (u1 - u0)); g.translate(cx, 0, 0); return g; };
 
@@ -398,7 +400,10 @@ export class SwampLife {
         if (d > 0.4 && d < 1.0) { if (!dock || Math.hypot(x - dock.x, z - dock.z) > 25) fish.push([x, z, Math.atan2(Lg.x - x, Lg.z - z)]); break; }
       }
     }
-    return (this._pts = { roam, bank, fish });
+    /* update 100: the dice are drawn exactly as before; afterwards the places within a body's width of a trunk are left out */
+    const open = (q) => { for (const t of this._g.world.treesNear(q[0], q[1])) if (Math.hypot(t.x - q[0], t.z - q[1]) < t.r + 3.2) return false; return true; };
+    const roam2 = roam.filter(open), bank2 = bank.filter(open);
+    return (this._pts = { roam: roam2.length >= 30 ? roam2 : roam, bank: bank2.length >= 20 ? bank2 : bank, fish });
   }
   // one beast: a Creature on a borrowed walk, its own numbers, its own brain, and the rules that hand every blow to this file
   _make(kind, asset, x, z, ctx) {
@@ -413,6 +418,7 @@ export class SwampLife {
     c._chkT = 3; c._cx0 = x; c._cz0 = z; c._stuck = 0; c._lastIn = [x, z]; c._wet = [x, z]; c._liT = 0; c._mT = (c._k % 5) * 0.1; c._bT = 0;
     c._safeT = 0; c._losT = 0; c._trT = 0; c._ct = 0; c._grT = 0; c._jx = 0; c._jz = 0; c._up = false; c._alert = false;
     c._fullT = 0; c._limpT = 0; c._fightCd = 0; c._cool = 0; c._fishing = false; c._fs = null; c._drop = null; c._prey = null; c._huntLabel = null; c._y = NaN; c._d = 1e9;
+    c._qHold = null; c._qCool = 0; c._thru = 0; c._blk = 0;   /* update 100 */
     c._v = 0; c._br = 0; c._gs = 0; c._walk = false; c._ls = null; c._lsM = false; c._lsT = 0;   // update 99: its own speed of the last step (Creature.update zeroes c.speed before the brain runs), its breath, its gait's speed, walking on with its herd
     c.group.position.set(x, swampGround(x, z), z); c.group.rotation.y = c.yaw + c._yo;
     if (kind === "spino" && c.rigged) this._brownen(c);
@@ -560,16 +566,61 @@ export class SwampLife {
     c.atkT -= dt; c.roarT -= dt; c._trT -= dt;
     const act = d < LC().farR || c._chasing || c._st === "fight";
     c._go = false; c._spd = 0; c._pitchT = 0; c._lookOn = false; c._dipT = 0;
+    if (c._qCool > 0) c._qCool -= dt;
+    if (c._qHold) { this._heldTick(c, dt); if (!c.dead) this._body(c, dt, true); return; }   /* update 100: the great Quetzalcoatlus is on it */
     if (c._kind === "spino") this._spinoAI(c, dt, d, act);
     else if (c._kind === "bary") this._baryAI(c, dt, d, act);
     else if (c._kind === "edmonto") this._edmontoAI(c, dt, d, act);
-    else this._sarcoAI(c, dt, d, act);
+    else this._sarcoAI(c, dt, c._qCool > 0 ? 999 : d, act);
     if (!c.dead) this._body(c, dt, act);
+  }
+  // ---------------------------------------------------------------- update 100: the Quetzalcoatlus and the swamp's beasts
+  // the beast that is after you right now (nearest first), or null
+  attacker() {
+    let best = null, bd = 90;
+    for (const c of this._all) {
+      if (c.dead || c._qHold || c._d >= bd) continue;
+      if (c._chasing || c._st === "lunge" || (c._kind === "edmonto" && c._herd && c._herd.mode === "charge")) { bd = c._d; best = c; }
+    }
+    return best;
+  }
+  // the great one sets upon it: it lets you be, turns on the bird and stands its ground for t seconds
+  hold(c, x, z, t) {
+    if (!c || c.dead) return;
+    if (this._fight && (this._fight.b === c || this._fight.s === c)) this._fightEnd(true);
+    if (this._fisher === c) this._stopFish(c);
+    if (c._kind === "edmonto" && c._herd && c._herd.mode === "charge") this._herdCalm(c._herd);
+    c._qHold = { x, z, t }; c._chasing = false; c.state = "wander"; c.loseT = 0; c._alert = false;
+    if (this._g.huntTarget === c) this._g.huntTarget = null;
+  }
+  _heldTick(c, dt) {
+    const h = c._qHold;
+    if ((h.t -= dt) <= 0) { this.release(c, h.x, h.z); return; }
+    this._aim(c, h.x, h.z, 0, 2.6); c._pitchT = 0.08;
+  }
+  // the bird's beak lands: it flinches and cries out
+  struck(c) {
+    if (!c || c.dead) return;
+    c.lungeT = 0.4;
+    const A = this._g.audio, k = c._kind === "spino" ? (A.buf.spinoCry ? "spinoCry" : "roar") : c._kind === "bary" ? "baryRoar" : c._kind === "sarco" ? "sarcoHiss" : "edmontoAlarm";
+    if (A.buf[k]) A.play3d(k, c._d, this._pan(c.pos.x, c.pos.z), 110, 0.9);
+  }
+  // driven off: it has had enough of you for a while and walks away from where the bird stood
+  release(c, x, z) {
+    if (!c) return;
+    c._qHold = null; c._qCool = 45;
+    if (c.dead) return;
+    if (c._kind === "sarco") { c._st = "retreat"; c._stT = 0; c._cool = 20; c._prey = null; return; }
+    if (c._kind === "edmonto") return;
+    this._calm(c);
+    const dx = c.pos.x - x, dz = c.pos.z - z, dd = Math.hypot(dx, dz) || 1;
+    c._tx = c.pos.x + (dx / dd) * 60; c._tz = c.pos.z + (dz / dd) * 60; c._idle = 0;
   }
   _aim(c, x, z, spd, turn = 3.4) { c._gx = x; c._gz = z; c._spd = spd; c._turn = turn; c._go = true; }
   // the body: far from you a straight walk with no bones and no walls (nobody is there to see it); near you real steps through the
   // water and the mud, round trees and walls, the legs and neck driven, the head turned to you
   _body(c, dt, act) {
+    const ox0 = c.pos.x, oz0 = c.pos.z, oy0 = c.yaw;
     if (!act) {
       c._v = 0;
       if (c._go && c._spd > 0) {
@@ -581,12 +632,14 @@ export class SwampLife {
           else c._stuck = Math.min(12, c._stuck + 6);
         }
       }
+      if (c._kind !== "sarco") { this._treeOut(c, dt, ox0, oz0, oy0); if (c._go && c._spd > 0.6 && c.pos.x === ox0 && c.pos.z === oz0) c._stuck = Math.min(12, c._stuck + dt * 2); }   /* update 100: no tree through a body, out here too; held between two trunks it chooses another way */
       c.speed = 0;
       c.group.position.set(c.pos.x, c._kind === "sarco" ? this._sarcoY(c, 1) : swampGround(c.pos.x, c.pos.z), c.pos.z);
       c.group.rotation.y = c.yaw + c._yo; c.group.rotation.x = 0;
       return;
     }
     if (c._go) this._move(c, c._gx, c._gz, c._spd, dt, c._turn);
+    if (c._kind !== "sarco") { const pu = this._treeOut(c, dt, ox0, oz0, oy0), mv = Math.hypot(c.pos.x - ox0, c.pos.z - oz0) / Math.max(dt, 1e-4); c.speed = Math.min(Math.max(c.speed, pu > 0 ? mv : 0), mv + 0.01); }   /* update 100: its speed is what it really covered, a sidestep round a trunk included */
     c._v = c.speed;   // update 99: what this step really covered (the steps' sounds and the trample read it next frame)
     if ((c._chkT -= dt) <= 0) {   // not getting anywhere?
       c._chkT = 3;
@@ -614,6 +667,47 @@ export class SwampLife {
     c._br += ((c._v < 0.15 ? 1 : 0) - c._br) * Math.min(1, dt * 2);
     if (c._br > 0.01) { const b = Math.sin(this._t * (c._kind === "sarco" ? 0.9 : 1.6) + c._k * 1.7) * 0.016 * c._br; c.group.scale.set(1 + b * 0.6, 1 + b, 1); }
     else if (c.group.scale.y !== 1) c.group.scale.set(1, 1, 1);
+  }
+  // update 100: NO TREE THROUGH A BODY. A step's own collision is one small circle at the hips: the chest, neck and tail of a
+  // fourteen-metre animal passed straight through a trunk, and far from you it walked with no collision at all, so it could
+  // come to rest with a tree inside it. Four circles along its spine are tested now: a step that drives any of them (further)
+  // into a trunk is not taken, and the body sidesteps round the trunk instead (its legs step while it does). ox, oz: where it
+  // stood before this frame's step.
+  _treeProbe(c, x, z, yaw, hunt) {
+    const D = c._D, w = this._g.world, sy = Math.sin(yaw), cy = Math.cos(yaw), o = this._tp || (this._tp = [0, 0, 0, 0]);
+    let push = 0, deep = 0, rx = 0, rz = 0;
+    for (const [f, k] of (hunt ? TREE_H : TREE_F)) {
+      const sx = x + sy * D.hl * f, sz = z + cy * D.hl * f, R = D.hw * k;
+      for (const t of w.treesNear(sx, sz)) {
+        const dx = sx - t.x, dz = sz - t.z, rr2 = R + t.r, d2 = dx * dx + dz * dz;
+        if (d2 >= rr2 * rr2) continue;
+        const d = Math.sqrt(d2), dp = rr2 - d; if (dp > deep) deep = dp;
+        if (d > 1e-4) { rx += (dx / d) * dp; rz += (dz / d) * dp; }
+        const lon = dx * sy + dz * cy, lat = dx * cy - dz * sy;   /* the trunk lies -lon along the body, -lat to its side */
+        push += (lat !== 0 ? Math.sign(lat) : (c._k & 1 ? 1 : -1)) * (Math.sqrt(Math.max(0, rr2 * rr2 - lon * lon)) - Math.abs(lat));
+      }
+    }
+    o[0] = push; o[1] = deep; o[2] = rx; o[3] = rz; return o;
+  }
+  _treeOut(c, dt, ox, oz, oyaw) {
+    // hunting you (a chase, a lunge, a charging or stampeding herd) it shoulders between the trunks: only its trunk and hips are
+    // tested, slimmer; and held up for more than a second it breaks through, as it always did - no grove is a safe place
+    const hunt = c._chasing || c._st === "lunge" || (c._herd && (c._herd.mode === "charge" || c._herd.mode === "stampede"));
+    if (hunt) {
+      if (c._thru > 0) { c._thru -= dt; return 0; }
+    } else { c._thru = 0; c._blk = 0; }
+    let o = this._treeProbe(c, c.pos.x, c.pos.z, c.yaw, hunt);
+    if (o[1] <= 0) { if (hunt && c._blk > 0) c._blk = Math.max(0, c._blk - dt * 0.5); return 0; }
+    const push = o[0], deep = o[1], rx = o[2], rz = o[3], sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
+    if (hunt && (c._blk = (c._blk || 0) + dt) > 1.0) { c._blk = 0; c._thru = 1.6; return 0; }
+    // the step or the turn it just made drove a part of it (further) into a trunk: it is not made
+    if (c.pos.x !== ox || c.pos.z !== oz || c.yaw !== oyaw) { o = this._treeProbe(c, ox, oz, oyaw, hunt); if (o[1] < deep - 1e-4) { c.pos.x = ox; c.pos.z = oz; if (!hunt) c.yaw = oyaw; } }
+    const lim = Math.max(1.4, c._spd || 0, c.cfg.speed || 2) * 1.25 * dt, bx = c.pos.x, bz = c.pos.z;
+    // it sidesteps round the trunk; held between two, or with no room to its side, it backs straight out of them
+    if (Math.abs(push) > 0.02) { const s = clamp(push, -lim, lim), nx = bx + cy * s, nz = bz - sy * s; if (this._okStep(c, bx, bz, nx, nz)) { c.pos.x = nx; c.pos.z = nz; return Math.abs(s); } }
+    const rl = Math.hypot(rx, rz);
+    if (rl > 0.02) { const s = Math.min(lim, deep), nx = bx + (rx / rl) * s, nz = bz + (rz / rl) * s; if (this._okStep(c, bx, bz, nx, nz)) { c.pos.x = nx; c.pos.z = nz; return s; } }
+    return 0;
   }
   // update 99: when it stops or sets off, driveCreature changes the pose in one frame (legs mid-stride drop to rest, the tail's
   // sway changes beat); for a third of a second this blends from the pose it had to the new one
@@ -701,7 +795,7 @@ export class SwampLife {
   // the ruins guardian's senses: it hears you (your noise times its ear) or sees you (a clear line within its sight)
   _detect(c, d) {
     const g = this._g, p = g.player, S = c.cfg;
-    if (p.dead || d > 130 || this._playerSafe()) return false;
+    if (p.dead || d > 130 || this._playerSafe() || c._qCool > 0) return false;   /* update 100: driven off by the great Quetzalcoatlus, it leaves you be for a while */
     if (c._alert) return true;
     const nr = p.noiseRadius() * (S.noiseMult || 1), sr = S.sightR * (p.sightMult || 1);
     if (d > nr && d > sr) return false;

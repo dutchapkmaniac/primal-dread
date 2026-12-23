@@ -11,17 +11,17 @@
 // hundred, one in fifty with the fossil pickaxe); sand mounds are dug with the spade (bones, a Majungasaurus tooth, the
 // same fossil roll).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=99";
-import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=99";   /* update 91 */
-import { STR } from "../strings.js?v=99";
-import { pickWeighted } from "./rng.js?v=99";
-import { iconUrl } from "./items.js?v=99";
-import { Inventory } from "./items.js?v=99";
-import { skullInside, skullH, skullCell, skullNode, skullGround, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, skullToWorld, boneAt, pointInPoly, skullDrawn, setSkullEdge, setSkullPass, skullPassDrawn } from "./skull_shape.js?v=99";
-import { SkullDungeon } from "./skulldungeon.js?v=99";
-import { SkullCave } from "./skullcave.js?v=99";   /* update 93 */   /* update 91 */
-import { ClipAnimator } from "./skeletal.js?v=99";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=99";   /* update 85 */
+import { CFG } from "./config.js?v=100";
+import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=100";   /* update 91 */
+import { STR } from "../strings.js?v=100";
+import { pickWeighted } from "./rng.js?v=100";
+import { iconUrl } from "./items.js?v=100";
+import { Inventory } from "./items.js?v=100";
+import { skullInside, skullH, skullCell, skullNode, skullGround, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, skullToWorld, boneAt, pointInPoly, skullDrawn, skullGrow, skullPeaks100, setSkullEdge, setSkullPass, skullPassDrawn } from "./skull_shape.js?v=100";
+import { SkullDungeon } from "./skulldungeon.js?v=100";
+import { SkullCave } from "./skullcave.js?v=100";   /* update 93 */   /* update 91 */
+import { ClipAnimator } from "./skeletal.js?v=100";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=100";   /* update 85 */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 let MAP_PAD = 60;   /* update 94: the map layer reaches the world's edge (the valley's mountains stand 53 m inside it) */
 
@@ -73,7 +73,8 @@ export class SkullValley {
     setSkullEdge(true); setSkullPass(true);   /* update 99: the passes through the red line's cliff go on with the edge */
     let n = 0; items.forEach((o, i) => { const d = w.groundHeight(o.x, o.z, 999) - old[i]; if (Math.abs(d) > 0.005) { o.mesh.position.y += d; if (typeof o.y === "number") o.y += d; n++; } });
     this.reseated98 = n; this.treesCut98 = w.cutValleyTrees ? w.cutValleyTrees() : 0;
-    MAP_PAD = 135; this.mapHT = null; this.mapPX = null; this.mapCache = { mini: this.bakeMap(true, MAP_PAD), full: this.bakeMap(false, MAP_PAD) };
+    MAP_PAD = 135; this.mapHT = null; this.mapPX = null; this.mapHTx = null; this.mapPXx = null; this.mapCache = { mini: this.bakeMap(true, MAP_PAD), full: this.bakeMap(false, MAP_PAD) };
+    if (skullGrow() > 0) { const E = this.mapExt(); this.mapCache.minix = this.bakeMap(true, MAP_PAD, null, E); this.mapCache.fullx = this.bakeMap(false, MAP_PAD, null, E); }   /* update 100: the new ground's picture, baked while the game loads too */
   }
   inside(x, z) { return skullInside(x, z); }
   bounds() { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of K().poly) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); } return { x0, z0, x1, z1 }; }
@@ -87,15 +88,18 @@ export class SkullValley {
     // height and is broken by noise, so the stone veins into the sand instead of meeting it along cell edges; and the
     // lattice is drawn past the map's edge and west over the river (the range, its gorge, its slope into the dunes).
     const w = this.w, hill = w.hill, G = hill.G, S = K();
-    const B = this.bounds(), x0 = Math.floor((B.x0 - (S.westPad || 60)) / G), x1 = Math.ceil((B.x1 + 155) / G) + 1, z0 = Math.floor((B.z0 - 140) / G), z1 = Math.ceil((B.z1 + 155) / G) + 1;   /* update 98: on past the map's edge on the east and south */
+    const B = this.bounds(), x0 = Math.floor((B.x0 - (S.westPad || 60)) / G), GR = skullGrow(), x1o = Math.ceil((B.x1 + 155) / G) + 1, z1o = Math.ceil((B.z1 + 155) / G) + 1, x1 = Math.ceil((B.x1 + 155 + GR) / G) + 1, z0 = Math.floor((B.z0 - 140) / G), z1 = Math.ceil((B.z1 + 155 + GR) / G) + 1;   /* update 100: and on to the new edge (x1o, z1o: where the lattice of update 98 ended) */   /* update 98: on past the map's edge on the east and south */
     const NX = x1 - x0 + 1, NZ = z1 - z0 + 1;
     const pos = new Float32Array(NX * NZ * 3), uv = new Float32Array(NX * NZ * 2), hs = new Float32Array(NX * NZ), rk = new Float32Array(NX * NZ), fo = new Float32Array(NX * NZ), ff = new Float32Array(NX * NZ), inFloor = (x, z) => { for (const [a, b, c, d] of w.floorRects || []) if (x >= a && x <= c && z >= b && z <= d) return 1; return 0; };   /* fo (update 95): how much FOREST FLOOR a node wears - all of it at the range's outer foot, none from 7 m up */
     const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, ix = x0 + i, iz = z0 + j, x = ix * G, z = iz * G, sh = skullH(x, z), h = skullNode(ix, iz, G, hill.at); pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 14; uv[k * 2 + 1] = -z / 14; hs[k] = sh; rk[k] = this.inside(x, z) ? sm(0.05, 2.6, sh) : 1; fo[k] = this.inside(x, z) || (w.desert && w.desert.inDesert(x, z)) ? 0 : 1 - sm(0.4, 7, sh); ff[k] = fo[k] > 0 ? inFloor(x, z) : 0; }   /* ff: 1 where the forest beside it is brown floor, 0 where it is grass */
-    const idx = [];
+    /* update 100: the cells of the new ground are drawn as pieces of their own (48 cells square, on the same nodes), so the ground
+       beyond the old edge costs nothing while it is out of sight */
+    const idxOld = [], ring = new Map(), NXo = x1o - x0 + 1, NZo = z1o - z0 + 1; let idx = idxOld;
     for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
       if (!skullCell(x0 + i, z0 + j, G)) continue;
       const a = j * NX + i, b = (j + 1) * NX + i, c = (j + 1) * NX + i + 1, d = j * NX + i + 1;
+      if (i < NXo - 1 && j < NZo - 1) idx = idxOld; else { const ck = Math.floor(i / 48) * 1000 + Math.floor(j / 48); idx = ring.get(ck); if (!idx) ring.set(ck, idx = []); }
       if (S.dungeon && Math.abs((x0 + i) * G - S.skullCave.x) < 80 && Math.abs((z0 + j) * G - S.skullCave.z) < 80) {   // update 91: no rock THROUGH a room
         const inRoom = (x, y, z) => { const [lx, lz] = skullToLocal(x, z); for (const r of S.dungeon.rects) { if (lx < r.x[0] - 0.2 || lx > r.x[1] + 0.2 || lz < r.z[0] - 0.2 || lz > r.z[1] + 0.2) continue; const f = Array.isArray(r.y) ? r.y[0] + (r.y[1] - r.y[0]) * Math.max(0, Math.min(1, (lz - r.z[0]) / (r.z[1] - r.z[0]))) : r.y, top = Math.max(r.ceil !== undefined ? r.ceil : -1e9, r.rel !== undefined ? f + r.rel : -1e9); if (y > f + 0.05 && y < top + 0.3) return true; } return false; };
         const crosses = (p, q, r2) => { for (let u = 0; u <= 8; u++) for (let v = 0; v <= 8 - u; v++) { const fu = u / 8, fv = v / 8, fw = 1 - fu - fv; if (inRoom(pos[p * 3] * fw + pos[q * 3] * fu + pos[r2 * 3] * fv, pos[p * 3 + 1] * fw + pos[q * 3 + 1] * fu + pos[r2 * 3 + 1] * fv, pos[p * 3 + 2] * fw + pos[q * 3 + 2] * fu + pos[r2 * 3 + 2] * fv)) return true; } return false; };
@@ -114,7 +118,13 @@ export class SkullValley {
       idx.push(a, b, d, b, c, d);
     }
     const sandMat = w.mat("t_bonesand", 1, 1, K().floorColor); sandMat.roughness = 1;
-    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setAttribute("rk", new THREE.BufferAttribute(rk, 1)); geo.setAttribute("fo", new THREE.BufferAttribute(fo, 1)); geo.setAttribute("ff", new THREE.BufferAttribute(ff, 1)); geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setAttribute("rk", new THREE.BufferAttribute(rk, 1)); geo.setAttribute("fo", new THREE.BufferAttribute(fo, 1)); geo.setAttribute("ff", new THREE.BufferAttribute(ff, 1));
+    { const all = idxOld.slice(); for (const l of ring.values()) for (let q = 0; q < l.length; q++) all.push(l[q]); geo.setIndex(all); geo.computeVertexNormals(); }   /* one set of normals over old and new ground: no seam in the light */
+    idx = idxOld; geo.setIndex(idx); geo.computeBoundingSphere();
+    const ringGeos = []; for (const l of ring.values()) { const g2 = new THREE.BufferGeometry(); for (const nm of ["position", "uv", "rk", "fo", "ff", "normal"]) g2.setAttribute(nm, geo.getAttribute(nm)); g2.setIndex(l);
+      let ax = 1e9, ay = 1e9, az = 1e9, bx = -1e9, by = -1e9, bz = -1e9; for (let q = 0; q < l.length; q++) { const k3 = l[q] * 3, px = pos[k3], py = pos[k3 + 1], pz = pos[k3 + 2]; if (px < ax) ax = px; if (px > bx) bx = px; if (py < ay) ay = py; if (py > by) by = py; if (pz < az) az = pz; if (pz > bz) bz = pz; }
+      g2.boundingBox = new THREE.Box3(new THREE.Vector3(ax, ay, az), new THREE.Vector3(bx, by, bz)); g2.boundingSphere = new THREE.Sphere(new THREE.Vector3((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), Math.hypot(bx - ax, by - ay, bz - az) / 2 + 0.5); ringGeos.push(g2); }
+    this.ringCells100 = 0; for (const l of ring.values()) this.ringCells100 += l.length / 6;
     const rockMap = this.darkMat.map, sandTint = new THREE.Color(K().floorColor), rockTint = this.darkMat.color.clone(), grassMap = (w.grassMat && w.grassMat.map) || rockMap, grassK = w.grassMat && w.grassMat.map ? 1 : 0, grassRep = w.grassMat && w.grassMat.map ? w.grassMat.map.repeat.x : 0.175, floorMap = (w.ffMat && w.ffMat.map) || grassMap, floorRep = w.ffMat && w.ffMat.map ? w.ffMat.map.repeat.x : grassRep;
     if (sandMat.map && rockMap) {
       sandMat.color.set(0xffffff);
@@ -137,8 +147,10 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
       };
       sandMat.customProgramCacheKey = () => "skullblend95b";
       const m = new THREE.Mesh(geo, sandMat); m.receiveShadow = true; this.g.scene.add(m); this.groundMat = sandMat;
+      for (const g2 of ringGeos) { const m2 = new THREE.Mesh(g2, sandMat); m2.receiveShadow = true; this.g.scene.add(m2); }
     } else {
       const m = new THREE.Mesh(geo, this.darkMat); m.receiveShadow = true; this.g.scene.add(m); this.groundMat = this.darkMat;
+      for (const g2 of ringGeos) { const m2 = new THREE.Mesh(g2, this.darkMat); m2.receiveShadow = true; this.g.scene.add(m2); }
     }
     this.groundCells = idx.length / 6;
   }
@@ -710,37 +722,50 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
     this.mapCache = this.mapCache || {};
     if (!this.mapCache[key]) this.mapCache[key] = this.bakeMap(mini, pad);
     c.drawImage(this.mapCache[key], tx(B.x0 - pad), ty(B.z0 - pad), (B.x1 - B.x0 + 2 * pad) * s, (B.z1 - B.z0 + 2 * pad) * s);
+    if (skullGrow() > 0 && pad === 135) { const E = this.mapExt(), k2 = key + "x"; if (!this.mapCache[k2]) this.mapCache[k2] = this.bakeMap(mini, pad, null, E); c.drawImage(this.mapCache[k2], tx(E.x0), ty(E.z0), (E.x1 - E.x0) * s, (E.z1 - E.z0) * s); }
   }
+  /* update 100: the ground the valley gained (east of x = 1480 and south of z = 1480, to the new edge) has a picture of its own, in the
+     same hand; the picture of the old ground is baked exactly as it was. Its mountains are the ones that stand there. */
+  mapExt() { if (this._mapExt) return this._mapExt; const SQ = CFG.world.square, cx = 1480, cz = 1480;
+    return (this._mapExt = { x0: 280, z0: 40, x1: 280 + 2 * Math.ceil((SQ - 280) / 2), z1: 40 + 2 * Math.ceil((SQ - 40) / 2), cx, cz, poly: [[cx, 100], [SQ, 100], [SQ, SQ], [300, SQ], [300, cz], [cx, cz]],
+      hills: skullPeaks100().map(([x, z, ra, rw, H, an]) => [x, z, (ra + rw) * 0.36, H, an]) }); }
   // update 94: the valley's layer of the map, drawn from the REAL ground (the heights, sampled once on 4 m cells), so a mountain on the map
   // is a mountain in the valley and nothing else is drawn as one. v93 was pale sand with grey inked blobs and a grey band along the
   // east and south edge ("simple white with cheap gray dots", "a wall I never asked for"), and it stopped 53 m short of the world's
   // edge (a green strip). Now it runs to the edge; the mountains there are drawn as every other mountain. Baked once, then only blitted.
-  mapPoly() { const SQ = CFG.world.square, b = this.bounds(); return K().poly.map(([x, z]) => [x >= b.x1 - 1 ? SQ : x, z >= b.z1 - 1 ? SQ : z]); }
-  mapHeights(pad, W, Hc, mpp) {
+  mapPoly() { const SQ = CFG.world.square, b = this.bounds(), out = []; for (const [x, z] of K().poly) { if (skullGrow() > 0 && x >= b.x1 - 1 && z < b.z1 - 1) { out.push([x, z], [1480, 100], [SQ, 100]); continue; } out.push([x >= b.x1 - 1 ? SQ : x, z >= b.z1 - 1 ? SQ : z]); } return out; }   /* update 100: its north-east corner follows the real line (the cliff runs on east along z = 100) */
+  mapHeights(pad, W, Hc, mpp, ext) {
+    if (ext) { if (this.mapHTx) return this.mapHTx; const SQ = CFG.world.square, G = 4, gx = Math.ceil(W * mpp / G) + 2, gz = Math.ceil(Hc * mpp / G) + 2, HT = new Float32Array(gx * gz);
+      for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) { const x = ext.x0 + i * G, z = ext.z0 + j * G; if (x > SQ || z > SQ || (x < ext.cx && z < ext.cz)) continue; HT[j * gx + i] = skullH(x, z); }
+      return (this.mapHTx = { HT, gx, gz, G }); }
     if (this.mapHT) return this.mapHT;
     const S = K(), P0 = S.poly, P = this.mapPoly(), B = this.bounds(), X0 = B.x0 - pad, Z0 = B.z0 - pad, SQ = CFG.world.square, G = 4, gx = Math.ceil(W * mpp / G) + 2, gz = Math.ceil(Hc * mpp / G) + 2, HT = new Float32Array(gx * gz);
     const edge = []; for (let i = 0; i < S.edgeN + 2; i++) edge.push([P0[i], P0[i + 1]]);
     for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) { const x = X0 + i * G, z = Z0 + j * G; if (x > SQ || z > SQ) continue; let h = skullH(x, z); if (h > 0 && !pointInPoly(P, x, z) && !edge.some(([p, q]) => segDist(x, z, p[0], p[1], q[0], q[1]) < 60)) h = 0; HT[j * gx + i] = h; }
     return (this.mapHT = { HT, gx, gz, G });
   }
-  bakeMap(mini, pad, style) {
-    const S = K(), P0 = S.poly, P = this.mapPoly(), B = this.bounds(), mpp = 2, X0 = B.x0 - pad, Z0 = B.z0 - pad; style = style || S.mapStyle || "atlas"; if (mini && style === "atlas") style = "relief";   /* the minimap shows 110 m: there the rock is drawn where it stands, not as a sign */
-    const cv = document.createElement("canvas"); cv.width = Math.ceil((B.x1 - B.x0 + 2 * pad) / mpp); cv.height = Math.ceil((B.z1 - B.z0 + 2 * pad) / mpp);
+  bakeMap(mini, pad, style, ext) {
+    const S = K(), P0 = S.poly, P = ext ? ext.poly : this.mapPoly(), B = this.bounds(), mpp = 2, X0 = ext ? ext.x0 : B.x0 - pad, Z0 = ext ? ext.z0 : B.z0 - pad, PXK = ext ? "mapPXx" : "mapPX"; style = style || S.mapStyle || "atlas"; if (mini && style === "atlas") style = "relief";   /* the minimap shows 110 m: there the rock is drawn where it stands, not as a sign */
+    const cv = document.createElement("canvas"); cv.width = ext ? (ext.x1 - ext.x0) / mpp : Math.ceil((B.x1 - B.x0 + 2 * pad) / mpp); cv.height = ext ? (ext.z1 - ext.z0) / mpp : Math.ceil((B.z1 - B.z0 + 2 * pad) / mpp);
     const c = cv.getContext("2d"), W = cv.width, Hc = cv.height, tx = (x) => (x - X0) / mpp, ty = (z) => (z - Z0) / mpp, k = 1 / mpp, INK = "#3a2f24";
-    let seed = 4177; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-    const { HT, gx, gz, G } = this.mapHeights(pad, W, Hc, mpp);
+    let seed = ext ? 100177 : 4177; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const { HT, gx, gz, G } = this.mapHeights(pad, W, Hc, mpp, ext);
     const hAt = (px, py) => { const fx = px * mpp / G, fz = py * mpp / G, i = Math.min(gx - 2, Math.max(0, Math.floor(fx))), j = Math.min(gz - 2, Math.max(0, Math.floor(fz))), u = fx - i, v = fz - j, o = j * gx + i; return (HT[o] * (1 - u) + HT[o + 1] * u) * (1 - v) + (HT[o + gx] * (1 - u) + HT[o + gx + 1] * u) * v; };
     // per pixel, once: the height, and the height with the rock's crags on it (the hills are smooth mounds: shaded as they are they read as pills)
-    if (!this.mapPX) { const hsh = (i, j) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v); return (hsh(i, j) * (1 - p) + hsh(i + 1, j) * p) * (1 - q) + (hsh(i, j + 1) * (1 - p) + hsh(i + 1, j + 1) * p) * q; };
+    if (!this[PXK]) { const hsh = (i, j) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; }, vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v); return (hsh(i, j) * (1 - p) + hsh(i + 1, j) * p) * (1 - q) + (hsh(i, j + 1) * (1 - p) + hsh(i + 1, j + 1) * p) * q; };
       const HH = new Float32Array(W * Hc), HS = new Float32Array(W * Hc); for (let y = 0; y < Hc; y++) for (let x = 0; x < W; x++) { const h = hAt(x, y), o = y * W + x; HH[o] = h; if (h > 0.5) { const n = vn(x / 10, y / 10) * 0.55 + vn(x / 4.3, y / 4.3) * 0.3 + vn(x / 2.1, y / 2.1) * 0.15; HS[o] = h + (1 - Math.abs(2 * n - 1)) * 9 * Math.min(1, h / 7); } else HS[o] = h; }
-      this.mapPX = { HH, HS }; }
-    const { HH, HS } = this.mapPX;
+      this[PXK] = { HH, HS }; }
+    const { HH, HS } = this[PXK];
     // the ground: pale ash sand, uneven, with the wind's marks on it
     c.save(); c.beginPath(); P.forEach(([x, z], i) => i ? c.lineTo(tx(x), ty(z)) : c.moveTo(tx(x), ty(z))); c.closePath(); c.clip();
     c.fillStyle = mini ? "rgba(214,203,172,.94)" : "#d6cbac"; c.fillRect(0, 0, W, Hc);
-    for (let n = 0; n < 70; n++) { const x = rnd() * W, y = rnd() * Hc, r = 26 + rnd() * 80, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rnd() < 0.55 ? "rgba(150,128,88,.26)" : "rgba(244,236,212,.3)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    /* update 100: the new ground's picture first lays down the old picture's own clouds (the same dice, the same places), so a cloud that
+       the old picture cuts off at its edge runs on here; its own clouds keep clear of that edge. No line shows where the two meet. */
+    if (ext) { let s0 = 4177; const r0 = () => (s0 = (s0 * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, Wo = Math.ceil((B.x1 - B.x0 + 2 * pad) / mpp), Ho = Math.ceil((B.z1 - B.z0 + 2 * pad) / mpp), ox = (B.x0 - pad - X0) / mpp, oy = (B.z0 - pad - Z0) / mpp;
+      for (let n = 0; n < 70; n++) { const x = r0() * Wo + ox, y = r0() * Ho + oy, r = 26 + r0() * 80, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, r0() < 0.55 ? "rgba(150,128,88,.26)" : "rgba(244,236,212,.3)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); } }
+    for (let n = 0; n < (ext ? 82 : 70); n++) { const x = rnd() * W, y = rnd() * Hc, r = 26 + rnd() * 80, lite = rnd() >= 0.55; if (ext && x - r < (ext.cx - X0) / mpp + 2 && y - r < (ext.cz - Z0) / mpp + 2) continue; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, lite ? "rgba(244,236,212,.3)" : "rgba(150,128,88,.26)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); }
     c.strokeStyle = "rgba(108,90,60,.55)"; c.lineWidth = 1.1; c.lineCap = "round";
-    for (let n = 0; n < 520; n++) { const x = rnd() * W, y = rnd() * Hc, l = 3 + rnd() * 4.5; if (HH[(y | 0) * W + (x | 0)] > 0.8) continue; c.beginPath(); c.arc(x, y, l, 0.12 * Math.PI, 0.88 * Math.PI); c.stroke(); if (rnd() < 0.45) { c.beginPath(); c.arc(x + l * 1.5, y + 2.5, l * 0.7, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); } }
+    for (let n = 0; n < (ext ? 610 : 520); n++) { const x = rnd() * W, y = rnd() * Hc, l = 3 + rnd() * 4.5; if (HH[(y | 0) * W + (x | 0)] > 0.8) continue; c.beginPath(); c.arc(x, y, l, 0.12 * Math.PI, 0.88 * Math.PI); c.stroke(); if (rnd() < 0.45) { c.beginPath(); c.arc(x + l * 1.5, y + 2.5, l * 0.7, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); } }
     c.restore();
     const iso = (lv) => { c.beginPath(); for (let j = 0; j < gz - 1; j++) for (let i = 0; i < gx - 1; i++) { const o = j * gx + i, p0 = HT[o], p1 = HT[o + 1], p2 = HT[o + gx + 1], p3 = HT[o + gx], m = (p0 > lv ? 1 : 0) | (p1 > lv ? 2 : 0) | (p2 > lv ? 4 : 0) | (p3 > lv ? 8 : 0); if (!m || m === 15) continue;
         const T = (p, q) => (lv - p) / (q - p), e = [[i + T(p0, p1), j], [i + 1, j + T(p1, p2)], [i + T(p3, p2), j + 1], [i, j + T(p0, p3)]];
@@ -764,11 +789,11 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
       c.lineWidth = 1; path([[ax, ay], s1, s2, s3]); c.stroke(); };
     /* the user chose this hand (4 Dec 2026) out of three real renders: drawn mountains on the big map, the rock as it stands on the minimap */
     const signs = (f) => { const syms = [], add = (x, z, w, hg) => { const px = tx(x), py = ty(z); if (px < 1 || py < 1 || px > W - 2 || py > Hc - 2 || HH[(py | 0) * W + (px | 0)] < 5) return; syms.push([px, py + w * 0.4, w * f, hg * f]); };
-      for (const [hx, hz, r, h, a] of skullHills()) { const w = r * k * 1.12; add(hx, hz, w, w * (0.85 + h / 55 * 0.7)); if (r > 33) for (const s3 of [-1, 1]) add(hx + Math.cos(a) * r * 0.75 * s3, hz + Math.sin(a) * r * 0.75 * s3 + 4, w * 0.6, w * 0.6); }
+      for (const [hx, hz, r, h, a] of (ext ? ext.hills : skullHills())) { const w = r * k * 1.12; add(hx, hz, w, w * (0.85 + h / 55 * 0.7)); if (r > 33) for (const s3 of [-1, 1]) add(hx + Math.cos(a) * r * 0.75 * s3, hz + Math.sin(a) * r * 0.75 * s3 + 4, w * 0.6, w * 0.6); }
       const along = (pts, step, w, hk, jit, off = 0) => { for (let i = 0; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L, nz = (x1 - x0) / L; for (let d = step * 0.5; d < L; d += step) { const j = (rnd() - 0.5) * jit + off, ww = w * (0.8 + rnd() * 0.45); add(x0 + (x1 - x0) * d / L + nx * j, z0 + (z1 - z0) * d / L + nz * j, ww, ww * hk); } } };
-      for (const line of S.ridges) along(line, 27, 11.5, 1.15, 8);
-      { const edge = []; for (let i = 0; i <= S.edgeN; i++) edge.push(P0[i]); along(edge, 30, 12.5, 1.2, 8); }
-      if (S.edgeWall) { const wall = []; for (let i = S.edgeN; i <= S.edgeN + 2; i++) wall.push(P0[i]); along(wall, 46, 21, 1.45, 10, -6); along(wall, 40, 13.5, 1.2, 10, -34); }
+      for (const line of (ext ? [[[ext.cx, 100], [CFG.world.square, 100]]] : S.ridges)) along(line, 27, 11.5, 1.15, 8);
+      if (!ext) { const edge = []; for (let i = 0; i <= S.edgeN; i++) edge.push(P0[i]); along(edge, 30, 12.5, 1.2, 8); }
+      if (S.edgeWall && !ext) { const wall = []; for (let i = S.edgeN; i <= S.edgeN + 2; i++) wall.push(P0[i]); along(wall, 46, 21, 1.45, 10, -6); along(wall, 40, 13.5, 1.2, 10, -34); }
       syms.sort((p, q) => p[1] - q[1]); for (const m of syms) mount(m[0], m[1], m[2], m[3]); };
     const ROCK = { low: [128, 108, 84], high: [176, 158, 130], lit: [243, 233, 208], dark: mini ? [96, 78, 60] : [62, 48, 38] };
     if (style === "relief") { relief(ROCK); iso(1.8); c.strokeStyle = "rgba(48,38,28,.8)"; c.lineWidth = mini ? 1 : 1.5; c.lineJoin = "round"; c.stroke(); }

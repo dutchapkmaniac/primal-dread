@@ -1,6 +1,6 @@
-import { STR } from "../strings.js?v=99";
-import { CFG } from "./config.js?v=99";
-import { iconUrl } from "./items.js?v=99";
+import { STR } from "../strings.js?v=100";
+import { CFG } from "./config.js?v=100";
+import { iconUrl } from "./items.js?v=100";
 
 const $ = (s) => document.querySelector(s);
 
@@ -555,7 +555,15 @@ export class UI {
     }
     const fwd = ["ArrowDown", "ArrowRight", "KeyS", "KeyD"].includes(e.code);
     const back = ["ArrowUp", "ArrowLeft", "KeyW", "KeyA"].includes(e.code);
-    if ((fwd || back) && $("#screen")?.querySelector(".dlgGrid")) {   /* update 94: a dialogue laid out in columns - left/right along the row, up/down to the nearest button above or below */
+    if ((fwd || back) && $("#screen")?.querySelector(".mapNav")) {   /* update 100: pins on a map - each key goes to the nearest thing that way; nothing that way below: Cancel; nothing above: the lowest pin's row wraps to the top */
+      const dx = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[e.code] || 0, dy = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code] || 0;
+      const R = this.navEls.map((el) => { const q = (el.classList.contains("mapPin") && el.querySelector("i")) || el, r = q.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, pin: el.classList.contains("mapPin") }; }), c = R[this.navIdx] || R[0];
+      const pick = (cone) => { let best = -1, bs = 1e9; R.forEach((r, i) => { if (i === this.navIdx) return; if (dx && !r.pin) return; const ax = r.x - c.x, ay = r.y - c.y, along = ax * dx + ay * dy, across = Math.abs(ax * dy - ay * dx); if (along < 3 || across > along * cone) return; const s2 = along + across * 1.6; if (s2 < bs) { bs = s2; best = i; } }); return best; };
+      let best = pick(1.2); if (best < 0) best = pick(4);
+      if (best < 0 && dy) { const pinsI = R.map((r, i) => (r.pin ? i : -1)).filter((i) => i >= 0), other = R.findIndex((r) => !r.pin); if (c.pin && other >= 0) best = other; else if (pinsI.length) best = pinsI.reduce((a, i) => ((dy > 0 ? R[i].y < R[a].y : R[i].y > R[a].y) ? i : a), pinsI[0]); }
+      if (best >= 0) { this.navIdx = best; this.paintNav(); }
+      e.preventDefault();
+    } else if ((fwd || back) && $("#screen")?.querySelector(".dlgGrid")) {   /* update 94: a dialogue laid out in columns - left/right along the row, up/down to the nearest button above or below */
       const dx = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[e.code] || 0, dy = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code] || 0;
       const R = this.navEls.map((el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height }; }), c = R[this.navIdx] || R[0]; let best = -1, bs = 1e9;
       R.forEach((r, i) => { if (i === this.navIdx) return; const ax = r.x - c.x, ay = r.y - c.y; let s2; if (dx) { if (ax * dx < 4 || Math.abs(ay) > c.h * 0.6) return; s2 = Math.abs(ax); } else { if (ay * dy < 4) return; s2 = Math.abs(ay) * 4 + Math.abs(ax); } if (s2 < bs) { bs = s2; best = i; } });
@@ -821,7 +829,7 @@ export class UI {
   death(reason, onRespawn) {
     this.wantLock = false;
     document.exitPointerLock?.();
-    const flavor = { trex: STR.deadEaten, mother: STR.deadMother, werewolf: STR.deadWolf, hunger: STR.deadHunger, cow: STR.deadCow, elisia: STR.deadElisia, alio: STR.deadAlio, cactus: STR.deadCactus, baryonyx: STR.swamp && STR.swamp.deadBary, sarco: STR.swamp && STR.swamp.deadSarco, swspino: STR.swamp && STR.swamp.deadSpino, edmonto: STR.swamp && STR.swamp.deadEdmonto }[reason] || "";   /* update 99 */
+    const flavor = { trex: STR.deadEaten, mother: STR.deadMother, werewolf: STR.deadWolf, hunger: STR.deadHunger, cow: STR.deadCow, elisia: STR.deadElisia, alio: STR.deadAlio, cactus: STR.deadCactus, baryonyx: STR.swamp && STR.swamp.deadBary, sarco: STR.swamp && STR.swamp.deadSarco, swspino: STR.swamp && STR.swamp.deadSpino, edmonto: STR.swamp && STR.swamp.deadEdmonto, quetz_l: STR.swamp && STR.swamp.deadQuetzL, quetz_n: STR.swamp && STR.swamp.deadQuetzN }[reason] || "";   /* update 99 */
     const s = this.screen(`
       <h1>${STR.dead}</h1><h2>${flavor}</h2>
       <p>${STR.deathHint}</p>

@@ -2,7 +2,7 @@
 // (who may cross the line), map.js and skull.js (the valley itself). Nothing here imports the world, so nothing cycles.
 // The valley is a wasteland of rock: the cliff ridge along the user's red line, a mountain wall along the map's edge,
 // the drawn ridges, and a seeded field of rocky hills between them, with tunnels bored through the biggest.
-import { CFG } from "./config.js?v=99";
+import { CFG } from "./config.js?v=100";
 
 // update 85: the first 60 m of the Bone Mentor's tunnel lie in the wall's rising foot. Where the rock's surface would cut
 // through the tube (lower than its roof) it is pushed a metre under the tube's floor instead - inside the skull mouth that
@@ -100,7 +100,12 @@ function passCut(x, z, h) {   // +n points into the valley; a flat floor hw wide
 export function skullEdgeOn() { return EDGE98; }
 const EXT98 = [[1345, 200], [1480, 100], [1480, 1480], [300, 1480], [297, 1400], [293, 1345], [1345, 1345]];
 const KEEP98 = [470, 1060];   // metres along the east line (from z = 200) where the wall stays the long range over the Bone Mentor's tunnel
-export function inSkullExt(x, z) { return pointInPoly(EXT98, x, z); }
+/* update 100: the square grew a fifth. The valley's new ground runs on to the new edge: east of the old ground (south of z = 100, where
+   the red line's cliff now runs on due east) and south of it (east of the river). GROW100 is how far the edge moved. */
+const GROW100 = CFG.world.square - (CFG.world.sq99 || CFG.world.square), E100 = CFG.world.square + 12;
+const EXT100 = [[1345, 200], [1480, 100], [E100, 100], [E100, E100], [300, E100], [300, 1480], [297, 1400], [293, 1345], [1345, 1345]];
+export function inSkullExt(x, z) { return pointInPoly(EXT100, x, z); }
+export function skullGrow() { return GROW100; }
 // the drawn shape, whatever the flag: what a mesh is built from (never a placement)
 export function skullDrawn(fn) { const was = EDGE98; EDGE98 = true; try { return fn(); } finally { EDGE98 = was; } }
 let MT98 = null;
@@ -126,7 +131,34 @@ function edgePeaks() {
   }
   return (MT98 = out);
 }
-export function skullInside(x, z) { return CFG.skull ? pointInPoly(CFG.skull.poly, x, z) || (EDGE98 && pointInPoly(EXT98, x, z)) : false; }
+/* update 100: the mountains of the new ground, from their OWN dice (the ones of update 98 are rolled as they were). A broken row of big
+   ones stands on the new south and east edges - the world ends in mountains, not in one wall - and separate ones, big and small, stand
+   on the ground between. None reaches back over the old edge, so no height inside it changes. */
+let MT100 = null;
+function edgePeaks100() {
+  if (MT100) return MT100;
+  let sd = 100057; const rng = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const Q0 = CFG.world.sq99, Q1 = CFG.world.square, out = [];
+  if (!(Q1 > Q0 + 100)) return (MT100 = out);
+  for (const east of [true, false]) {
+    let al = east ? 190 + rng() * 40 : 430 + rng() * 40;
+    while (al < Q1 + 30) {
+      const ra = 44 + rng() * 34, rw = 40 + rng() * 26, H = 34 + rng() * 30, lat = Q1 - 4 + rng() * 44, tw = (rng() - 0.5) * 0.6;
+      out.push(east ? [lat, al, ra, rw, H, Math.PI / 2 + tw] : [al, lat, ra, rw, H, tw]);
+      al += ra * 1.5 + 24 + rng() * 70;
+    }
+  }
+  for (let k = 0, n = 0; k < 4000 && n < 30; k++) {
+    const east = rng() < 0.52, x = east ? Q0 + rng() * (Q1 - Q0 - 60) : 400 + rng() * (Q1 - 460), z = east ? 190 + rng() * (Q1 - 250) : Q0 + rng() * (Q1 - Q0 - 60);
+    const big = rng() < 0.4, r = big ? 38 + rng() * 26 : 20 + rng() * 16, H = big ? 30 + rng() * 28 : 14 + rng() * 16, an = rng() * 6.28, R = r * 1.3;
+    if ((east ? x - R : z - R) < Q0 + 4 || x - R < 360 || (east && z - R < 150)) continue;
+    if (out.some((o) => Math.hypot(o[0] - x, o[1] - z) < Math.max(o[2], o[3]) + R + 16)) continue;
+    out.push([x, z, R, r, H, an]); n++;
+  }
+  return (MT100 = out);
+}
+export function skullPeaks100() { return edgePeaks100(); }
+export function skullInside(x, z) { return CFG.skull ? pointInPoly(CFG.skull.poly, x, z) || (EDGE98 && pointInPoly(EXT100, x, z)) : false; }
 let B = null;
 export function skullBounds() {
   if (B) return B;
@@ -187,7 +219,7 @@ export function tunnelDist(x, z) {
 // the heightfield
 export function skullH(x, z, uncut = false) {   /* update 98: uncut = the rock as if no tunnel were bored (the tunnels' closed tops) */
   const S = CFG.skull; if (!S) return 0;
-  const b = skullBounds(); if (x !== x || z !== z || x < b.x0 - (S.westPad || 80) || x > b.x1 + (EDGE98 ? 180 : 80) || z < b.z0 - (EDGE98 ? 140 : 80) || z > b.z1 + (EDGE98 ? 180 : (S.southPad || 80))) return 0;
+  const b = skullBounds(); if (x !== x || z !== z || x < b.x0 - (S.westPad || 80) || x > b.x1 + (EDGE98 ? 180 + GROW100 : 80) || z < b.z0 - (EDGE98 ? 140 : 80) || z > b.z1 + (EDGE98 ? 180 + GROW100 : (S.southPad || 80))) return 0;
   let h = 0;
   const jag = 0.82 + 0.18 * Math.sin(x * 0.11 + 1.3) * Math.cos(z * 0.09) + 0.07 * Math.sin((x - z) * 0.2);
   const ridge = (ax, az, bx, bz, H, W) => {
@@ -218,6 +250,10 @@ export function skullH(x, z, uncut = false) {   /* update 98: uncut = the rock a
     h = Math.max(h, k * S.edgeWall.h * (0.85 + 0.15 * jag) * smooth((1 - d / S.edgeWall.w) / 0.6)); } } }
   if (EDGE98 && (x > 1190 || z > 1190)) {   /* update 98: the separate mountains, the red line's cliff run on to the map's edge, the new ground's own mountains */
     ridge(P[S.edgeN][0], P[S.edgeN][1], 1480, 100, S.edgeRidge.h, S.edgeRidge.w);
+    if (GROW100 > 0 && (x > CFG.world.sq99 - 110 || z > CFG.world.sq99 - 110)) {   /* update 100: the cliff runs on due east to the new edge; the new ground's mountains */
+      if (x > 1430) ridge(1480, 100, E100 + 60, 100, S.edgeRidge.h, S.edgeRidge.w);
+      for (const [cx, cz, ra, rw, H, an] of edgePeaks100()) { const dx = x - cx, dz = z - cz, R = Math.max(ra, rw); if (dx > R || dx < -R || dz > R || dz < -R) continue; const c = Math.cos(an), s = Math.sin(an), u = dx * c + dz * s, v = -dx * s + dz * c, d = Math.hypot(u / ra, v / rw); if (d < 1) { const f = 1 - d; h = Math.max(h, H * (0.78 + 0.22 * jag) * Math.pow(f, 1.25) * smooth(f / 0.2) * (1 + 0.16 * Math.sin(u * 0.19 + an * 3) * Math.cos(v * 0.23 - an))); } }
+    }
     for (const [cx, cz, ra, rw, H, an] of edgePeaks()) { const dx = x - cx, dz = z - cz, R = Math.max(ra, rw); if (dx > R || dx < -R || dz > R || dz < -R) continue; const c = Math.cos(an), s = Math.sin(an), u = dx * c + dz * s, v = -dx * s + dz * c, d = Math.hypot(u / ra, v / rw); if (d < 1) { const f = 1 - d; h = Math.max(h, H * (0.78 + 0.22 * jag) * Math.pow(f, 1.25) * smooth(f / 0.2) * (1 + 0.16 * Math.sin(u * 0.19 + an * 3) * Math.cos(v * 0.23 - an))); } }   /* a peak, not a dome: steep to a point, broken by crags */
   }
   // update 91: the range runs on west of the river, lower and lower, into the dunes
@@ -238,7 +274,7 @@ export function skullCell(ix, iz, G) {
     const key = ix * 65536 + iz; let r = CELL98.get(key); if (r !== undefined) return r;
     const np = NOPASS; NOPASS = true;   /* update 99: a cell belongs to the valley as it did before the passes */
     EDGE98 = false; r = skullCell(ix, iz, G); EDGE98 = true;
-    if (!r) { const cx = (ix + 0.5) * G, cz = (iz + 0.5) * G, b = skullBounds(); r = !(cx < b.x0 - (CFG.skull.westPad || 80) || cx > b.x1 + 155 || cz < b.z0 - 140 || cz > b.z1 + 155) && (skullInside(cx, cz) || skullH(cx, cz) > 0 || skullH(ix * G, iz * G) > 0 || skullH((ix + 1) * G, iz * G) > 0 || skullH(ix * G, (iz + 1) * G) > 0 || skullH((ix + 1) * G, (iz + 1) * G) > 0); }
+    if (!r) { const cx = (ix + 0.5) * G, cz = (iz + 0.5) * G, b = skullBounds(); r = !(cx < b.x0 - (CFG.skull.westPad || 80) || cx > b.x1 + 155 + GROW100 || cz < b.z0 - 140 || cz > b.z1 + 155 + GROW100) && (skullInside(cx, cz) || skullH(cx, cz) > 0 || skullH(ix * G, iz * G) > 0 || skullH((ix + 1) * G, iz * G) > 0 || skullH(ix * G, (iz + 1) * G) > 0 || skullH((ix + 1) * G, (iz + 1) * G) > 0); }
     NOPASS = np; CELL98.set(key, r); return r;
   }
   const cx = (ix + 0.5) * G, cz = (iz + 0.5) * G, b = skullBounds();
@@ -260,7 +296,7 @@ function nodeRaw(ix, iz, G, hillAt) {
 let NODEC = null;
 export function skullNode(ix, iz, G, hillAt) {
   if (EDGE98 && hillAt) {
-    if (!NODEC || NODEC.fn !== hillAt || NODEC.G !== G) NODEC = { fn: hillAt, G, i0: Math.floor(-400 / G), n: Math.ceil(2000 / G), arr: null };
+    if (!NODEC || NODEC.fn !== hillAt || NODEC.G !== G) NODEC = { fn: hillAt, G, i0: Math.floor(-400 / G), n: Math.ceil((2000 + GROW100) / G), arr: null };
     const i = ix - NODEC.i0, j = iz - NODEC.i0, n = NODEC.n;
     if (i >= 0 && j >= 0 && i < n && j < n) { const arr = NODEC.arr || (NODEC.arr = new Float32Array(n * n).fill(NaN)), k = j * n + i; let v = arr[k]; if (v !== v) v = arr[k] = nodeRaw(ix, iz, G, hillAt); return v; }
   }

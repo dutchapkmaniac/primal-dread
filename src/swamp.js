@@ -7,13 +7,14 @@
 // set onto the new ground in y only, in applyEdge99); every new thing is placed with the swamp's own dice; machinery fields
 // start with "_" so the save skips them.
 import * as THREE from "three";
-import { CFG, ASSET_V } from "./config.js?v=99";
-import { STR } from "../strings.js?v=99";
-import { mulberry32 } from "./rng.js?v=99";
-import { setSwampOn, swampOn, inSwamp, swampBounds, swampEdgeDist, swampNoise, swampHash, swampCell, swampCellAt, swampGridInfo, initSwamp, swampNode, swampGround, swampDepth, swampMud, swampK, inLabRect, inLabTrench, inStillPond, stillPondQ } from "./swamp_shape.js?v=99";
-import { SwampLife } from "./swamp_life.js?v=99";
-import { SwampLab } from "./swamp_lab.js?v=99";
-import { SwampProps } from "./swamp_props.js?v=99";
+import { CFG, ASSET_V } from "./config.js?v=100";
+import { STR } from "../strings.js?v=100";
+import { mulberry32 } from "./rng.js?v=100";
+import { setSwampOn, swampOn, inSwamp, swampBounds, swampEdgeDist, swampNoise, swampHash, swampCell, swampCellAt, swampGridInfo, initSwamp, swampNode, swampGround, swampDepth, swampMud, swampK, inLabRect, inLabTrench, inStillPond, stillPondQ } from "./swamp_shape.js?v=100";
+import { SwampLife } from "./swamp_life.js?v=100";
+import { SwampLab } from "./swamp_lab.js?v=100";
+import { SwampProps } from "./swamp_props.js?v=100";
+import { SwampQuetz } from "./swamp_quetz.js?v=100";
 
 const SW = () => CFG.swamp;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -34,6 +35,8 @@ export class Swamp {
     this._rain = { on: false, k: 0, t: 300 + Math.random() * 400, flash: 0, thunderT: 0 };
     this._stillToast = false; this._map = null;
     this.life = new SwampLife(this); this.lab = new SwampLab(this); this.props = new SwampProps(this);
+    this.quetzDay = 0;          /* saved (update 100): the game day a Quetzalcoatlus last stood in front of you */
+    this.quetz = new SwampQuetz(this); this._dt = 0;
   }
 
   // ---------------------------------------------------------------- helpers the parts use
@@ -76,6 +79,7 @@ export class Swamp {
     this.buildRain();
     this.sickBand();
     try { this.life.build(); } catch (e) { console.error("swamp life", e); }
+    try { this.quetz.build(); } catch (e) { console.error("swamp quetz", e); }   /* update 100 */
     this._buildMs = Math.round(performance.now() - t0);
   }
   // after the forest's creatures exist (main.js swaps the dice around this)
@@ -488,11 +492,13 @@ diffuseColor.a *= mix(0.72, 0.95, smoothstep(0.05, 0.6, vDep));`)
     try { this.props.update(dt); } catch (e) { if (!this._pe) { this._pe = 1; console.error("swamp props", e); } }
     try { this.lab.update(dt); } catch (e) { if (!this._le) { this._le = 1; console.error("swamp lab", e); } }
     try { this.life.update(dt); } catch (e) { if (!this._fe) { this._fe = 1; console.error("swamp life", e); } }
+    this._dt = dt; this.quetz.update(dt);   /* update 100 */
   }
   // after the world's light is set for the frame: lightning, and the volcano's glow fades out inside the swamp
   afterEnv() {
     const w = this.w, r = this._rain;
     if (r.flash > 0 && w.lights && !(this.lab.under && this.lab.under(this.g.player))) { w.lights.hemi.intensity += r.flash * 2.2; w.lights.sun.intensity += r.flash * 0.8; }   /* update 99: no lightning under the lab's roof */
+    try { this.quetz.applyMist(this._dt); } catch (e) { /* update 100: the mist that closes in round a Quetzalcoatlus */ }
   }
   updateMist(dt, k, nk) {
     const M = this._mist; if (!M) return;
@@ -528,7 +534,7 @@ diffuseColor.a *= mix(0.72, 0.95, smoothstep(0.05, 0.6, vDep));`)
   }
   // the music: the swamp's own track inside it (a chase overrides, in main.js)
   music() { return this._k > 0.55 && this.g.audio.buf && this.g.audio.buf.swamp ? "swamp" : null; }
-  danger() { return !!(this.life.danger && this.life.danger()); }
+  danger() { return !!(this.life.danger && this.life.danger()) || this.quetz.danger(); }
 
   // ---------------------------------------------------------------- what you can do here
   interact(consider, p) {
@@ -557,9 +563,38 @@ diffuseColor.a *= mix(0.72, 0.95, smoothstep(0.05, 0.6, vDep));`)
     const g = this.g, p = g.player, S = STR.swamp;
     const dests = SW().spots.filter((s) => g.discovered.has(s.id) && Math.hypot(s.x - p.pos.x, s.z - p.pos.z) > s.r + 12);
     if (!dests.length) { this.toast(S.rideNone); return false; }
-    const panel = g.npcPanel(S.rideTitle, [S.rideLine], dests.map((d) => ["swr_" + d.id, STR.locations[d.id] || d.id]));
-    for (const d of dests) {
-      const b = panel.querySelector("#swr_" + d.id); if (!b) continue;
+    // update 100: a small map of the swamp; every place you found is a pin on it. W A S D or the arrows walk from pin to pin
+    // by where they lie on the map, down from the lowest pin is Cancel; Enter, Space or F rides; Esc cancels; the mouse works too
+    const B = swampBounds(), pad = 12, mw = B.x1 - B.x0 + 2 * pad, mh = B.z1 - B.z0 + 2 * pad, W = 640, H = Math.round(W * mh / mw);
+    if (!this._map) this._map = this.bakeMap(pad);
+    const fx = (x) => (x - (B.x0 - pad)) / mw * W, fy = (z) => (z - (B.z0 - pad)) / mh * H;
+    const pins = dests.map((d) => ({ d, x: fx(d.x), y: fy(d.z), name: STR.locations[d.id] || d.id })).sort((a, b) => a.x - b.x);
+    for (let it = 0; it < 12; it++) for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) {   // two places a few steps apart: their pins stand side by side
+      const a = pins[i], b = pins[j], dx = b.x - a.x, dy = b.y - a.y, dd = Math.hypot(dx, dy), need = 30;
+      if (dd >= need) continue; const ux = dd > 0.01 ? dx / dd : 1, uy = dd > 0.01 ? dy / dd : 0, k = (need - dd) / 2;
+      a.x -= ux * k; a.y -= uy * k; b.x += ux * k; b.y += uy * k;
+    }
+    const placed = [];
+    for (const q of pins) {   // the name under its pin - over it when another name is already there
+      const w = q.name.length * 6.4 + 10; q.up = false;
+      const hit = (up) => placed.some((r) => Math.abs(r.x - q.x) < (r.w + w) / 2 && Math.abs(r.y - (q.y + (up ? -21 : 21))) < 15);
+      if (hit(false) && !hit(true)) q.up = true;
+      if (q.y + 30 > H) q.up = true;
+      placed.push({ x: q.x, y: q.y + (q.up ? -21 : 21), w });
+    }
+    const pinHtml = pins.map((q) => `<button id="swr_${q.d.id}" class="mapPin${q.up ? " up" : ""}" style="left:${(q.x / W * 100).toFixed(2)}%;top:${(q.y / H * 100).toFixed(2)}%"><i></i><span>${q.name}</span></button>`).join("");
+    const you = `<div class="mapYou" style="left:${(clamp01(fx(p.pos.x) / W) * 100).toFixed(2)}%;top:${(clamp01(fy(p.pos.z) / H) * 100).toFixed(2)}%"></div>`;
+    g.menuOpen = true;
+    const s = g.ui.screen(`
+      <h1 style="font-size:26px">${S.rideTitle}</h1>
+      <p style="margin-bottom:10px">${S.rideLine}</p>
+      <div class="mapNav" style="aspect-ratio:${W}/${H}"><canvas id="swrMap" width="${W}" height="${H}"></canvas>${you}${pinHtml}</div>
+      <p class="sub" style="margin-top:10px">${S.rideKeys || ""}</p>
+      <button id="pnlClose">${S.rideCancel || STR.close}</button>`);
+    const cv = s.querySelector("#swrMap"); if (cv) { const c = cv.getContext("2d"); c.fillStyle = "#b9ac84"; c.fillRect(0, 0, W, H); c.drawImage(this._map, 0, 0, W, H); }
+    s.querySelector("#pnlClose").addEventListener("click", () => { g.ui.closeScreen(); g.resume(); });
+    for (const q of pins) {
+      const d = q.d, b = s.querySelector("#swr_" + d.id); if (!b) continue;
       b.addEventListener("click", async () => {
         g.ui.closeScreen(); g.resume(); g.menuOpen = true;
         if (onGo) try { onGo(d); } catch (e) { /* the ride goes on */ }
@@ -568,14 +603,16 @@ diffuseColor.a *= mix(0.72, 0.95, smoothstep(0.05, 0.6, vDep));`)
         this.toast(S.rideDone); await g.ui.fade(false, 600); g.menuOpen = false;
       });
     }
+    g.ui.navIdx = 0; g.ui.refreshNav(s);
     return true;
   }
-  onPlayerDeath() { try { this.life.onPlayerDeath && this.life.onPlayerDeath(); } catch (e) { /* */ } }
+  onPlayerDeath() { try { this.life.onPlayerDeath && this.life.onPlayerDeath(); } catch (e) { /* */ } try { this.quetz.onPlayerDeath(); } catch (e) { /* */ } }
   // after a save is loaded: the lab's light and power, what was cut, laid on again
   afterLoad() {
     try { this.lab.afterLoad && this.lab.afterLoad(); } catch (e) { /* */ }
     try { this.props.afterLoad && this.props.afterLoad(); } catch (e) { /* */ }
     try { this.life.afterLoad && this.life.afterLoad(); } catch (e) { /* */ }
+    try { this.quetz.afterLoad(); } catch (e) { /* */ }
   }
 
   // ---------------------------------------------------------------- the map: drawn from the start (the owner's choice, 16 Dec 2026), baked once
@@ -583,10 +620,7 @@ diffuseColor.a *= mix(0.72, 0.95, smoothstep(0.05, 0.6, vDep));`)
     const B = swampBounds(), pad = 12;
     if (!this._map) this._map = this.bakeMap(pad);
     c.drawImage(this._map, tx(B.x0 - pad), ty(B.z0 - pad), (B.x1 - B.x0 + 2 * pad) * s, (B.z1 - B.z0 + 2 * pad) * s);
-    if (!mini) {
-      c.save(); c.font = "italic 700 15px Georgia,'Segoe UI',serif"; c.textAlign = "center"; c.fillStyle = "#3b3a1e"; c.strokeStyle = "rgba(214,198,158,.8)"; c.lineWidth = 3;
-      const lx = tx(820), ly = ty(-1290); c.strokeText(STR.swamp.region, lx, ly); c.fillText(STR.swamp.region, lx, ly); c.restore();
-    }
+    /* update 100: no name written on the map - nothing else on it carries one */
   }
   bakeMap(pad) {
     const S = SW(), B = swampBounds(), mpp = 2, X0 = B.x0 - pad, Z0 = B.z0 - pad, W = Math.ceil((B.x1 - B.x0 + 2 * pad) / mpp), H = Math.ceil((B.z1 - B.z0 + 2 * pad) / mpp);

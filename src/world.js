@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=99";   // update 40: the grass has a hole under the castle lake
+import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=100";   // update 40: the grass has a hole under the castle lake
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CFG } from "./config.js?v=99";
-import { Desert } from "./desert.js?v=99";   // update 36
-import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=99";
+import { CFG } from "./config.js?v=100";
+import { Desert } from "./desert.js?v=100";   // update 36
+import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=100";
 
 // World geometry, colliders, zones and day/night environment.
 // North = -Z. Three-floor roman ruin at the origin; a winding sandy path
@@ -14,10 +14,10 @@ const V = { x: 0, z: 0 };
 const _eA = new THREE.Color(), _eB = new THREE.Color();
 function mixEnv(out, a, b, t) { for (const k of ["sky", "fog", "hemiSky", "hemiGnd", "sun"]) (out[k] ||= new THREE.Color()).copy(_eA.set(a[k])).lerp(_eB.set(b[k]), t); for (const k of ["fogNear", "fogFar", "hemi", "sunI"]) out[k] = a[k] + (b[k] - a[k]) * t; return out; }
 
-import { makeHills } from "./forest.js?v=99";
-import { pointInPoly, hiddenPathDist } from "./hidden.js?v=99";   // update 75   // update 69: the forest's mild hills
-import { skullInside, skullH, skullCell, skullGround, skullDrawn, inSkullExt } from "./skull_shape.js?v=99";   // update 81: Skull Valley's floor and cliffs
-import { swampOn, swampCell, swampCellAt, swampGround, swampDepth, swampMud, inSwamp, inStillPond } from "./swamp_shape.js?v=99";   // update 99: the Tethys Swamp
+import { makeHills } from "./forest.js?v=100";
+import { pointInPoly, hiddenPathDist } from "./hidden.js?v=100";   // update 75   // update 69: the forest's mild hills
+import { skullInside, skullH, skullCell, skullGround, skullDrawn, inSkullExt } from "./skull_shape.js?v=100";   // update 81: Skull Valley's floor and cliffs
+import { swampOn, swampCell, swampCellAt, swampGround, swampDepth, swampMud, inSwamp, inStillPond } from "./swamp_shape.js?v=100";   // update 99: the Tethys Swamp
 
 export class World {
   constructor(scene, assets, rng) {
@@ -215,7 +215,7 @@ export class World {
     if (this.hiddenFloor) { const hf = this.hiddenFloor(x, z, y); if (hf !== null && hf !== undefined) cands.push(hf); }   // update 75: the bridge over the hidden lake
     if (this.city) { const cm = this.city.mountainH(x, z); if (cm !== 0) cands.push(cm); }   // update 39: the city's mountain (update 70: its 0 outside is no floor either)
     this.desert.groundCand(x, z, cands);   // update 36: dunes, the oasis, the bridge decks
-    { if (skullCell(Math.floor(x / this.hill.G), Math.floor(z / this.hill.G), this.hill.G)) { const sg = skullGround(x, z, this.hill.G, this.hill.at); if (sg > 0.02) cands.push(sg); if (this.skullTop) { const tt = this.skullTop(x, z); if (tt !== null) cands.push(tt); } } if (this.skullFloor) { const sf = this.skullFloor(x, z, y); if (sf !== null && sf !== undefined) return sf; if (this.skullRoof) { const rf = this.skullRoof(x, z, y); if (rf !== null) cands.push(rf); } }   /* update 91: a dungeon floor overrides the mountain it lies under; update 94: the skull's own crown is ground (you sank 2 m into it) */ if (this.boneFloor) { const bf = this.boneFloor(x, z, y); if (bf !== null && bf !== undefined) return bf; } }   // update 81: the valley's cliffs, the way up to the eye; update 82: the Bone Mentor's tunnel; update 85: the tunnel's floor OVERRIDES the plain above it (as a candidate the plain's 0 won and held you at the roof)
+    { if (skullCell(Math.floor(x / this.hill.G), Math.floor(z / this.hill.G), this.hill.G)) { const sg = skullGround(x, z, this.hill.G, this.hill.at); if (sg > 0.02 || (sg > hh + 0.02 && (x > CFG.world.sq99 || z > CFG.world.sq99))) cands.push(sg); /* update 100: also at a mountain's foot in a hollow of the new ground - the drawn sand, not the hollow under it */ if (this.skullTop) { const tt = this.skullTop(x, z); if (tt !== null) cands.push(tt); } } if (this.skullFloor) { const sf = this.skullFloor(x, z, y); if (sf !== null && sf !== undefined) return sf; if (this.skullRoof) { const rf = this.skullRoof(x, z, y); if (rf !== null) cands.push(rf); } }   /* update 91: a dungeon floor overrides the mountain it lies under; update 94: the skull's own crown is ground (you sank 2 m into it) */ if (this.boneFloor) { const bf = this.boneFloor(x, z, y); if (bf !== null && bf !== undefined) return bf; } }   // update 81: the valley's cliffs, the way up to the eye; update 82: the Bone Mentor's tunnel; update 85: the tunnel's floor OVERRIDES the plain above it (as a candidate the plain's 0 won and held you at the roof)
     if (this.swampFloor && swampOn()) { const sf = this.swampFloor(x, z, y, cands); if (sf !== null && sf !== undefined) return sf; }   // update 99: the lab's floor overrides the hill over it; walkways and docks are candidates
     // the treetop perch (update 27): while climbing, the crown holds you
     if (this.climbSpot && Math.abs(x - this.climbSpot.x) < 1.3
@@ -301,8 +301,8 @@ export class World {
     if (Math.hypot(x - CFG.lake.x, z - CFG.lake.z) < CFG.lake.r + 30) return false;
     return true;
   }
-  randomHuntGround(rng, keepFrom, keepR = 0) {
-    const sq = CFG.world.square - 40;
+  randomHuntGround(rng, keepFrom, keepR = 0, edge = 0) {   /* update 100: edge - the square the dice are scaled to (the births keep the one they were rolled in) */
+    const sq = (edge || CFG.world.square) - 40;
     for (let i = 0; i < 4000; i++) { const x = (rng() * 2 - 1) * sq, z = (rng() * 2 - 1) * sq; if (!this.huntGround(x, z)) continue; if (keepFrom && Math.hypot(x - keepFrom[0], z - keepFrom[1]) < keepR) continue; return [x, z]; }
     return [sq * 0.7, 0];
   }
@@ -3275,7 +3275,7 @@ export class World {
     }
     // update 95: the square grew 5% (1398 -> 1468 m). The new ring gets forest of its own, as dense as the old outer forest (one tree to some 850 m2),
     // from its OWN dice: the world's dice are not touched, so no tree, chest or stone that stood before stands anywhere else now.
-    { const LQ = W.laySquare, NQ = W.square - 6; let sd = (CFG.seed ^ 0x5eed95) >>> 0;
+    { const LQ = W.laySquare, NQ = W.sq99 - 6; let sd = (CFG.seed ^ 0x5eed95) >>> 0;   /* update 100: the ring of update 95 is rolled in the square it was rolled in */
       const br = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       const okB = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > LQ + 2 && !this.inMountain(x, z) && !this.inNewLandmark(x, z) && !this.desert.inDesert(x, z) && this.desert.riverDist(x, z) >= 20 && !(CFG.skull && (skullInside(x, z) || skullH(x, z) > 0));
       let cellsB = 0; for (let x = -NQ; x <= NQ; x += 10) for (let z = -NQ; z <= NQ; z += 10) if (okB(x, z)) cellsB++;
@@ -3289,6 +3289,23 @@ export class World {
         positions.push(p4); const k = gk(x, z); let arr = grid.get(k); if (!arr) grid.set(k, arr = []); arr.push(p4); nB++;
       }
       this.bandTrees = nB; }
+    // update 100: the square grew a fifth (1468 -> 1762 m). The ring beyond the old edge gets forest of its own, as dense as the ring of
+    // update 95 (one tree to some 850 m2), again from its OWN dice - no tree, chest or stone that stood before stands anywhere else.
+    // Not on the desert's sand, not by the river, not on Skull Valley's new ground.
+    { const LQ = W.sq99, NQ = W.square - 6; let sd = (CFG.seed ^ 0x5eed100) >>> 0;
+      const br = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const okB = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > LQ + 2 && !this.desert.inDesert(x, z) && this.desert.riverDist(x, z) >= 20 && !(CFG.skull && skullDrawn(() => skullInside(x, z) || skullH(x, z) > 0));
+      let cellsB = 0; for (let x = -NQ; x <= NQ; x += 10) for (let z = -NQ; z <= NQ; z += 10) if (okB(x, z)) cellsB++;
+      const want = Math.round(cellsB * 100 / 850), grid = new Map(), gk = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4); let nB = 0, guardB = 0;
+      while (nB < want && guardB++ < 400000) {
+        const t = (br() * 2 - 1) * NQ, d = LQ + 2 + br() * (NQ - LQ - 2), side = Math.floor(br() * 4), x = side === 0 ? d : side === 1 ? -d : t, z = side === 2 ? d : side === 3 ? -d : t;
+        if (!okB(x, z)) continue;
+        let clear = true; for (let a = -1; a <= 1 && clear; a++) for (let b = -1; b <= 1 && clear; b++) { const arr = grid.get(gk(x + a * 4, z + b * 4)); if (arr) for (const q of arr) if (Math.hypot(q[0] - x, q[1] - z) < W.treeSpacing) { clear = false; break; } }
+        if (!clear) continue;
+        const u = br(), sc = u < 0.14 ? 1.55 + br() * 0.55 : u < 0.3 ? 0.55 + br() * 0.22 : 0.85 + br() * 0.55, p4 = [x, z, sc, br() * Math.PI * 2];
+        positions.push(p4); const k = gk(x, z); let arr = grid.get(k); if (!arr) grid.set(k, arr = []); arr.push(p4); nB++;
+      }
+      this.bandTrees100 = nB; }
     /* update 98: the trees that stood where Skull Valley now runs on to the map's edge (the straight strip of forest grass behind its wall) are not drawn.
        Their colliders stay until main.js turns the valley's new edge on (cutValleyTrees), so nothing placed after them is placed anywhere else. */
     const cut98 = this.valleyCut98 = new Set(positions.filter(([x, z]) => skullDrawn(() => inSkullExt(x, z) || skullH(x, z) > 0.3)));

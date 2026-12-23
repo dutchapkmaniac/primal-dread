@@ -1,4 +1,4 @@
-import { CFG } from "./config.js?v=99";
+import { CFG } from "./config.js?v=100";
 
 // ============================================================================
 // update 40: the city's local frame, shared by eternius.js (the game logic),

@@ -1125,6 +1125,7 @@ export const STR = {
     deadSarco: "Something huge came up out of the water.",
     deadSpino: "A sail rose above the reeds. You never heard it coming.",
     deadEdmonto: "The herd trampled you.",
+    deadQuetzL: "It ran you down on those long folded wings.", deadQuetzN: "A beak as long as a man came down out of the mist.",   /* update 100 */
     deadMud: "The swamp kept you.",
     // the plaques and signs out in the swamp (approved)
     plaque: {
@@ -1200,6 +1201,7 @@ export const STR = {
     rideNone: "It eats, but you have not found another swamp place it could carry you to.",
     rideNo: "Stay here",
     rideDone: "The Edmontosaurus sets you down and wanders back into the reeds.",
+    rideCancel: "Cancel", rideKeys: "W A S D or the arrows choose a place - Enter rides - Esc cancels",   /* update 100 */
     takeEgg: "Take an Edmontosaurus egg",
     eggAlarm: "The herd bellows. They saw you take it!",
     herdAngry: "The whole herd turns on you!",

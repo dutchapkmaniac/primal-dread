@@ -16,13 +16,13 @@
 // and the map painting. The two Alioramus live in entities.js and only ask
 // this module where the desert is.
 import * as THREE from "three";
-import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=99";   /* update 91: the bone bridge */
-import { CFG } from "./config.js?v=99";
-import { cityFlatten, cityLakeDip } from "./eternius.js?v=99";   // update 39
-import { STR } from "../strings.js?v=99";
+import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=100";   /* update 91: the bone bridge */
+import { CFG } from "./config.js?v=100";
+import { cityFlatten, cityLakeDip } from "./eternius.js?v=100";   // update 39
+import { STR } from "../strings.js?v=100";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { ClipAnimator } from "./skeletal.js?v=99";
+import { ClipAnimator } from "./skeletal.js?v=100";
 
 const D = () => CFG.desert;
 
@@ -228,6 +228,7 @@ export class Desert {
     // --- the sand: a heightfield over the south-west, hidden where the forest is
     const X0 = -W.laySquare - (C.edgePad || 4), X1 = C.padX1 || C.bounds.x1, Z0 = C.bounds.z0, Z1 = W.laySquare + (C.edgePad || 4);   /* update 91: east past the gorge */   // update 38: 260 m past the edge
     const nx = Math.ceil((X1 - X0) / 4), nz = Math.ceil((Z1 - Z0) / 4);
+    const EDZ = C.eastDunesZ ? C.eastDunesZ + (W.square - W.sq99) : 0;   /* update 100: Skull Valley's ground runs on south to the new edge; the dunes on both banks begin where it ends */
     const geo = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, nx, nz);
     geo.rotateX(-Math.PI / 2);
     geo.translate((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
@@ -238,7 +239,7 @@ export class Desert {
       let y;
       if (R.side > 0 && R.d >= C.river.halfW) y = this.duneH(x, z);
       else if (R.side > 0) y = C.dune.base - 0.1 - (C.river.halfW - R.d) * 0.12;   // the bank slopes into the water
-      else y = C.eastDunesZ && z > C.eastDunesZ ? (R.d >= C.river.halfW ? this.duneH(x, z) : C.dune.base - 0.1 - (C.river.halfW - R.d) * 0.12) : -3;   // the forest side: under the grass; update 91: south of the range it is dunes on both banks
+      else y = EDZ && z > EDZ ? (R.d >= C.river.halfW ? this.duneH(x, z) : C.dune.base - 0.1 - (C.river.halfW - R.d) * 0.12) : -3;   // the forest side: under the grass; update 91: south of the range it is dunes on both banks
       // update 40: under the mountain the sand drops away — the cavern floor is its own ground (no sand layer through the city)
       if (Math.hypot(x - CFG.eternius.cx, z - CFG.eternius.cz) < CFG.eternius.mountainR - 2) y = -40;
       pos.setY(i, y);
@@ -255,11 +256,39 @@ export class Desert {
     /* update 95: the river runs on north-west past the sand's box (north of z = 150): the desert's last corner at the west edge had no sand at all -
        you walked one to four metres in the air there. The new ring makes that corner larger, so it gets a strip of sand of its own, on the big
        field's own lattice: the two meet vertex for vertex along z = 150. */
-    { const dx = (X1 - X0) / nx, dz = 4, i0 = Math.max(0, Math.floor((-W.square - 60 - X0) / dx)), i1 = Math.ceil((-1150 - X0) / dx), rows = 64, cols = i1 - i0, pv = [], uvs = [], ind = [], des = [];
+    { const dx = (X1 - X0) / nx, dz = 4, i0 = Math.max(0, Math.floor((-W.sq99 - 60 - X0) / dx)), i1 = Math.ceil((-1150 - X0) / dx), rows = 64, cols = i1 - i0, pv = [], uvs = [], ind = [], des = [];
       for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const x = X0 + (i0 + i) * dx, z = Z0 - j * dz, R = this.riverInfo(x, z), on = R.side > 0; des.push(on ? 1 : 0); pv.push(x, on ? (R.d >= C.river.halfW ? this.duneH(x, z) : C.dune.base - 0.1 - (C.river.halfW - R.d) * 0.12) : -3, z); uvs.push((x - X0) / (X1 - X0), 1 - (z - Z0) / (Z1 - Z0)); }
       for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + 1, c2 = a + cols + 1, d2 = c2 + 1; if (!(des[a] || des[b] || des[c2] || des[d2])) continue; ind.push(a, b, c2, b, d2, c2); }
       const g2 = new THREE.BufferGeometry(); g2.setAttribute("position", new THREE.Float32BufferAttribute(pv, 3)); g2.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); g2.setIndex(ind); g2.computeVertexNormals();
       const s2 = new THREE.Mesh(g2, sandMat); s2.receiveShadow = true; scene.add(s2); }
+    /* update 100: the square grew a fifth (1468 -> 1762 m). The sand runs on to the new west and south edges and 260 m past them into the
+       mist, as it did, and the corner north of z = 150 follows the river on to the north-west. All of it lies on the big field's own lattice
+       lines, so it meets the old sand vertex for vertex; it is built in pieces of 80 cells, so what is out of sight is not drawn. One set of
+       heights and normals serves every piece: no line in the light where two meet. */
+    { const GR = W.square - W.sq99; if (GR > 0) {
+      const dx = (X1 - X0) / nx, dzo = (Z1 - Z0) / nz, iW = -Math.ceil((GR + 2) / dx), jS = nz + Math.ceil((GR + 2) / dzo), jN = Math.ceil((GR + 330) / 4), i95 = Math.max(0, Math.floor((-W.sq99 - 60 - X0) / dx));
+      const zOf = (j) => (j >= 0 ? Z0 + j * dzo : Z0 + j * 4), xOf = (i) => X0 + i * dx;
+      const LI = iW - 1, LJ = -jN - 1, NI = nx - iW + 3, NJ = jS + jN + 3, HC = new Float32Array(NI * NJ).fill(NaN), ON = new Uint8Array(NI * NJ);
+      const hAt = (i, j) => { const k = (j - LJ) * NI + (i - LI); let v = HC[k]; if (v === v) return v; const x = xOf(i), z = zOf(j), Rv = this.riverInfo(x, z);
+        if (Rv.side > 0 || (EDZ && z > EDZ)) { ON[k] = 1; v = Rv.d >= C.river.halfW ? this.duneH(x, z) : C.dune.base - 0.1 - (C.river.halfW - Rv.d) * 0.12; } else v = -3;
+        return (HC[k] = v); };
+      const piece = (i0, i1, j0, j1) => {
+        const cols = i1 - i0, rows = j1 - j0, pv = new Float32Array((cols + 1) * (rows + 1) * 3), nv = new Float32Array((cols + 1) * (rows + 1) * 3), uvs = new Float32Array((cols + 1) * (rows + 1) * 2), on = new Uint8Array((cols + 1) * (rows + 1)), ind = [];
+        let lo = 1e9, hi = -1e9;
+        for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const gi = i0 + i, gj = j0 + j, k = j * (cols + 1) + i, x = xOf(gi), z = zOf(gj), y = hAt(gi, gj);
+          pv[k * 3] = x; pv[k * 3 + 1] = y; pv[k * 3 + 2] = z; on[k] = ON[(gj - LJ) * NI + (gi - LI)]; uvs[k * 2] = (x - X0) / (X1 - X0); uvs[k * 2 + 1] = 1 - (z - Z0) / (Z1 - Z0); if (y < lo) lo = y; if (y > hi) hi = y;
+          const sx = (hAt(gi + 1, gj) - hAt(gi - 1, gj)) / (2 * dx), sz = (hAt(gi, gj + 1) - hAt(gi, gj - 1)) / (zOf(gj + 1) - zOf(gj - 1)), l = Math.hypot(sx, 1, sz); nv[k * 3] = -sx / l; nv[k * 3 + 1] = 1 / l; nv[k * 3 + 2] = -sz / l; }
+        for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a2 = j * (cols + 1) + i, b2 = a2 + 1, c2 = a2 + cols + 1, d2 = c2 + 1; if (!(on[a2] || on[b2] || on[c2] || on[d2])) continue; ind.push(a2, c2, b2, b2, c2, d2); }
+        if (!ind.length) return;
+        const g3 = new THREE.BufferGeometry(); g3.setAttribute("position", new THREE.BufferAttribute(pv, 3)); g3.setAttribute("normal", new THREE.BufferAttribute(nv, 3)); g3.setAttribute("uv", new THREE.BufferAttribute(uvs, 2)); g3.setIndex(ind);
+        const ax = xOf(i0), bx = xOf(i1), az = Math.min(zOf(j0), zOf(j1)), bz = Math.max(zOf(j0), zOf(j1)); g3.boundingSphere = new THREE.Sphere(new THREE.Vector3((ax + bx) / 2, (lo + hi) / 2, (az + bz) / 2), Math.hypot(bx - ax, hi - lo, bz - az) / 2 + 0.5);
+        const m3 = new THREE.Mesh(g3, sandMat); m3.receiveShadow = true; scene.add(m3); (this.sandRing100 ||= []).push(m3);
+      };
+      const CH = 80, block = (i0, i1, j0, j1) => { for (let j = j0; j < j1; j += CH) for (let i = i0; i < i1; i += CH) piece(i, Math.min(i1, i + CH), j, Math.min(j1, j + CH)); };
+      block(iW, 0, 0, jS);        /* west of the old field */
+      block(0, nx, nz, jS);       /* south of it */
+      block(iW, i95, -jN, 0);     /* the corner north of it, west of the strip of update 95 */
+    } }
     // --- the river: a dark bed, the water, a sand beach on the forest bank
     const ribbon = (inner, outer, y, mat, sideOnly = 0, uvLen = 12) => {
       const g = new THREE.BufferGeometry();

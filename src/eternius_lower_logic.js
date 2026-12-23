@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=99";
-import { STR } from "../strings.js?v=99";
-import { E, D2R, cityWorld } from "./eternius_frame.js?v=99";
+import { CFG } from "./config.js?v=100";
+import { STR } from "../strings.js?v=100";
+import { E, D2R, cityWorld } from "./eternius_frame.js?v=100";
 
 // ============================================================================
 // update 50: FLOOR -1's rules — where the floor is, what is rock, the water you can drink, its people, the boat
