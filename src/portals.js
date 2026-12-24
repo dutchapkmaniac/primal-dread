@@ -13,8 +13,8 @@
 // and the day's chests reset. An awake portal carries you to any named place
 // you have discovered, and to any portal you have found. One-way.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=100";
-import { STR } from "../strings.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { STR } from "../strings.js?v=101";
 
 const P = () => CFG.portals;
 export const PORTAL_IDS = ["red", "green", "yellow", "blue", "white"];
@@ -22,7 +22,7 @@ export const PORTAL_IDS = ["red", "green", "yellow", "blue", "white"];
 // ---------- procedural art: the emblem, the coloured flame, the swirl ----------
 function hexCss(hex, a = 1) { const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255; return `rgba(${r},${g},${b},${a})`; }
 
-function emblemCanvas(id, hex, lit) {
+export function emblemCanvas(id, hex, lit) {
   const c = document.createElement("canvas"); c.width = c.height = 256;
   const x = c.getContext("2d"), m = 128;
   // the stone disc

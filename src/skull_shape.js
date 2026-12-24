@@ -2,7 +2,7 @@
 // (who may cross the line), map.js and skull.js (the valley itself). Nothing here imports the world, so nothing cycles.
 // The valley is a wasteland of rock: the cliff ridge along the user's red line, a mountain wall along the map's edge,
 // the drawn ridges, and a seeded field of rocky hills between them, with tunnels bored through the biggest.
-import { CFG } from "./config.js?v=100";
+import { CFG } from "./config.js?v=101";
 
 // update 85: the first 60 m of the Bone Mentor's tunnel lie in the wall's rising foot. Where the rock's surface would cut
 // through the tube (lower than its roof) it is pushed a metre under the tube's floor instead - inside the skull mouth that
@@ -108,9 +108,14 @@ export function inSkullExt(x, z) { return pointInPoly(EXT100, x, z); }
 export function skullGrow() { return GROW100; }
 // the drawn shape, whatever the flag: what a mesh is built from (never a placement)
 export function skullDrawn(fn) { const was = EDGE98; EDGE98 = true; try { return fn(); } finally { EDGE98 = was; } }
-let MT98 = null;
+/* update 101: the drawn shape AS UPDATE 100 DREW IT. The forest of the ring the world gained in update 100 was rolled against that
+   shape ("no tree on the valley's rock"): asked about today's shape, a few spots answer differently, a tree is rolled or not rolled
+   there and trees elsewhere in the ring change with it. So that one question keeps being asked of the shape it was asked of. */
+let V100 = false;
+export function skullDrawn100(fn) { const was = EDGE98, w2 = V100; EDGE98 = true; V100 = true; try { return fn(); } finally { EDGE98 = was; V100 = w2; } }
+let MT98 = null, MT98ALL = null;
 function edgePeaks() {
-  if (MT98) return MT98;
+  if (MT98) return V100 ? MT98ALL : MT98;
   const S = CFG.skull, P = S.poly, E = S.edgeN; let sd = 98057; const rng = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const out = [];
   for (const i of [E, E + 1]) {
@@ -129,7 +134,8 @@ function edgePeaks() {
     if (!pointInPoly(EXT98, x, z) || out.some((o) => Math.hypot(o[0] - x, o[1] - z) < Math.max(o[2], o[3]) + r + 12)) continue;
     out.push([x, z, r * 1.3, r, H, an]); n++;
   }
-  return (MT98 = out);
+  MT98ALL = out; MT98 = out.filter((o, i) => !DROP101.has(i));   /* update 101: every second mountain of the two rows is gone (the ones that stay are the ones rolled) */
+  return V100 ? MT98ALL : MT98;
 }
 /* update 100: the mountains of the new ground, from their OWN dice (the ones of update 98 are rolled as they were). A broken row of big
    ones stands on the new south and east edges - the world ends in mountains, not in one wall - and separate ones, big and small, stand
@@ -158,6 +164,69 @@ function edgePeaks100() {
   return (MT100 = out);
 }
 export function skullPeaks100() { return edgePeaks100(); }
+/* ===== update 101 (prompt 41c): old and new ground are ONE valley =====
+   - the east wall is only the range over the Bone Mentor's tunnel (KEEP101), and that range is peaks with saddles, not a level wall;
+   - every second mountain of the two rows of update 98 is gone (DROP101) - the rows read as a wall round the old ground;
+   - the straight cliff along z = 100 east of x = 1480 is a broken line of separate mountains with bays (line101);
+   - the new ground has rocky hills like the old ground's (hills101: the same shape, their OWN dice), level spots for its dens and herds;
+   - the ground under the great spine is levelled (it lay balanced on a hilltop);
+   - the valley's own ground runs on past the world's edge (pad101) - a strip of forest grass lay there.
+   Nothing of this is read while the valley's things are laid out (the flag is off then): no dice fall differently. */
+const KEEP101 = [560, 1025], RAMP101 = 60, DROP101 = new Set([1, 5, 7, 9]);
+const CAPS101 = [[640, 60], [760, 50], [858, 42], [968, 50]];
+function wallCap101(al) { if (al < 640) return 1e9; let m = 0; for (const [c, w] of CAPS101) { const t = 1 - Math.abs(al - c) / w; if (t > 0) m = Math.max(m, smooth(t)); } return 18 + 26 * m; }
+let L101 = null;
+function line101() {
+  if (L101) return L101;
+  let sd = 101100; const rng = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const out = [[1494, 106, 40, 34, 30, 0.1]]; let x = 1534;
+  while (x < E100 + 30) {
+    const gap = 16 + rng() * 34, ra = 30 + rng() * 30, cz = 94 + rng() * 44, H = 22 + rng() * 26, tw = (rng() - 0.5) * 0.4, rw = Math.min(26 + rng() * 26, cz - 68);
+    x += gap + ra; out.push([x, cz, ra, rw, H, tw]); x += ra;
+  }
+  return (L101 = out);
+}
+export function skullLine101() { return line101(); }
+/* where the sand ends along that line as it is DRAWN (ground and map): not on a ruler */
+export function north101(x) { return x < 1480 ? 100 : Math.max(100, 111 + 9 * Math.sin(x * 0.023 + 0.7) + 6 * Math.sin(x * 0.061 + 2.1)); }
+const PAD101 = 46;
+export function skullPad101(x, z) { return GROW100 > 0 && ((x >= E100 - 0.01 && x < E100 + PAD101 && z > 100 && z < E100 + PAD101) || (z >= E100 - 0.01 && z < E100 + PAD101 && x > 300 && x < E100 + PAD101)); }
+/* update 101: is this point (4 m up the bank from the river's water) Skull Valley's bank? One answer for the river's soil (desert.js),
+   the valley's sand strip on that bank and the colours of its ground there (skull.js). */
+export function skullBank101(x, z) { if (!CFG.skull) return false; const Q = CFG.world.square - 6; x = Math.max(-Q, Math.min(Q, x)); z = Math.max(-Q, Math.min(Q, z));   /* the river's last stretch runs on past the world's edge: asked at the edge */
+  return pointInPoly(CFG.skull.poly, x, z) || pointInPoly(EXT100, x, z) || skullPad101(x, z); }
+export function skullDrawInside(x, z) { if (x > 1480 && z < north101(x)) return false; return skullInside(x, z) || (EDGE98 && skullPad101(x, z)); }
+export function skullNew101(x, z) { return EDGE98 && pointInPoly(EXT100, x, z) && !pointInPoly(CFG.skull.poly, x, z); }
+function flats101() { const F = CFG.skull.fill101, out = []; if (!F) return out; for (const D of F.dens) out.push([D.x + Math.sin(D.yaw) * 17, D.z + Math.cos(D.yaw) * 17, 16]); for (const [x, z] of F.herds) out.push([x, z, 24]); return out; }
+let F101 = null;
+function flat101(x, z) { const L = F101 || (F101 = flats101()); let f = 1; for (const [fx, fz, r] of L) { const d = Math.hypot(x - fx, z - fz); if (d < r + 24) f = Math.min(f, smooth((d - r) / 24)); } return f; }
+let H101 = null, HG101 = null;
+function hills101() {
+  if (H101) return H101;
+  const S = CFG.skull, F = S.fill101, Q = CFG.world.square, out = []; if (!F || !(GROW100 > 0)) return (H101 = out);
+  for (const D of F.dens) out.push([D.x - Math.sin(D.yaw) * 19, D.z - Math.cos(D.yaw) * 19, 34, 22, D.yaw]);   /* the hill each den is carved into */
+  let sd = F.hillSeed; const rng = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const fl = flats101(), pk = edgePeaks().concat(edgePeaks100(), line101());
+  for (let k = 0, n = 0; k < 20000 && n < F.hills; k++) {
+    const x = 300 + rng() * (Q - 300), z = 100 + rng() * (Q - 100), r = S.hillR[0] + rng() * (S.hillR[1] - S.hillR[0]), h = S.hillH[0] + rng() * (S.hillH[1] - S.hillH[0]), a = rng() * 6.28, R = r * 1.35;
+    if (!(x - R > 1366 || z - R > 1366)) continue;   /* the new ground only, clear of the bones that lie over the old line */
+    if (x - R < 346 || z - R < 152 || x > Q - 14 || z > Q - 14) continue;   /* the river's bank, the north line, the world's edge */
+    if (x - R < 1432 && z + R > 690 && z - R < 1292) continue;   /* the range over the Bone Mentor's tunnel stays as it is */
+    if (fl.some(([fx, fz, fr]) => Math.hypot(x - fx, z - fz) < fr + 24 + r * 0.5)) continue;
+    if (pk.some((o) => Math.hypot(o[0] - x, o[1] - z) < Math.max(o[2], o[3]) * 0.85 + r)) continue;
+    if (out.some((o) => Math.hypot(o[0] - x, o[1] - z) < (o[2] + r) * S.hillGap)) continue;
+    out.push([x, z, r, h, a]); n++;
+  }
+  return (H101 = out);
+}
+export function skullHills101() { return hills101(); }
+function hills101Near(x, z) {
+  if (!HG101) { const C = 64, n = Math.ceil((E100 + 80) / C) + 1, cells = new Array(n * n); for (let i = 0; i < cells.length; i++) cells[i] = [];
+    for (const h of hills101()) { const R = h[2] * 1.4, i0 = Math.max(0, Math.floor((h[0] - R) / C)), i1 = Math.min(n - 1, Math.floor((h[0] + R) / C)), j0 = Math.max(0, Math.floor((h[1] - R) / C)), j1 = Math.min(n - 1, Math.floor((h[1] + R) / C)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cells[j * n + i].push(h); }
+    HG101 = { C, n, cells }; }
+  const i = Math.floor(x / HG101.C), j = Math.floor(z / HG101.C); if (!(i >= 0) || !(j >= 0) || i >= HG101.n || j >= HG101.n) return [];
+  return HG101.cells[j * HG101.n + i];
+}
 export function skullInside(x, z) { return CFG.skull ? pointInPoly(CFG.skull.poly, x, z) || (EDGE98 && pointInPoly(EXT100, x, z)) : false; }
 let B = null;
 export function skullBounds() {
@@ -227,6 +296,7 @@ export function skullH(x, z, uncut = false) {   /* update 98: uncut = the rock a
     const t = Math.min(1, (1 - d / W) / 0.55);
     h = Math.max(h, H * jag * smooth(t));
   };
+  const peak101 = ([cx, cz, ra, rw, H, an]) => { const dx = x - cx, dz = z - cz, R = Math.max(ra, rw); if (dx > R || dx < -R || dz > R || dz < -R) return; const c = Math.cos(an), s = Math.sin(an), u = dx * c + dz * s, v = -dx * s + dz * c, d = Math.hypot(u / ra, v / rw); if (d < 1) { const f = 1 - d; h = Math.max(h, H * (0.78 + 0.22 * jag) * Math.pow(f, 1.25) * smooth(f / 0.2) * (1 + 0.16 * Math.sin(u * 0.19 + an * 3) * Math.cos(v * 0.23 - an))); } };
   const P = S.poly;
   for (let i = 0; i < S.edgeN; i++) {   // the cliff along the red line (its first stretch starts clear of the river)
     let ax = P[i][0], az = P[i][1]; const bx = P[i + 1][0], bz = P[i + 1][1];
@@ -244,17 +314,25 @@ export function skullH(x, z, uncut = false) {   /* update 98: uncut = the rock a
   /* update 98: ground levelled under a big bone that lay balanced on a hilltop with its ends in the air (the giant skeleton).
      Only the height here - the hills are seeded as before, so nothing else in the valley changes. */
   if (h > 0 && S.boneFlats) for (const [fx, fz, r, w] of S.boneFlats) { const d = Math.hypot(x - fx, z - fz); if (d < r + w) h *= smooth((d - r) / w); }
+  if (EDGE98 && !V100 && h > 0 && S.boneFlats101) for (const [fx, fz, r, w] of S.boneFlats101) { const d = Math.hypot(x - fx, z - fz); if (d < r + w) h *= smooth((d - r) / w); }   /* update 101: the great spine lay balanced on a hilltop too */
   // the mountain wall along the map's edge (the valley's south and east sides), never levelled
   if (S.edgeWall) { for (let i = S.edgeN; i < S.edgeN + 2; i++) { const d = segDist(x, z, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (d < S.edgeWall.w) {
-    let k = 1; if (EDGE98) { if (i !== S.edgeN) continue; const al = ((x - P[i][0]) * (P[i + 1][0] - P[i][0]) + (z - P[i][1]) * (P[i + 1][1] - P[i][1])) / Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); k = smooth((al - KEEP98[0] + 80) / 80) * smooth((KEEP98[1] + 80 - al) / 80); if (k <= 0) continue; }   /* update 98: only the Bone Mentor's stretch stays a wall */
-    h = Math.max(h, k * S.edgeWall.h * (0.85 + 0.15 * jag) * smooth((1 - d / S.edgeWall.w) / 0.6)); } } }
+    let k = 1, cap = 1e9; if (EDGE98) { if (i !== S.edgeN) continue; const al = ((x - P[i][0]) * (P[i + 1][0] - P[i][0]) + (z - P[i][1]) * (P[i + 1][1] - P[i][1])) / Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); if (V100) { k = smooth((al - KEEP98[0] + 80) / 80) * smooth((KEEP98[1] + 80 - al) / 80); if (k <= 0) continue; h = Math.max(h, k * S.edgeWall.h * (0.85 + 0.15 * jag) * smooth((1 - d / S.edgeWall.w) / 0.6)); continue; } k = smooth((al - KEEP101[0] + RAMP101) / RAMP101) * smooth((KEEP101[1] + RAMP101 - al) / RAMP101); if (k <= 0) continue; cap = wallCap101(al); }   /* update 98: only the Bone Mentor's stretch stays a wall. Update 101: a shorter stretch, and peaks with saddles (cap) */
+    h = Math.max(h, k * Math.min(S.edgeWall.h * smooth((1 - d / S.edgeWall.w) / 0.6), cap) * (0.85 + 0.15 * jag)); } } }
   if (EDGE98 && (x > 1190 || z > 1190)) {   /* update 98: the separate mountains, the red line's cliff run on to the map's edge, the new ground's own mountains */
     ridge(P[S.edgeN][0], P[S.edgeN][1], 1480, 100, S.edgeRidge.h, S.edgeRidge.w);
     if (GROW100 > 0 && (x > CFG.world.sq99 - 110 || z > CFG.world.sq99 - 110)) {   /* update 100: the cliff runs on due east to the new edge; the new ground's mountains */
-      if (x > 1430) ridge(1480, 100, E100 + 60, 100, S.edgeRidge.h, S.edgeRidge.w);
+      if (V100) { if (x > 1430) ridge(1480, 100, E100 + 60, 100, S.edgeRidge.h, S.edgeRidge.w); }
+      else if (z < 190 && x > 1440) { for (const m of line101()) peak101(m);   /* update 101: separate mountains with bays (it was one straight cliff) */
+        if (z < 76 && x > 1616 && x < 1649) { const d = segDist(x, z, 1480, 100, E100 + 60, 100), W = S.edgeRidge.w; if (d < W) h = Math.max(h, S.edgeRidge.h * jag * smooth(Math.min(1, (1 - d / W) / 0.55)) * smooth(1 - Math.max(0, Math.abs(x - 1632.5) - 3) / 12) * smooth(1 - Math.max(0, z - 61) / 14)); } }   /* the foot of the old cliff under the one tree that stands on it: that tree's ground is as it was */
       for (const [cx, cz, ra, rw, H, an] of edgePeaks100()) { const dx = x - cx, dz = z - cz, R = Math.max(ra, rw); if (dx > R || dx < -R || dz > R || dz < -R) continue; const c = Math.cos(an), s = Math.sin(an), u = dx * c + dz * s, v = -dx * s + dz * c, d = Math.hypot(u / ra, v / rw); if (d < 1) { const f = 1 - d; h = Math.max(h, H * (0.78 + 0.22 * jag) * Math.pow(f, 1.25) * smooth(f / 0.2) * (1 + 0.16 * Math.sin(u * 0.19 + an * 3) * Math.cos(v * 0.23 - an))); } }
     }
     for (const [cx, cz, ra, rw, H, an] of edgePeaks()) { const dx = x - cx, dz = z - cz, R = Math.max(ra, rw); if (dx > R || dx < -R || dz > R || dz < -R) continue; const c = Math.cos(an), s = Math.sin(an), u = dx * c + dz * s, v = -dx * s + dz * c, d = Math.hypot(u / ra, v / rw); if (d < 1) { const f = 1 - d; h = Math.max(h, H * (0.78 + 0.22 * jag) * Math.pow(f, 1.25) * smooth(f / 0.2) * (1 + 0.16 * Math.sin(u * 0.19 + an * 3) * Math.cos(v * 0.23 - an))); } }   /* a peak, not a dome: steep to a point, broken by crags */
+  }
+  if (EDGE98 && !V100 && (x > 1300 || z > 1300)) for (const [hx, hz, r, H, a] of hills101Near(x, z)) {   /* update 101: the new ground's hills, shaped as the old ground's */
+    const dx = x - hx, dz = z - hz; if (Math.abs(dx) > r * 1.4 || Math.abs(dz) > r * 1.4) continue;
+    const u = dx * Math.cos(a) + dz * Math.sin(a), v = -dx * Math.sin(a) + dz * Math.cos(a), d = Math.hypot(u / 1.35, v) / r; if (d >= 1) continue;
+    const hn = H * jag * smooth((1 - d) / 0.7) * flat101(x, z); if (hn > h) h = hn;
   }
   // update 91: the range runs on west of the river, lower and lower, into the dunes
   if (S.westRange) { const R = S.westRange, W = westLens(R); let acc = 0; for (let i = 0; i + 1 < R.pts.length; i++) { const [ax, az] = R.pts[i], [bx, bz] = R.pts[i + 1], dx = bx - ax, dz = bz - az, u = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)), d = Math.hypot(x - (ax + dx * u), z - (az + dz * u)), t = (acc + u * W.lens[i]) / W.L, Hh = R.h * Math.pow(1 - t, R.pow), Ww = R.w0 + (R.w1 - R.w0) * t; if (d < Ww && Hh > 0.3) h = Math.max(h, Hh * jag * smooth((1 - d / Ww) / 0.55)); acc += W.lens[i]; } }
@@ -274,7 +352,7 @@ export function skullCell(ix, iz, G) {
     const key = ix * 65536 + iz; let r = CELL98.get(key); if (r !== undefined) return r;
     const np = NOPASS; NOPASS = true;   /* update 99: a cell belongs to the valley as it did before the passes */
     EDGE98 = false; r = skullCell(ix, iz, G); EDGE98 = true;
-    if (!r) { const cx = (ix + 0.5) * G, cz = (iz + 0.5) * G, b = skullBounds(); r = !(cx < b.x0 - (CFG.skull.westPad || 80) || cx > b.x1 + 155 + GROW100 || cz < b.z0 - 140 || cz > b.z1 + 155 + GROW100) && (skullInside(cx, cz) || skullH(cx, cz) > 0 || skullH(ix * G, iz * G) > 0 || skullH((ix + 1) * G, iz * G) > 0 || skullH(ix * G, (iz + 1) * G) > 0 || skullH((ix + 1) * G, (iz + 1) * G) > 0); }
+    if (!r) { const cx = (ix + 0.5) * G, cz = (iz + 0.5) * G, b = skullBounds(); r = !(cx < b.x0 - (CFG.skull.westPad || 80) || cx > b.x1 + 175 + GROW100 || cz < b.z0 - 140 || cz > b.z1 + 175 + GROW100) && (skullInside(cx, cz) || skullPad101(cx, cz) || skullH(cx, cz) > 0 || skullH(ix * G, iz * G) > 0 || skullH((ix + 1) * G, iz * G) > 0 || skullH(ix * G, (iz + 1) * G) > 0 || skullH((ix + 1) * G, (iz + 1) * G) > 0); }
     NOPASS = np; CELL98.set(key, r); return r;
   }
   const cx = (ix + 0.5) * G, cz = (iz + 0.5) * G, b = skullBounds();

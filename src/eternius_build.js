@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=100";
-import { E, D2R, cityWorld, lakeNorm, lakeOutline } from "./eternius_frame.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { E, D2R, cityWorld, lakeNorm, lakeOutline } from "./eternius_frame.js?v=101";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";   // update 41
-import { buildLower } from "./eternius_lower.js?v=100";   // update 50: floor -1
+import { buildLower } from "./eternius_lower.js?v=101";   // update 50: floor -1
 
 // ============================================================================
 // update 40: everything that is BUILT in Eternius City — the mountain, the castle,
@@ -1393,6 +1393,11 @@ function mergeStatic(city, grp) {
   const bakeable = (m) => { const a = m.map, b = m.normalMap; if (!a && !b) return true; if (a && a.rotation) return false; if (a && b) return a.repeat.equals(b.repeat) && a.offset.equals(b.offset); return true; };
   const sig = (m) => [m.type, m.color ? m.color.getHex() : "", texKey(m.map), texKey(m.normalMap), m.emissiveMap ? (m.emissiveMap === m.map ? "em=map" : texKey(m.emissiveMap)) : "", m.normalScale ? m.normalScale.x.toFixed(2) : "", m.emissive ? m.emissive.getHex() : "", m.emissiveIntensity || 0,
     m.roughness, m.metalness, m.side, m.transparent ? 1 : 0, m.opacity, m.vertexColors ? 1 : 0, m.alphaTest || 0, m.depthWrite ? 1 : 0, m.blending, bakeable(m) ? "b" : "u" + m.uuid].join("|");
+  /* update 101: the city moved. Which district a piece falls in is worked out from where it stands relative to the city's group; for
+     a piece that stands exactly on a district's line that is decided by the last bit of the arithmetic, which is another bit at
+     another place in the world - and then the very same pieces would be merged into other meshes than before. So the merging is done
+     with the group standing where it always stood, and the group is set on its new place afterwards: the same meshes, to the bit. */
+  const C0 = E(), at0 = C0.cx0 !== undefined; if (at0) grp.position.set(C0.cx0, 0, C0.cz0);
   grp.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(grp.matrixWorld).invert();
   const buckets = new Map(), list = [];
@@ -1419,6 +1424,7 @@ function mergeStatic(city, grp) {
     }
     b.geos.push(geo); b.meshes.push(o);
   }
+  if (at0) { grp.position.set(C0.cx, 0, C0.cz); grp.updateMatrixWorld(true); }
   const canon = new Map();   // one material per recipe, its textures at repeat 1
   let merged = 0, removed = 0, failed = 0;
   for (const [key, b] of buckets) {

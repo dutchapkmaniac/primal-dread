@@ -1,5 +1,5 @@
-import { CFG, ASSET_V } from "./config.js?v=100";
-import { STR } from "../strings.js?v=100";
+import { CFG, ASSET_V } from "./config.js?v=101";
+import { STR } from "../strings.js?v=101";
 
 // Icon sheet: 4x4 grid, 13 icons, generated on a blue key background.
 // Sliced + chroma-keyed at load time into per-item canvases.
@@ -109,6 +109,7 @@ export async function loadIcons() {
     ["beetle_shell", "./assets/ui_beetleshell.png"], ["crushed_shell", "./assets/ui_crushedshell.png"], ["bat_wing", "./assets/ui_batwing.png"], ["crushed_mushroom", "./assets/ui_crushedmushroom.png"], ["crushed_horn", "./assets/ui_crushedhorn.png"], ["raw_meganeura", "./assets/ui_rawmeganeura.png"], ["cooked_meganeura", "./assets/ui_cookedmeganeura.png"], ["poison_sac", "./assets/ui_poisonsac.png"], ["werewolf_eye", "./assets/ui_werewolfeye.png"],
     ["vial", "./assets/ui_vial.png"], ["vial_water", "./assets/ui_vial_water.png"], ["potion_starvation", "./assets/ui_potion_starvation.png"], ["potion_healing", "./assets/ui_potion_healing.png"], ["potion_energy", "./assets/ui_potion_energy.png"], ["potion_antidote", "./assets/ui_potion_antidote.png"], ["potion_predator", "./assets/ui_potion_predator.png"], ["potion_dread", "./assets/ui_potion_dread.png"], ["potion_thickskin", "./assets/ui_potion_thickskin.png"],
     ["potion_silence", "./assets/ui_potion_silence.png"], ["potion_stamina", "./assets/ui_potion_stamina.png"], ["potion_regen", "./assets/ui_potion_regen.png"], ["potion_superantidote", "./assets/ui_potion_superantidote.png"], ["potion_immortal", "./assets/ui_potion_immortal.png"], ["potion_nightvision", "./assets/ui_potion_nightvision.png"], ["potion_invis", "./assets/ui_potion_invis.png"],
+    ["battery", "./assets/ui_battery.png"], ["terminal_wet", "./assets/ui_terminal_wet.png"], ["terminal_dry", "./assets/ui_terminal.png"],   // update 101: the Dinosaur Terminal and its batteries
   ].map(async ([id, url]) => {
     const im = await loadImage(url);
     if (!im) { icons[id] = fallbackIcon(id); return; }

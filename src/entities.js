@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=100";
-import { inFarm, inPasture } from "./farm.js?v=100";
-import { STR } from "../strings.js?v=100";
-import { icons } from "./items.js?v=100";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { inFarm, inPasture } from "./farm.js?v=101";
+import { STR } from "../strings.js?v=101";
+import { icons } from "./items.js?v=101";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=101";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,8 +16,9 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside, skullH } from "./skull_shape.js?v=100";   // update 81
-import { inSwamp, swampOn, swampEdgeDist } from "./swamp_shape.js?v=100";   // update 99: the Tethys Swamp
+import { skullInside, skullH } from "./skull_shape.js?v=101";   // update 81
+import { cityFlatten } from "./eternius_frame.js?v=101";   /* update 101: the desert's hunters keep out of the city's ground when they wander */
+import { inSwamp, swampOn, swampEdgeDist } from "./swamp_shape.js?v=101";   // update 99: the Tethys Swamp
 const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri",
   "swspino", "baryonyx", "sarco", "edmonto"]);   // update 99: the swamp's beasts keep out of every safe room too
 export class Creature {
@@ -39,7 +40,7 @@ export class Creature {
     }
     this.roarRate = this.imperator ? CFG.imperator.roarRate : 1;
     // update 81: the Majungasaurus - a T-Rex in every rule, on its own model, held to Skull Valley, with a horn
-    this.majunga = !!opts.majunga;
+    this.majunga = !!opts.majunga; this.new101 = !!opts.new101;   /* update 101: a hunter of the valley's new ground keeps to that ground */
     if (this.majunga) this.cfg = { ...CFG.trex, height: CFG.majunga.height, sightR: CFG.majunga.sightR || CFG.trex.sightR };   /* update 91 */
     this.herd = opts.herd || null; this.herdIdx = opts.idx || 0; this.home = opts.home || null;   // update 81: the dome-heads
     this.den = opts.den || null;   // update 81: the Therizinosaurus keeps to its den
@@ -352,13 +353,14 @@ export class Creature {
     }
     if (this.type === "remotus" || this.type === "altai") {
       // update 36: a leg of 15-40 m that stays on its own part of the sand
-      const des = this.ctx.world.desert, C = this.cfg;
+      const des = this.ctx.world.desert, C = this.cfg, hm = this.home101, HR = hm ? CFG.desert.hunters101.homeR : 0;
       for (let i = 0; i < 12; i++) {
         const a = rng() * Math.PI * 2, dd = 15 + rng() * 25;
-        const x = this.pos.x + Math.cos(a) * dd, z = this.pos.z + Math.sin(a) * dd;
+        let x = this.pos.x + Math.cos(a) * dd, z = this.pos.z + Math.sin(a) * dd;
+        if (hm && Math.hypot(x - hm[0], z - hm[1]) > HR) { const far = Math.hypot(this.pos.x - hm[0], this.pos.z - hm[1]) > HR, t = far ? Math.atan2(hm[1] - this.pos.z, hm[0] - this.pos.x) + (rng() - 0.5) * 0.9 : a + Math.PI; x = this.pos.x + Math.cos(t) * dd; z = this.pos.z + Math.sin(t) * dd; if (!far && Math.hypot(x - hm[0], z - hm[1]) > HR) continue; }   /* update 101: each keeps to its own home ground; one that a chase took far from it walks back, leg by leg */
         if (!des.inDesert(x, z)) continue;
         const rd = des.riverDist(x, z);
-        if (this.type === "remotus" ? (rd < 22 || rd > C.riverBand + 20) : rd < C.riverMin - 20) continue;
+        if (hm ? rd < 22 || cityFlatten(x, z) < 1 : (this.type === "remotus" ? (rd < 22 || rd > C.riverBand + 20) : rd < C.riverMin - 20)) continue;
         if (Math.hypot(x - des.tent.x, z - des.tent.z) < 24) continue;
         return [x, z];
       }
@@ -366,7 +368,7 @@ export class Creature {
     }
     // update 81: Skull Valley's beasts pick their targets on the valley floor (the dome-heads near their herd's home,
     // the Therizinosaurus inside its den)
-    if (this.majunga && this.ctx.world.skullZone) return this.ctx.world.skullZone.randomFloor(rng);
+    if (this.majunga && this.ctx.world.skullZone) return this.new101 ? this.ctx.world.skullZone.randomFloor101(rng, null, [this.pos.x, this.pos.z]) : this.ctx.world.skullZone.randomFloor(rng);
     if (this.type === "pachy" && this.home) { for (let i = 0; i < 10; i++) { const a = rng() * Math.PI * 2, dd = rng() * CFG.pachy.homeR; const x = this.home[0] + Math.cos(a) * dd, z = this.home[1] + Math.sin(a) * dd; if (skullInside(x, z)) return [x, z]; } return [this.home[0], this.home[1]]; }
     if (this.type === "theri" && this.den) { const a = rng() * Math.PI * 2, dd = 2 + rng() * (CFG.skull.denR - 5); return [this.den.x + Math.cos(a) * dd, this.den.z + Math.sin(a) * dd]; }
     if (this.type === "trex") {
@@ -1370,22 +1372,35 @@ export class Creature {
     this.atkT -= dt;
     const inValley = skullInside(p.pos.x, p.pos.z);
     if (this.state === "ram") {
+      { const run0 = Math.hypot(this.pos.x - this.chargeFrom.x, this.pos.z - this.chargeFrom.z); if (run0 < this.chargeLen * 0.7 && d > R.hitR) { const dy = normalizeYaw(Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z) - this.chargeDir), lim = (R.steer || 0) * dt; this.chargeDir += Math.max(-lim, Math.min(lim, dy)); } }   /* update 101: it bends its run toward you while it comes (it ran a ruler-straight line past you) */
       this.pos.x += Math.sin(this.chargeDir) * R.chargeSpeed * dt; this.pos.z += Math.cos(this.chargeDir) * R.chargeSpeed * dt;
       this.speed = R.chargeSpeed; this.yaw = this.chargeDir;
       if (!skullInside(this.pos.x, this.pos.z) || (w.skullZone && w.skullZone.inTent(this.pos.x, this.pos.z))) { this.pos.x -= Math.sin(this.chargeDir) * R.chargeSpeed * dt; this.pos.z -= Math.cos(this.chargeDir) * R.chargeSpeed * dt; this.state = "chase"; this.stateT = 0; return; }
       if (d < R.hitR && !playerSafe && this.atkT <= 0) {
         this.atkT = R.cd;
-        this.canStrike(p) && p.damage(R.dmg, "pachy", this.pos);
-        if (!p.dead) { const kx = p.pos.x - this.pos.x, kz = p.pos.z - this.pos.z, kd = Math.hypot(kx, kz) || 1; p.vel.x += kx / kd * R.knock; p.vel.z += kz / kd * R.knock; game.dizzyT = Math.max(game.dizzyT || 0, R.dizzy); game.ui.toast(STR.skull.pachyRam); game.ui.shake(1.5); }
+        const hit101 = this.canStrike(p); if (hit101) p.damage(R.dmg, "pachy", this.pos);
+        if (hit101 && !p.dead) { const kx = p.pos.x - this.pos.x, kz = p.pos.z - this.pos.z, kd = Math.hypot(kx, kz) || 1; p.vel.x += kx / kd * R.knock; p.vel.z += kz / kd * R.knock; game.dizzyT = Math.max(game.dizzyT || 0, R.dizzy); game.ui.toast(STR.skull.pachyRam); game.ui.shake(1.5); }
         this.state = "chase"; this.stateT = 0; return;
       }
       const run = Math.hypot(this.pos.x - this.chargeFrom.x, this.pos.z - this.chargeFrom.z);
-      if (run > this.chargeLen) { this.state = "chase"; this.stateT = 0; }
+      /* update 101: a run that a rock stopped is over. Rock is solid for a valley beast (it is put back each frame), so a dome-head
+         that charged a hillside ran on the spot against it for good - a third of a second without headway, or longer than the run
+         can take, and it gives up and hunts on. */
+      if (run < (this._ramRun || 0) + R.chargeSpeed * dt * 0.3) this._ramStall = (this._ramStall || 0) + dt; else this._ramStall = 0;
+      this._ramRun = run;
+      if (run > this.chargeLen || this._ramStall > 0.35 || this.stateT > this.chargeLen / R.chargeSpeed + 0.6) { this.state = "chase"; this.stateT = 0; this.atkT = Math.max(this.atkT, R.missCd || 0); }
       return;
     }
     if (this.state === "chase") {
       if (playerSafe || !inValley) { this.loseT += dt; } else this.loseT = d > P.loseDist ? this.loseT + dt : 0;
-      if (this.loseT > P.loseTime) { this.state = "wander"; this.target = null; this.loseT = 0; return; }
+      if (this.loseT > P.loseTime) { this.state = "wander"; this.target = null; this.loseT = 0; this.flankT = 0; return; }
+      /* update 101 (prompt 41c: "he followed me but he didn't really attack"): a dome-head that hunts you RAMS you. Near enough and
+         ready, it comes - whatever its place in the herd; and one that cannot get to its place beside you within a few seconds (a rock
+         in its way, you against a wall) stops trying and comes straight at you. It struck only from one exact spot 12 m beside you. */
+      const ready101 = this.atkT <= 0 && !playerSafe && inValley;
+      if (ready101 && d < (R.closeD || 0) && d > 1.2) { this.flankT = 0; this.startRam(game); return; }
+      this.flankT = (this.flankT || 0) + dt;
+      if (this.flankT > (R.flankMax || 1e9)) { if (ready101 && d < 24) { this.flankT = 0; this.startRam(game); return; } if (d > 3) this.moveToward(p.pos.x, p.pos.z, P.chaseSpeed, dt); return; }
       if (this.herdIdx === 0) {
         // the blocker: stands between you and where you are going, and stamps
         const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
@@ -1402,7 +1417,7 @@ export class Creature {
       const sx = p.pos.x + Math.cos(p.yaw) * side * R.flankD, sz = p.pos.z - Math.sin(p.yaw) * side * R.flankD;
       const sd = Math.hypot(sx - this.pos.x, sz - this.pos.z);
       if (sd > 3.5) this.moveToward(sx, sz, P.chaseSpeed, dt);
-      else { this.speed = 0; this.yaw += normalizeYaw(Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z) - this.yaw) * Math.min(1, dt * 6); if (this.atkT <= 0 && !playerSafe) this.startRam(game); }
+      else { this.speed = 0; this.yaw += normalizeYaw(Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z) - this.yaw) * Math.min(1, dt * 6); if (this.atkT <= 0 && !playerSafe) { this.flankT = 0; this.startRam(game); } }
       return;
     }
     if (this.state === "investigate") {
@@ -1419,7 +1434,7 @@ export class Creature {
     const p = game.player, R = CFG.pachy.ram;
     this.chargeDir = Math.atan2(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
     this.chargeFrom = { x: this.pos.x, z: this.pos.z }; this.chargeLen = Math.min(26, this.distToPlayer() + 6);
-    this.state = "ram"; this.stateT = 0;
+    this.state = "ram"; this.stateT = 0; this._ramRun = 0; this._ramStall = 0;
     game.audio.play3d("thud", this.distToPlayer(), (this.pos.x - p.pos.x) * 0.02, 40, 0.8, 1.3);
   }
   // ---- update 81: the Therizinosaurus. Keeps to its den; chases only when robbed or struck; every attack is two ----
@@ -1442,6 +1457,10 @@ export class Creature {
     if (this.state === "idle") { if (this.stateT > 4 + game.rng() * 6) { this.state = "wander"; this.target = null; this.stateT = 0; } return; }
     if (!this.target) this.target = this.pickWanderTarget();
     if (this.moveToward(this.target[0], this.target[1], T.speed, dt)) { this.target = null; this.state = "idle"; this.stateT = 0; }
+    /* update 101: a keeper that cannot get to the place it chose (the den's own rock, a dead tree, a slope in the way) stood facing it
+       for good - every den's keeper ended up a statue after a few minutes alone. Two seconds without headway and it lets the place go. */
+    else if (this.speed < 0.2) { if ((this._blockT = (this._blockT || 0) + dt) > 2) { this._blockT = 0; this.target = null; this.state = "idle"; this.stateT = 0; } }
+    else this._blockT = 0;
   }
   updateTrike(dt, game) {
     const p = game.player;

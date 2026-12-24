@@ -5,10 +5,10 @@
 // every tree, box and pickup that stood before; machinery fields start with "_" (the save skips them); the progress fields
 // (power, doorOpen, wineDay, drives, drawer, chestA, chestB) are plain data and exist from the start.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=100";
-import { STR } from "../strings.js?v=100";
-import { Inventory } from "./items.js?v=100";
-import { swampGround } from "./swamp_shape.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { STR } from "../strings.js?v=101";
+import { Inventory } from "./items.js?v=101";
+import { swampGround } from "./swamp_shape.js?v=101";
 
 const LB = () => CFG.swamp.lab;
 const WT = 0.3;            // the rooms' outer walls
@@ -545,9 +545,11 @@ export class SwampLab {
     this._panel(B.screen, X1 - 0.052, F + 1.99, dz, [-1, 0, 0], 1.5, 0.47, this._uvR(0, 0, 512, 160, 512, 256));
     A.computer = { x: X1 - dk.sx - 0.3, z: dz + 0.35, y: F + 1.0 };
     A.drawer = { x: X1 - dk.sx - 0.3, z: dz - dk.sz * 0.38, y: F + 0.55 };
+    this._desk = { x: dx, z: dz, sx: dk.sx, sz: dk.sz, h: dk.h };   /* update 101: the office table (the day's battery lies on it) */
     // the broken tank, its glass across the floor and a wet patch where it drained
     const tk = this._foot("lab_tank", 0, [1.53, 2.0, 1.9]), kx = L.x0 + 14.5, kz = zc + 6.2;
     this._model("lab_tank", 0, kx, kz, [tk.sx, tk.h, tk.sz]);
+    this._tank = { x: kx, z: kz, sx: tk.sx, sz: tk.sz };   /* update 101: the broken tank (the soaked terminal lies in its puddle) */
     const r = this._sw.dice(0x1ab9c7);
     this._moss(B.iMoss, kx - 0.4, F + 0.009, kz - 1.0, [0, 1, 0], 2.8, 1.6, 0.35);
     for (let k = 0; k < 16; k++) {

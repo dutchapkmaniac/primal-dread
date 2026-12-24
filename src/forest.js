@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=100";
-import { STR } from "../strings.js?v=100";
-import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { STR } from "../strings.js?v=101";
+import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=101";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { Creature, ItemDrop } from "./entities.js?v=100";
-import { hiddenLakeR } from "./hidden.js?v=100";
-import { riverProfileY } from "./desert.js?v=100";   // update 80   // update 79: the hidden lake is a bowl in the hills
-import { iconUrl } from "./items.js?v=100";
-import { inSwamp } from "./swamp_shape.js?v=100";   // update 99
+import { Creature, ItemDrop } from "./entities.js?v=101";
+import { hiddenLakeR } from "./hidden.js?v=101";
+import { riverProfileY } from "./desert.js?v=101";   // update 80   // update 79: the hidden lake is a bowl in the hills
+import { iconUrl } from "./items.js?v=101";
+import { inSwamp } from "./swamp_shape.js?v=101";   // update 99
 
 // ============================================================================
 // update 69 (prompt37, update 1): the forest dressed up. Mild hills (makeHills, used by World.groundHeight and the forest
@@ -269,8 +269,9 @@ export class Forest {
       this.witchTradedDay = g.dayNum; g.ui.renderHotbar(g.player.inv); g.audio.sPickup(); g.ui.toast(S.witchThanks.replace("%n", CFG.witchHut.vials)); g.ui.closeScreen(); g.resume();
     });
   }
-  openBook() {
-    const g = this.g, S = STR.forest, P = STR.potions;
+  /* update 101: the book's two pages - shown here in the hut, and in the menu once you have read it */
+  bookPages() {
+    const P = STR.potions;
     const icon = (id, px) => { const u = iconUrl(id); return u ? `<img src="${u}" alt="" style="width:${px}px;height:${px}px;vertical-align:middle">` : `<span style="display:inline-block;width:${px}px;height:${px}px"></span>`; };
     const nm = (id) => STR.items[id] ? STR.items[id].name : id;
     const row = (pt) => `<div style="display:flex;gap:7px;align-items:flex-start;padding:4px 0;border-bottom:1px solid rgba(60,40,20,.18)">
@@ -281,13 +282,18 @@ export class Forest {
       </div>`;
     const half = Math.ceil(CFG.potions.length / 2), left = CFG.potions.slice(0, half).map(row).join(""), right = CFG.potions.slice(half).map(row).join("");
     const page = (inner, side) => `<div style="flex:1 1 0;min-width:0;background:linear-gradient(${side === "l" ? "90deg" : "270deg"},#e9d9b4,#f4e8c8 18%,#f6ecd0);padding:14px 16px 12px;color:#2a1a0c;${side === "l" ? "border-radius:8px 2px 2px 8px;box-shadow:inset -14px 0 18px -14px rgba(60,40,10,.45)" : "border-radius:2px 8px 8px 2px;box-shadow:inset 14px 0 18px -14px rgba(60,40,10,.45)"}">${inner}</div>`;
+    return `<div style="display:flex;gap:0;background:#3a2a16;padding:8px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)">${page(left, "l")}<div style="flex:0 0 6px;background:linear-gradient(90deg,#2a1a0c,#5a4020,#2a1a0c)"></div>${page(right, "r")}</div>`;
+  }
+  openBook() {
+    const g = this.g, S = STR.forest;
     g.menuOpen = true;
     const s = g.ui.screen(`<div style="width:min(96vw,1040px)">
       <h1 style="font-size:22px;margin:0 0 2px;color:#f0e6cc">${S.bookTitle}</h1>
       <div style="font-size:12px;opacity:.85;margin-bottom:6px;color:#f0e6cc">${S.bookIntro}</div>
-      <div style="display:flex;gap:0;background:#3a2a16;padding:8px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)">${page(left, "l")}<div style="flex:0 0 6px;background:linear-gradient(90deg,#2a1a0c,#5a4020,#2a1a0c)"></div>${page(right, "r")}</div>
+      ${this.bookPages()}
       <button id="pnlClose" style="margin-top:8px">${STR.close}</button></div>`);
-    s.querySelector("#pnlClose").addEventListener("click", () => { g.ui.closeScreen(); g.resume(); });
+    /* update 101: once read, the book is also in the menu (the Potions tab) */
+    s.querySelector("#pnlClose").addEventListener("click", () => { g.ui.closeScreen(); g.resume(); if (g.fixed) g.fixed.unlock("potions"); });
   }
 
   // ---------------- prompts ----------------

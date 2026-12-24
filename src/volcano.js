@@ -5,9 +5,9 @@
 // turns it into the silver dagger (holy water) or the EVIL DAGGER (unholy water) that makes every werewolf a friend to talk
 // to and feed.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=100";
-import { ItemDrop } from "./entities.js?v=100";
-import { STR } from "../strings.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { ItemDrop } from "./entities.js?v=101";
+import { STR } from "../strings.js?v=101";
 
 const V = () => CFG.volcano;
 
@@ -179,7 +179,10 @@ export class Volcano {
       if (pick) consider(o.x, o.z, o.y + 0.6, S.mineOre, () => this.mineStart(o, pick));
       else consider(o.x, o.z, o.y + 0.6, S.needPick, () => { g.ui.toast(S.needPick); g.audio.sDeny(); });
     }
-    if (w.furnace && Math.hypot(w.furnace.x - p.pos.x, w.furnace.z - p.pos.z) < 3) consider(w.furnace.x, w.furnace.z, w.furnace.y + 0.6, `${g.jabbDone ? S.smeltPrompt : S.furnaceColdPrompt} [${STR.interact}]`, () => this.smelt());
+    if (w.furnace && Math.hypot(w.furnace.x - p.pos.x, w.furnace.z - p.pos.z) < 3) {
+      if (g.fixed && g.fixed.wetInHand()) consider(w.furnace.x, w.furnace.z, w.furnace.y + 0.6, g.fixed.fireLabel(""), () => g.fixed.dry(w.furnace, !g.jabbDone));   /* update 101: the soaked terminal dries at the lit furnace */
+      else consider(w.furnace.x, w.furnace.z, w.furnace.y + 0.6, `${g.jabbDone ? S.smeltPrompt : S.furnaceColdPrompt} [${STR.interact}]`, () => this.smelt());
+    }
     if (this.evilHeld()) for (const wolf of g.wolves) {
       if (wolf.dead || Math.hypot(wolf.pos.x - p.pos.x, wolf.pos.z - p.pos.z) > 3.4) continue;
       consider(wolf.pos.x, wolf.pos.z, wolf.pos.y, `${S.wolfTalk} [${STR.interact}]`, () => this.talkWolf(wolf));

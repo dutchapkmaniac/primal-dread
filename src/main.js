@@ -1,31 +1,32 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=100";
-import { SaveSystem } from "./save.js?v=100";
-import { STR } from "../strings.js?v=100";
+import { CFG, ASSET_V } from "./config.js?v=101";
+import { SaveSystem } from "./save.js?v=101";
+import { STR } from "../strings.js?v=101";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=100";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=100";
-import { Forest } from "./forest.js?v=100";   // update 69
-import { Potions } from "./potions.js?v=100";   // update 73
-import { Volcano } from "./volcano.js?v=100";   // update 74
-import { HiddenForest } from "./hidden.js?v=100";
-import { SkullValley } from "./skull.js?v=100";   // update 81
-import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=100";   // update 99: the Tethys Swamp
-import { Swamp } from "./swamp.js?v=100";   // update 99
-import { BoneTunnel } from "./bonetunnel.js?v=100";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=100";
-import { AudioMan } from "./audio.js?v=100";
-import { UI } from "./ui.js?v=100";
-import { World } from "./world.js?v=100";
-import { Player } from "./player.js?v=100";
-import { Creature, ItemDrop } from "./entities.js?v=100";
-import { GameMap } from "./map.js?v=100";
-import { FarmGame } from "./farmgame.js?v=100";
-import { ElisiaSystem } from "./elisia.js?v=100";   // update 35
-import { DesertSystem } from "./desert.js?v=100";
-import { PortalSystem } from "./portals.js?v=100";
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=100";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=101";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=101";
+import { Forest } from "./forest.js?v=101";   // update 69
+import { Potions } from "./potions.js?v=101";   // update 73
+import { Volcano } from "./volcano.js?v=101";   // update 74
+import { HiddenForest } from "./hidden.js?v=101";
+import { SkullValley } from "./skull.js?v=101";   // update 81
+import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=101";   // update 99: the Tethys Swamp
+import { Swamp } from "./swamp.js?v=101";   // update 99
+import { BoneTunnel } from "./bonetunnel.js?v=101";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=101";
+import { AudioMan } from "./audio.js?v=101";
+import { UI } from "./ui.js?v=101";
+import { World } from "./world.js?v=101";
+import { Player } from "./player.js?v=101";
+import { Creature, ItemDrop } from "./entities.js?v=101";
+import { GameMap } from "./map.js?v=101";
+import { FarmGame } from "./farmgame.js?v=101";
+import { ElisiaSystem } from "./elisia.js?v=101";   // update 35
+import { DesertSystem } from "./desert.js?v=101";
+import { PortalSystem } from "./portals.js?v=101";
+import { FixedItems } from "./fixed.js?v=101";   // update 101: the books and the terminal
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=101";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -67,6 +68,7 @@ const VERB_MAP = [
   [STR.fillBottle, STR.mobFill], [STR.talkToIdris, STR.mobTalk],   // update 36
   [STR.cratePrompt, STR.mobOpen], [STR.dirkChestTitle, STR.mobOpen], [STR.ducoGive, STR.mobGive],
   [STR.farmSitDown, STR.mobSit],
+  [STR.fixed.takeLead, STR.mobTake], [STR.fixed.dryPrompt, STR.mobDry],   // update 101
 ];
 // update 98: which skill each learning scroll teaches (used by the hint, the reading and the Book of Scrolls)
 const SCROLL_SKILL = { scroll_spear: "spear", scroll_arrows: "arrows", scroll_silver_arrows: "silver_arrows",
@@ -403,6 +405,7 @@ class Game {
     this.world.city = this.city;            // update 39: the city's floors, walls and mountain join the world's ground
     this.portals.build();                   // update 37: the portals stand once the ground exists
     this.swamp = new Swamp(this); this.swamp.build();   /* update 99: the Tethys Swamp - after everything that is placed on the old ground, before the renderer compiles */
+    this.fixed = new FixedItems(this, { scrolls: Object.entries(SCROLL_SKILL) }); this.fixed.build();   /* update 101: the books and the terminal - what lies in the world is made here, before the renderer compiles */
     this.world.fogMult = presetFx.fog;      // preset draw distance, from boot
     this.world.updateEnv(0);
     this.world.setFoliage(presetFx.grass);  // preset foliage density
@@ -477,16 +480,18 @@ class Game {
         this.creatures.push(new Creature(kind, this.assets.glb[kind], x, z, ctx));
       }
     }
-    /* update 98: half as many again of each, each set where the desert is emptiest of hunters (its own seed - the game's
-       random sequence, and so everything placed after this, stays as it was) */
-    for (const kind of ["remotus", "altai"]) {
-      const taken = this.creatures.filter((c) => c.type === "remotus" || c.type === "altai").map((c) => [c.pos.x, c.pos.z]);
-      const keep = ctx.rng; ctx.rng = mulberry32(((CFG[kind].extraSeed || 1) ^ 0x5a98) >>> 0);   /* a creature rolls dice when it is made: these use their own, so the farm's animals after them stand where they stood */
-      for (const [x, z] of this.world.desert.spreadSpawns(kind, CFG[kind].extra || 0, mulberry32(CFG[kind].extraSeed || 1), taken)) {
-        this.creatures.push(new Creature(kind, this.assets.glb[kind], x, z, ctx));
+    /* update 101 (prompt 41c): 22 hunters where there were 18 (a fifth more), eleven of each kind, and every one of them with a
+       home ground: 22 homes spread evenly over the WHOLE desert as it now is (desert.homes101, its own dice), the eleven nearest
+       the river for the Remotus. The first twelve are still MADE as they always were, above, with the game's own dice (so
+       every animal made after them stands where it stood) and are then set down at their homes; the ten others are made here
+       with dice of their own. */
+    { const des = this.world.desert, H = CFG.desert.hunters101, homes = des.homes101(H.n, H.seed).map((h) => [h, des.riverDist(h[0], h[1])]).sort((a, b) => a[1] - b[1]).map((q) => q[0]);
+      const half = Math.ceil(homes.length / 2), keep = ctx.rng; ctx.rng = mulberry32((H.seed ^ 0x5a98) >>> 0);
+      for (const [kind, list] of [["remotus", homes.slice(0, half)], ["altai", homes.slice(half)]]) {
+        const have = this.creatures.filter((c) => c.type === kind);
+        list.forEach((h, i) => { let c = have[i]; if (!c) { c = new Creature(kind, this.assets.glb[kind], h[0], h[1], ctx); this.creatures.push(c); } else { c.spawn = { x: h[0], z: h[1] }; c.pos.x = h[0]; c.pos.z = h[1]; c.group.position.set(h[0], this.world.groundHeight(h[0], h[1], 999), h[1]); c.target = null; } c.home101 = h; });
       }
-      ctx.rng = keep;
-    }
+      ctx.rng = keep; }
     const [hx, hz] = CFG.world.hutPos;
     for (let i = 0; i < CFG.chicken.count; i++) {
       const P = CFG.pen;
@@ -665,6 +670,7 @@ class Game {
     this.ui.hintFor = (slot) => {
       if (!slot) return null;
       const name = STR.items[slot.id]?.name || slot.id;
+      if (slot.id === "terminal_wet" || slot.id === "terminal_dry" || slot.id === "battery") return `${name}: ${this.fixed.hint(slot.id, useKey)}`;   // update 101
       if (slot.id === "knife" || slot.id === "silver_dagger" || slot.id === "silver_dagger_plain" || slot.id === "evil_dagger" || slot.id === "trex_dagger" || slot.id === "imp_dagger" || slot.id === "machete" || slot.id === "axe") return `${useKey} ${STR.hintAttack} — ${name}`;
       if (slot.id === "spear") return `${useKey} ${STR.hintSpear}`;
       if (slot.id === "water_bottle") return `${name}: ${this.desert.bottleHint()}`;   // update 36
@@ -730,6 +736,8 @@ class Game {
     if (this.swamp) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x5a9917) >>> 0); this.swamp.spawn(ctx); ctx.rng = keep; }
     /* update 96: the save - the fresh world is read ONCE here, before anything is played */
     if (this.skull && this.skull.applyEdge98) this.skull.applyEdge98();   /* update 98: Skull Valley's edge: separate mountains, on to the map's edge (after every placement, before the save reads the world) */
+    /* update 101: the animals of the valley's new ground, made with dice of their own, after every other one */
+    if (this.skull && this.skull.spawn101) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x65a101) >>> 0); this.skull.spawn101((type, glb, x, z, o) => { const c = new Creature(type, glb, x, z, ctx, o); this.creatures.push(c); return c; }, ctx.rng); ctx.rng = keep; }
     if (this.swamp) this.swamp.applyEdge99();   /* update 99: the swamp's ground goes in; what lay on the old ground is set onto it (in height only) */
     this.save = new SaveSystem(this); this.save.index();
     this.ui.saveApi = {
@@ -737,6 +745,7 @@ class Game {
       importFile: async (f) => { const was = this.save.ready; this.save.ready = false; const ok = await SaveSystem.importFile(f); if (!ok) this.save.ready = was; return ok; },
       erase: () => SaveSystem.erase(), reload: () => { this.save.ready = false; location.reload(); }, can: () => this.save.canSave(),
     };
+    this.ui.fixedApi = { open: (back) => this.fixed.open(back), fresh: () => this.fixed.fresh, any: () => this.fixed.own.size > 0 };   // update 101: the dinosaur-head button of the pause menu
     addEventListener("pagehide", () => this.save.now());
     document.addEventListener("visibilitychange", () => { if (document.hidden) this.save.now(); });
     // menu → play
@@ -859,8 +868,55 @@ class Game {
       if (hf) { if (hf.active) hf.spawnPickups(); hf.pending = null; hf.k = -1; hf.updateLook(hf.active ? 1 : 0, true); }
     } catch (e) { /* the rest of the save stands */ }
     try { if (this.swamp) this.swamp.afterLoad(); } catch (e) { /* update 99: the lab's power and light, laid on again */ }
+    try { if (this.fixed) this.fixed.afterLoad(); } catch (e) { /* update 101: the books and the terminal, shown or gone as the save says */ }
     this.ui.renderHotbar(p.inv);
     return n > 0;
+  }
+  /* update 101: Eternius moved (-515, +515). A save made before that holds places in the world as they were: you yourself, your
+     bed, your sack, where you last stood in the open, and every thing of the city the save had changed (a chest of the vault,
+     a stall, a bed of the inn - a list's entry is named by where it stands). Whatever of that lay on the city's old ground is
+     moved the same step, so a game saved inside the city wakes up inside the city. Done once, on the save as it is read. */
+  migrateSave(save) {
+    const E = CFG.eternius; if (!save || save._m101 || E.cx0 === undefined || !(+save.v < 101)) return 0;
+    const sx = E.cx - E.cx0, sz = E.cz - E.cz0; let n = 0;
+    const inOld = (x, z) => typeof x === "number" && typeof z === "number" && this.cityZone101(x, z, E.cx0, E.cz0);
+    const r1 = (v) => Math.round(v * 10) / 10;
+    /* every pair of numbers that is a place on the old ground: fields named ..x and ..z side by side, and bare [x, z] / [x, y, z] */
+    const pairs = (o) => { for (const k of Object.keys(o)) { const c = k.charAt(k.length - 1); if (c !== "x" && c !== "X") continue; const kz = k.slice(0, -1) + (c === "x" ? "z" : "Z"); if (inOld(o[k], o[kz])) { o[k] += sx; o[kz] += sz; n++; } } };
+    const walk = (v) => {
+      if (!v || typeof v !== "object") return;
+      if (Array.isArray(v)) { if ((v.length === 2 || v.length === 3) && v.every((q) => typeof q === "number") && inOld(v[0], v[v.length - 1])) { v[0] += sx; v[v.length - 1] += sz; n++; return; } for (const q of v) walk(q); return; }
+      pairs(v); for (const k in v) walk(v[k]);
+    };
+    for (const path in save.d || {}) {
+      const d = save.d[path];
+      pairs(d);
+      for (const key of Object.keys(d)) {
+        const e = d[key];
+        if (e && typeof e === "object") {
+          if (Array.isArray(e.$v) && e.$v.length === 3 && inOld(e.$v[0], e.$v[2])) { e.$v[0] += sx; e.$v[2] += sz; n++; }
+          else if ("$b" in e) walk(e.$b);
+        }
+        const m = /^@(-?[\d.]+),(-?[\d.]+)(#\d+)?$/.exec(key);
+        if (m && inOld(+m[1], +m[2])) { const nk = "@" + r1(+m[1] + sx) + "," + r1(+m[2] + sz) + (m[3] || ""); if (!(nk in d)) { d[nk] = e; delete d[key]; n++; } }
+      }
+    }
+    walk(save.x);
+    save._m101 = 1; return n;
+  }
+  cityZone101(x, z, cx, cz) { const E = CFG.eternius; return Math.hypot(x - cx, z - cz) < E.mountainR + 66 || Math.hypot(x - (cx + E.flatA * E.ux), z - (cz + E.flatA * E.uz)) < E.flatR + 50; }
+  /* a scene object of the city that the old save had moved (a body that walked, a gate): the save wrote only the parts that had
+     changed, in the world's measure. An object that stands on the city's new ground, in the world's own measure (not inside the
+     city's group, whose measure moved with it), gets the step added to what the save wrote. */
+  migrateO3D(cur, a) {
+    const E = CFG.eternius; if (!cur || !cur.isObject3D || !Array.isArray(a) || E.cx0 === undefined) return false;
+    const P = cur.position; if (!this.cityZone101(P.x, P.z, E.cx, E.cz)) return false;
+    if (cur.parent && !cur.parent.isScene) { cur.parent.updateWorldMatrix(true, false); const m = cur.parent.matrixWorld.elements, I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; for (let i = 0; i < 16; i++) if (Math.abs(m[i] - I[i]) > 1e-6) return false; }
+    const ok = (v, c) => v === null || v === undefined || Math.abs(v - c) < 520;
+    if (!ok(a[1], E.cx0) || !ok(a[3], E.cz0)) return false;
+    if (typeof a[1] === "number") a[1] += E.cx - E.cx0;
+    if (typeof a[3] === "number") a[3] += E.cz - E.cz0;
+    return true;
   }
   saveExtras() {
     const x = {}, b = this.deathBag;
@@ -1285,6 +1341,7 @@ class Game {
     if (this.skull) this.skull.update(dt);   // update 81
     if (this.bone) this.bone.update(dt);   // update 82
     if (this.swamp) this.swamp.update(dt);   // update 99
+    if (this.fixed) this.fixed.update(dt);   // update 101
     // update 82: the grey cloak - carried at night, the hunters barely see you and only loud noise close by gives you away
     { const k = this.world.nightK || 0, p = this.player; this.cloakNight = k > 0.2 && p.inv.has("grey_cloak"); if (this.cloakNight) { p.sightMult *= CFG.greyCloak.sightMult; p.noiseMult *= CFG.greyCloak.noiseMult; } }
     /* update 95: ONE countdown (skull.js counted it too, so it could pass zero unseen and "DIZZY 1s" stayed on screen), at the speed it always ran; and the label is taken down whenever the dizziness is over, however it ended */
@@ -2548,7 +2605,7 @@ class Game {
     }
     // update 98: the Book of Scrolls in the temple cellar
     const SB = this.world.scrollBook;
-    if (SB) consider(SB.x, SB.z, SB.y, `${STR.scrollBook.prompt} [${STR.interact}]`, () => this.openScrollBook());
+    if (SB && !this.fixed.own.has("scrolls")) consider(SB.x, SB.z, SB.y, `${STR.fixed.take.scrolls} [${STR.interact}]`, () => this.fixed.unlock("scrolls"));   // update 101: the book goes with you; it is read from the pause menu
     for (const c of this.world.chests) {
       if (c.opened) continue;
       consider(c.x, c.z, c.y || 0, `${STR.openChest} [${STR.interact}]`, () => this.openChest(c));
@@ -2558,11 +2615,11 @@ class Game {
     }
     if (this.world.stove) {
       const s = this.world.stove;
-      consider(s.x, s.z, s.y, `${STR.cookPrompt} [${STR.interact}]`, () => this.tryCook(this.world.stove, false));
+      consider(s.x, s.z, s.y, this.fixed.fireLabel(STR.cookPrompt), () => this.tryCook(this.world.stove, false));
     }
     if (this.world.campfire) {
       const c = this.world.campfire;
-      consider(c.x, c.z, c.y, `${STR.cookFirePrompt} [${STR.interact}]`, () => this.tryCook(this.world.campfire, true));
+      consider(c.x, c.z, c.y, this.fixed.fireLabel(STR.cookFirePrompt), () => this.tryCook(this.world.campfire, true));
     }
     if (this.world.storageChest) {
       const s = this.world.storageChest;
@@ -2595,7 +2652,7 @@ class Game {
     }
     if (this.world.containerFire) {
       const c = this.world.containerFire;
-      consider(c.x, c.z, c.y, `${STR.cookFirePrompt} [${STR.interact}]`, () => this.tryCook(this.world.containerFire, true));
+      consider(c.x, c.z, c.y, this.fixed.fireLabel(STR.cookFirePrompt), () => this.tryCook(this.world.containerFire, true));
     }
     if (this.world.hutChest) {
       const h = this.world.hutChest;
@@ -2634,12 +2691,12 @@ class Game {
     // EVERY fire cooks: the big camp fire pit...
     if (this.world.campFire) {
       const c = this.world.campFire;
-      consider(c.x, c.z, c.y, `${STR.cookFirePrompt} [${STR.interact}]`, () => this.tryCook(this.world.campFire, true));
+      consider(c.x, c.z, c.y, this.fixed.fireLabel(STR.cookFirePrompt), () => this.tryCook(this.world.campFire, true));
     }
     // ...and every campfire you light yourself
     for (const f of this.world.tempFires || []) {
       const fx = f.g.position.x, fz = f.g.position.z;
-      consider(fx, fz, f.g.position.y, `${STR.cookFirePrompt} [${STR.interact}]`, () =>
+      consider(fx, fz, f.g.position.y, this.fixed.fireLabel(STR.cookFirePrompt), () =>
         this.tryCook({ x: fx, z: fz, y: f.g.position.y, temp: f }, true));
     }
     // the camp cool box: one cold bottle a day, same deal as the bar fridge
@@ -2690,7 +2747,7 @@ class Game {
     }
     if (this.world.jabbStove) {
       const s2 = this.world.jabbStove;
-      consider(s2.x, s2.z, s2.y + 0.5, `${STR.cookPrompt} [${STR.interact}]`, () => this.tryCook(this.world.jabbStove, false));
+      consider(s2.x, s2.z, s2.y + 0.5, this.fixed.fireLabel(STR.cookPrompt), () => this.tryCook(this.world.jabbStove, false));
     }
     // Jabb's spare hammer — daily, like the knives
     if (this.world.hammerSpot && this.world.hammerMesh && this.world.hammerMesh.visible) {
@@ -2855,11 +2912,12 @@ class Game {
     if (this.volcano) this.volcano.interact(consider, p);   // update 74: ember leaf, the ores, the furnace, the wolves
     if (this.hidden) this.hidden.interact(consider, p);   // update 75: the Monial, the night's pickings, the beds
     if (this.swamp) this.swamp.interact(consider, p);   // update 99
+    if (this.fixed) this.fixed.interact(consider, p);   // update 101: the books, the terminal, the day's battery
     if (this.skull) this.skull.interact(consider, p);   // update 81: Hendrik, the dens, the stones, the mounds, the climb
     if (this.bone) this.bone.interact(consider, p);   // update 82: the prisoners, the amber, the great chest
     this._lastBest = best;   // update 98: pickSwing reads it
     if (this._probe) return;
-    this.ui.prompt(this.cooking ? STR.cooking : best ? best.label : this.compassLine());
+    this.ui.prompt(this.cooking ? (this.cooking.label || STR.cooking) : best ? best.label : this.compassLine());   // update 101: drying the terminal has its own word
     // touch devices mirror the prompt as a circular ONE-word button
     // (OPEN / SLEEP / COOK / TALK...) — visible only while in reach
     this.ui.actionBtn(this.cooking || !best ? null : verbFor(best.label));
@@ -2928,6 +2986,7 @@ class Game {
     for (const [sid, chance] of Object.entries(CFG.scrollChest)) {
       if (!this.scrollFound[sid] && this.lootRng() < chance) gained.push([sid, 1, STR.scrollFound, true]);
     }
+    if (this.fixed) this.fixed.chestLoot(gained, c);   // update 101: a battery now and then (its own dice, never the loot's)
     if (c.treasure) {
       // the bar's TREASURE chest: three rolls, no snakes, no mercy needed
       for (let i = 0; i < 3; i++) {
@@ -2986,6 +3045,7 @@ class Game {
   }
 
   tryCook(src, fireOnly) {
+    if (this.fixed && this.fixed.wetInHand()) { this.fixed.dry(src); return; }   // update 101: the soaked terminal in your hand - the fire dries it
     const cookable = (s) => {
       if (!s || !CFG.cookMap[s.id]) return false;
       if (fireOnly && !CFG.campfireCooks.includes(s.id)) return false;
@@ -3029,9 +3089,10 @@ class Game {
     this.cooking.t -= dt;
     if (this.world.stoveBurner) this.world.stoveBurner.material.emissiveIntensity = 1.5 + Math.sin(this.time * 20) * 0.5;
     if (this.cooking.t <= 0) {
-      const { raw } = this.cooking;
+      const { raw, dry } = this.cooking;
       this.cooking = null;
       if (this.world.stoveBurner) this.world.stoveBurner.material.emissiveIntensity = 0.6;
+      if (dry) { this.fixed.dried(); return; }   // update 101: the terminal, dry
       if (this.player.inv.removeOne(raw)) {
         const ex = CFG.cookExtra && CFG.cookExtra[raw];
         if (ex && ex.needs) this.player.inv.removeOne(ex.needs);   // update 29: the lemon goes into the milk

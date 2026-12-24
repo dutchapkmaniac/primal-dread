@@ -3,7 +3,7 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=100";
+export const ASSET_V = "?v=101";
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -522,6 +522,7 @@ export const CFG = {
   // ---- update 36: THE DESERT (south-west), its river, and everything in it ----
   desert: {
     bounds: { x1: 400, z0: 150 },          // the sand heightfield's box: west edge..x1, z0..south edge (update 38: ×1.1)
+    hunters101: { seed: 101822, n: 22, homeR: 120 },   /* update 101: 22 hunters (18 + 20%), each with a home ground; the homes are spread evenly over the whole desert */
     edgePad: 330, padX1: 700, eastDunesZ: 1502, oldSquare: 763,          // update 38: the sand runs 260 m past the edge into the mist (no 'ocean'); the desert's u36 extent for the chest split
     // the river, traced from the user's sketch and scaled to the bigger map: it enters at the
     // west edge (z ~ +355) and leaves at the south edge (x ~ -45); the desert is its south-west bank
@@ -754,7 +755,8 @@ export const CFG = {
 
   // ---- update 39: ETERNIUS CITY — the Eternials' golden city in the desert's south-west corner (see eternius.js) ----
   eternius: {
-    cx: -885, cz: 885,                                   // the mountain's heart
+    cx: -1400, cz: 1400,                                 // the mountain's heart (update 101: the whole city stands 728 m deeper in the desert - it stood at -885, 885)
+    cx0: -885, cz0: 885,                                 /* where it stood: the desert's seeded scatter still tests THAT spot, so no cactus, chest or aloe anywhere moves */
     ux: 0.70710678, uz: -0.70710678, vx: -0.70710678, vz: -0.70710678, grpYaw: 2.35619449,   // a: toward the north-east, b: toward the north-west
     mountainR: 205, cliffW: 4, cliffH: 34, peakR: 40, peakH: 150,   // update 40: cliffW 4 — still far too steep to climb (8.5 m per metre)
     wallR: 118, terraceR: 92, cavernH: 46, wallTop: 22, shaftR: 14,
@@ -952,7 +954,16 @@ export const CFG = {
     // the way to the eye-socket shelter, as fractions of the skull's box (x across, y up, z along its length): the mouth,
     // up through the bone, to the eye. The last three stretches are the narrow ones no hunter fits through.
     eye: { path: [[0, 0.03, 0.46], [0, 0.07, 0.28], [-0.03, 0.17, 0.08], [-0.08, 0.3, -0.04], [-0.12, 0.4, 0.0], [-0.15, 0.45, 0.1], [-0.15, 0.46, 0.2], [-0.15, 0.465, 0.31]], hw: 3.2, narrowHw: 1.4, platR: 2.6 }   /* update 90: the socket itself is the shelter - the scan's own recess floor, a small door at its back, nothing built that shows from outside */   /* update 87: in through the mouth, a dungeon climb inside the rock, the room BEHIND the opened left eye socket (fx -0.15, fy 0.47, fz 0.2) */   /* update 86: through the mouth of the skull rock, up to its LEFT eye socket (measured on the scan: fx -0.15, fy 0.52, socket floor fz 0.22) */,   // no stretch steeper than ~25 degrees: you can walk it
-    ribcage: { x: 560, z: 1080, yaw: 0.9 }, spine: { x: 1120, z: 740, yaw: 0.4 }, skeleton: { x: 800, z: 1230, yaw: 2.4 }, boneFlats: [[800, 1230, 27, 18]],   /* update 98: the giant skeleton lay on a hilltop, ends in the air - the ground under it is levelled */
+    ribcage: { x: 560, z: 1080, yaw: 0.9 }, spine: { x: 1120, z: 740, yaw: 0.4 }, skeleton: { x: 800, z: 1230, yaw: 2.4 }, boneFlats: [[800, 1230, 27, 18]],
+    /* update 101 (prompt 41c): the ground the valley gained is filled as the old ground is - hills, bones, boulders, chests, stones to mine,
+       mounds to dig, dens with their keepers, herds, hunters - from its OWN dice (seed), at the old ground's density (per: old count per m2
+       of old ground, counted in skull.js). dens/herds/zones/veins are written here; the rest is scattered. */
+    boneFlats101: [[1120, 740, 25, 16]],
+    fill101: { seed: 101331, hillSeed: 101057, hills: 62,
+      dens: [{ x: 1590, z: 470, yaw: 1.9 }, { x: 1490, z: 1320, yaw: -0.9 }, { x: 1240, z: 1620, yaw: 0.4 }, { x: 470, z: 1640, yaw: 2.4 }],
+      herds: [[1520, 262], [1600, 1130], [1690, 1500], [650, 1450], [1150, 1470]],
+      zones: [{ x: 1570, z: 820, r: 195, n: 6 }, { x: 930, z: 1580, r: 165, n: 4 }],
+      veins: [[1520, 760], [1640, 880], [1560, 930], [850, 1540], [1010, 1630]] },   /* update 98: the giant skeleton lay on a hilltop, ends in the air - the ground under it is levelled */
     camp: { x: 300, z: 1110, yaw: 2.2, r: 9 },
     dens: [{ x: 960, z: 1250, yaw: 2.6 }, { x: 1200, z: 480, yaw: -2.2 }, { x: 640, z: 860, yaw: 0.8 }], denScale: 0.3, denR: 14, denSafeR: 12,
     chestCount: 14, digCount: 14, stoneCount: 20, majungaCount: 8,
@@ -1001,7 +1012,7 @@ export const CFG = {
   majunga: { height: 5.4, sightR: 30 },   /* update 91: open ground - it SEES you at 30 m (the forest T-Rex's 13 m read as a glitch out here) */
   pachy: {
     height: 2.6, speed: 2.2, chaseSpeed: 7.5, hp: 150, sightR: 24, loseDist: 45, loseTime: 4, homeR: 26,
-    ram: { dmg: 25, knock: 9, dizzy: 3, cd: 3.5, chargeSpeed: 9, hitR: 2.6, flankD: 12 },
+    ram: { dmg: 25, knock: 9, dizzy: 3, cd: 3.5, chargeSpeed: 9, hitR: 2.6, flankD: 12, /* update 101: it really attacks */ closeD: 9, flankMax: 3.5, steer: 0.75, missCd: 1.3 },
     blockStand: 5.5, blockR: 18,
     weapons: ["et_dagger", "et_sword", "et_spear", "silver_dagger", "bone_spear", "amber_spear", "amber_spear_ench"],   // update 82: the bone spear bites too
     drops: [["raw_pachy", 2]], skullChance: 1 / 256, respawn: 420, fleeR: 0, fleeSpeed: 0,
@@ -1040,11 +1051,22 @@ export const CFG = {
   // update 100 (prompt 41b): the Quetzalcoatlus (swamp_quetz.js). chance: how often it is the small one. minIn/rollEvery/rollP: after
   // minIn seconds on dry swamp ground, every rollEvery seconds a rollP chance that the mist closes in (once a game day at most).
   // grace: the seconds after it appears before what you do counts. Speeds in m/s (you walk 4.0, run 7.0).
+  // update 101: the fixed items (four books, the Dinosaur Terminal) - see fixed.js
+  fixed: {
+    batteryChest: 1 / 16,            // a chest holds a battery this often, until the terminal runs
+    cells: 3, dryTime: 4,            // batteries the terminal takes; seconds at a fire to dry it
+    desk: { dx: -0.3, dz: 0.41, top: 0.765 },   // the day's battery on the lab's office table: offset from the table's middle, height over the lab floor
+    scan: { r: 45, rAir: 95, cos: 0.85, hold: 1, every: 0.3, mist: 0.7 },   // the terminal records what stays in the middle of your view for a second: reach on the ground and in the air, the cone, the time, how deep into the mist (0 = where it starts, 1 = where it is solid), how often it looks
+  },
   quetz: {
-    chance: 0.66, minIn: 45, rollEvery: 5, rollP: 0.045, mistTime: 4, mistFar: 38, mistFade: 8, grace: 2,
-    l: { height: 3, appear: [16, 21], stillTime: 3, walk: 1.2, attack: 5.4, gait: 1.1, biteRange: 2.5, biteCd: 1.5, biteDmg: 45, sniffR: 3.2, sniffTime: 4.5,
+    chance: 0.66, minIn: 45, rollEvery: 5, rollP: 0.045, mistFar: 38, grace: 1,
+    /* update 101: the mist is a bank of its own, not the whole swamp's: so many planes of the swamp's mist one behind the other, in
+       within inT seconds, gone within fade seconds once the bird stands clear; k = how thick one plane is. "intro" a kind: how deep
+       and wide its bank is, how fast it comes out of it, and the longest that may take. */
+    bank: { planes: 16, inT: 0.9, fade: 7, k: 0.8, pale: 2.2, lift: 0.06, liftNight: 0.04 },
+    l: { height: 3, appear: [16, 21], stillTime: 3, walk: 1.2, attack: 5.4, gait: 1.1, biteRange: 2.5, biteCd: 1.5, biteDmg: 45, sniffR: 3.2, sniffTime: 4.5, intro: { depth: 10, width: 15, tall: 3.4, speed: 5.4, maxT: 4 },
       loseDist: 30, loseTime: 2, gainTime: 6, gain: 5, tire: 14, tireDist: 9, leashOut: 40, wadeMax: 0.7, fly: 11, alt: 14, climb: 7, sink: 8, flap: 1.5, landR: 9 },
-    n: { height: 8, appear: [24, 30], stillTime: 3, walk: 1.5, run: 9.5, gait: 0.55, biteRange: 4.4, biteCd: 1.2, touchR: 5.2, touchTime: 5,
+    n: { height: 8, appear: [24, 30], stillTime: 3, walk: 1.5, run: 9.5, gait: 0.55, biteRange: 4.4, biteCd: 1.2, touchR: 5.2, touchTime: 5, intro: { depth: 13, width: 24, tall: 2.9, speed: 7.5, maxT: 4.5 },
       fightTime: 14, sightR: 60, leashOut: 60, wadeMax: 1.7, fly: 13, alt: 17, climb: 9, sink: 10, flap: 0.95, landR: 10 },
   },
   swampLife: { spinos: 2, barys: 3, herds: 2, perHerd: 5, sarcos: 4, pteras: 3, flies: 6, nestEggs: 5, eggRegrow: 600, farR: 150 },

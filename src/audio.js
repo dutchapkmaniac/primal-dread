@@ -1,4 +1,4 @@
-import { CFG } from "./config.js?v=100";
+import { CFG } from "./config.js?v=101";
 
 // Generated clips (manifest ids) + procedural WebAudio synth for the small
 // feedback sounds. Mix per the audio reference: music quiet under sfx,
@@ -100,6 +100,7 @@ export class AudioMan {
       } catch (e) { /* clip stays silent */ }
     }));
     this.humBuf();   // update 99: the lab generator's hum, made now and not in play
+    this.windBuf();   // update 101: the desert wind, the same way
   }
   unlock() {
     if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
@@ -255,19 +256,25 @@ export class AudioMan {
   }
   // update 36: the desert wind — a slow, breathing rush of filtered noise made
   // in code (no file), fading with k each frame like the night chorus
+  // update 101: the wind's twelve seconds of noise, made once (while the game loads) and kept. It used to be made in play, the
+  // moment the wind first rose and again each time it rose after dying down: 576,000 samples in one frame, about 40 ms -
+  // the stutter on first walking into the desert.
+  windBuf() {
+    if (this._windBuf || !this.ctx) return this._windBuf;
+    const sr = this.ctx.sampleRate, len = sr * 12, b = this._windBuf = this.ctx.createBuffer(1, len, sr), d = b.getChannelData(0);
+    let v = 0;
+    for (let i = 0; i < len; i++) {
+      v = v * 0.985 + (Math.random() * 2 - 1) * 0.06;          // brown-ish noise
+      const t = i / sr;
+      d[i] = v * (0.55 + 0.45 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1.1));   // gusts
+    }
+    return b;
+  }
   windMix(k) {
     if (!this.ctx) return;
     k = Math.max(0, Math.min(1, k));
     if (k > 0.02 && !this.windSrc) {
-      const sr = this.ctx.sampleRate, len = sr * 12;
-      const b = this.ctx.createBuffer(1, len, sr), d = b.getChannelData(0);
-      let v = 0;
-      for (let i = 0; i < len; i++) {
-        v = v * 0.985 + (Math.random() * 2 - 1) * 0.06;          // brown-ish noise
-        const t = i / sr;
-        const g = 0.55 + 0.45 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1.1);   // gusts
-        d[i] = v * g;
-      }
+      const b = this.windBuf();   /* update 101: made while the game loads, never in play */
       const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = true;
       const f = this.ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 520;
       const g = this.ctx.createGain(); g.gain.value = 0;

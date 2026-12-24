@@ -10,7 +10,7 @@
 // What is NOT saved, on purpose: the animals (they are back at their places), things lying loose on the ground, and
 // anything in the middle of happening (a chase, a cutscene).
 import * as THREE from "three";
-import { ASSET_V } from "./config.js?v=100";
+import { ASSET_V } from "./config.js?v=101";
 
 const KEY = "pdSave", FORMAT = 1, MARK = "primal-dread-save";
 const THREE_CTORS = new Set(Object.values(THREE).filter((v) => typeof v === "function"));
@@ -215,9 +215,10 @@ export class SaveSystem {
   // lay a save over the fresh world. Returns how many fields it wrote.
   apply(save) {
     if (!this.ready || !SaveSystem.valid(save)) return 0;
+    if (this.g.migrateSave) { try { this.migrated = this.g.migrateSave(save); } catch (e) { /* the save is laid on as it is */ } }   /* update 101: a save of an older version, brought to this one (the city moved) */
     const byPath = new Map(); for (const n of this.nodes) byPath.set(this.pathOf(n), n);
     const cross = String(save.v) !== String(ASSET_V).replace(/\D/g, "");   // made by another version of the game
-    let wrote = 0;
+    let wrote = 0; const mig = save._m101 === 1 && !!this.g.migrateO3D;
     for (const path in save.d) {
       const n = byPath.get(path); if (!n) continue;
       const o = n.o, d = save.d[path], isArr = Array.isArray(o);
@@ -225,7 +226,7 @@ export class SaveSystem {
         const e = d[key]; let slot = key;
         if (isArr) { if (cross && /^\d+$/.test(key)) continue; slot = n.keys ? n.keys.indexOf(key) : -1; if (slot < 0) continue; }
         else if (key.charCodeAt(0) === 95 || (o === this.g ? SKIP_GAME.has(key) : SKIP_FIELD.has(key))) continue;
-        try { if (this.setField(o, slot, e)) wrote++; } catch (err) { /* that one field starts fresh */ }
+        try { if (mig && e && typeof e === "object" && e.$o && !e._m) { e._m = 1; this.g.migrateO3D(o[slot], e.$o); } if (this.setField(o, slot, e)) wrote++; } catch (err) { /* that one field starts fresh */ }
       }
     }
     return wrote;

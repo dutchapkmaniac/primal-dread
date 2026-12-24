@@ -1,15 +1,15 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=100";
-import { STR } from "../strings.js?v=100";
-import { Creature } from "./entities.js?v=100";
-import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { STR } from "../strings.js?v=101";
+import { Creature } from "./entities.js?v=101";
+import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=101";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";   // update 58: the miner comes rigged and animated
-import { iconUrl } from "./items.js?v=100";
-import { E, D2R, smooth, cityLocal, cityWorld, cityFlatten, cityLakeDip, lakeNorm, inLake, lakeR, lakeOutline } from "./eternius_frame.js?v=100";
+import { iconUrl } from "./items.js?v=101";
+import { E, D2R, smooth, cityLocal, cityWorld, cityFlatten, cityLakeDip, lakeNorm, inLake, lakeR, lakeOutline } from "./eternius_frame.js?v=101";
 const MINER_FWD = 1;   // update 60: the miner rig's forward axis (+1 = the model faces +z, as the props do)
-import { buildCity } from "./eternius_build.js?v=100";
-import { lowerH, lowerInside, lowerCollide, lowerWater, lowerNpcs, lowerInteract, lowerUpdate, updateRide } from "./eternius_lower_logic.js?v=100";   // update 50
-import { buildDino, dinoInteract, dinoUpdate } from "./eternius_dino.js?v=100";   // update 63: the hadrosaurus line
+import { buildCity } from "./eternius_build.js?v=101";
+import { lowerH, lowerInside, lowerCollide, lowerWater, lowerNpcs, lowerInteract, lowerUpdate, updateRide } from "./eternius_lower_logic.js?v=101";   // update 50
+import { buildDino, dinoInteract, dinoUpdate } from "./eternius_dino.js?v=101";   // update 63: the hadrosaurus line
 export { cityLocal, cityWorld, cityFlatten, cityLakeDip };
 
 // ============================================================================
@@ -612,7 +612,8 @@ export class EterniusCity {
     }
     for (const w of g.wolves || []) {   // update 42: a werewolf inside Eternius is put back outside its walls
       if (w.dead || w.caveWolf || w.raid || !w.pos) continue;
-      if (this.inZone(w.pos.x, w.pos.z)) { const dx = w.pos.x - C.cx, dz = w.pos.z - C.cz, dd = Math.hypot(dx, dz) || 1, Rz = C.bridge.a1 + 70; w.pos.x = C.cx + dx / dd * Rz; w.pos.z = C.cz + dz / dd * Rz; if (w.group) { w.group.position.x = w.pos.x; w.group.position.z = w.pos.z; } w.target = null; }
+      if (this.inZone(w.pos.x, w.pos.z)) { const dx = w.pos.x - C.cx, dz = w.pos.z - C.cz, dd = Math.hypot(dx, dz) || 1, Rz = C.bridge.a1 + 70; w.pos.x = C.cx + dx / dd * Rz; w.pos.z = C.cz + dz / dd * Rz; { const lim = CFG.world.square - 20; if (Math.abs(w.pos.x) > lim || Math.abs(w.pos.z) > lim) { const q = cityWorld(Rz, 0); w.pos.x = q[0]; w.pos.z = q[1]; } }   /* update 101: the city stands near the desert's corner now - straight out could be past the world's edge; then it is put before the bridge */
+      if (w.group) { w.group.position.x = w.pos.x; w.group.position.z = w.pos.z; } w.target = null; }
     }
     // the chain hangs between the post and the beast's collar
     if (this.rex && this.chainLinks) {

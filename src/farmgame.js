@@ -3,12 +3,12 @@
 // clock, the werewolf raid roll. Geometry lives in farm.js.
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=100";
-import { STR } from "../strings.js?v=100";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=100";
-import { Creature } from "./entities.js?v=100";
-import { Inventory, iconUrl } from "./items.js?v=100";
-import { inFarm, inField, inHouseRooms, inPasture, X, Z } from "./farm.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { STR } from "../strings.js?v=101";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=101";
+import { Creature } from "./entities.js?v=101";
+import { Inventory, iconUrl } from "./items.js?v=101";
+import { inFarm, inField, inHouseRooms, inPasture, X, Z } from "./farm.js?v=101";
 
 const FA = CFG.farm;
 
@@ -588,7 +588,7 @@ export class FarmGame {
     }
     if (w.farmStove) {
       const s = w.farmStove;
-      consider(s.x, s.z, s.y + 0.6, `${STR.cookPrompt} [${STR.interact}]`, () => g.tryCook(w.farmStove, false));
+      consider(s.x, s.z, s.y + 0.6, g.fixed.fireLabel(STR.cookPrompt), () => g.tryCook(w.farmStove, false));
     }
     // update 30: the taps — a drink of well water (kitchen sink, bathroom basin)
     for (const t of w.farmTaps || []) {

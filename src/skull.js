@@ -11,17 +11,18 @@
 // hundred, one in fifty with the fossil pickaxe); sand mounds are dug with the spade (bones, a Majungasaurus tooth, the
 // same fossil roll).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=100";
-import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=100";   /* update 91 */
-import { STR } from "../strings.js?v=100";
-import { pickWeighted } from "./rng.js?v=100";
-import { iconUrl } from "./items.js?v=100";
-import { Inventory } from "./items.js?v=100";
-import { skullInside, skullH, skullCell, skullNode, skullGround, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, skullToWorld, boneAt, pointInPoly, skullDrawn, skullGrow, skullPeaks100, setSkullEdge, setSkullPass, skullPassDrawn } from "./skull_shape.js?v=100";
-import { SkullDungeon } from "./skulldungeon.js?v=100";
-import { SkullCave } from "./skullcave.js?v=100";   /* update 93 */   /* update 91 */
-import { ClipAnimator } from "./skeletal.js?v=100";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=100";   /* update 85 */
+import { CFG } from "./config.js?v=101";
+import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=101";   /* update 91 */
+import { STR } from "../strings.js?v=101";
+import { pickWeighted } from "./rng.js?v=101";
+import { iconUrl } from "./items.js?v=101";
+import { Inventory } from "./items.js?v=101";
+import { riverProfileY } from "./desert.js?v=101";   /* update 101: the bank's sand strip lies on the river's own cross-section */
+import { skullBank101, skullInside, skullH, skullCell, skullNode, skullGround, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, skullToWorld, boneAt, pointInPoly, skullDrawn, skullGrow, skullPeaks100, setSkullEdge, setSkullPass, skullPassDrawn, skullDrawInside, skullNew101, skullHills101, skullLine101, north101 } from "./skull_shape.js?v=101";
+import { SkullDungeon } from "./skulldungeon.js?v=101";
+import { SkullCave } from "./skullcave.js?v=101";   /* update 93 */   /* update 91 */
+import { ClipAnimator } from "./skeletal.js?v=101";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=101";   /* update 85 */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 let MAP_PAD = 60;   /* update 94: the map layer reaches the world's edge (the valley's mountains stand 53 m inside it) */
 
@@ -48,7 +49,7 @@ export class SkullValley {
     let seed = 7331; this.rng = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
     this.boneMat = new THREE.MeshStandardMaterial({ color: 0xd9d2bf, roughness: 0.95, side: THREE.DoubleSide });
     this.darkMat = this.w.mat("t_darkcliff", 1, 1, 0x3b3c3e); if (this.darkMat.normalScale) this.darkMat.normalScale.set(0.28, 0.28);
-    skullDrawn(() => skullPassDrawn(() => this.buildGround()));   /* update 98: the ground is drawn as the valley now is (out to the map's edge); everything placed below is laid out on the shape it always was */
+    skullDrawn(() => skullPassDrawn(() => this.buildGround())); this.buildBank101();   /* update 98: the ground is drawn as the valley now is (out to the map's edge); everything placed below is laid out on the shape it always was */
     this.buildReach();
     this.buildTunnels();
     this.buildLandmarks();
@@ -73,8 +74,85 @@ export class SkullValley {
     setSkullEdge(true); setSkullPass(true);   /* update 99: the passes through the red line's cliff go on with the edge */
     let n = 0; items.forEach((o, i) => { const d = w.groundHeight(o.x, o.z, 999) - old[i]; if (Math.abs(d) > 0.005) { o.mesh.position.y += d; if (typeof o.y === "number") o.y += d; n++; } });
     this.reseated98 = n; this.treesCut98 = w.cutValleyTrees ? w.cutValleyTrees() : 0;
+    if (K().fill101 && skullGrow() > 0) this.fill101();   /* update 101: the new ground gets what the old ground has */
     MAP_PAD = 135; this.mapHT = null; this.mapPX = null; this.mapHTx = null; this.mapPXx = null; this.mapCache = { mini: this.bakeMap(true, MAP_PAD), full: this.bakeMap(false, MAP_PAD) };
     if (skullGrow() > 0) { const E = this.mapExt(); this.mapCache.minix = this.bakeMap(true, MAP_PAD, null, E); this.mapCache.fullx = this.bakeMap(false, MAP_PAD, null, E); }   /* update 100: the new ground's picture, baked while the game loads too */
+  }
+  /* ================= update 101 (prompt 41c): the ground the valley gained is filled as the old ground is =================
+     Called once the edge is on (the real heights), after everything older was set down, before the maps are baked and before the save
+     reads the world. Its OWN dice (fill101.seed): the valley's dice and the game's fall as they always did, so nothing older moves.
+     How many of each: the old ground's count times (new ground / old ground), both counted here on 5 m cells. */
+  fill101() {
+    const S = K(), F = S.fill101, w = this.w, g = this.g, Q = CFG.world.square, keepRng = this.rng;
+    let seed = F.seed; const rng = this.rng = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const gh = (x, z) => w.groundHeight(x, z, 999), isNew = (x, z) => skullNew101(x, z) && (x > 1351 || z > 1351);
+    { const G = 5, x0 = 60, z0 = 80, nx = Math.ceil((Q + 12 - x0) / G), nz = Math.ceil((Q + 12 - z0) / G), walk = new Uint8Array(nx * nz), seen = new Uint8Array(nx * nz);   /* the walkable floor of the whole valley as it now is, joined to the camp */
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * G, z = z0 + (j + 0.5) * G; if (this.inside(x, z) && skullH(x, z) < 2.5 && w.desert.riverDist(x, z) > 14) walk[j * nx + i] = 1; }
+      const q = [[Math.floor((S.camp.x - x0) / G), Math.floor((S.camp.z - z0) / G)]]; seen[q[0][1] * nx + q[0][0]] = 1;
+      while (q.length) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= nx || b >= nz) continue; const k = b * nx + a; if (!walk[k] || seen[k]) continue; seen[k] = 1; q.push([a, b]); } }
+      this._reach101 = { G, x0, z0, nx, nz, seen }; }
+    let aOld = 0, aNew = 0; for (let z = 82.5; z < Q; z += 5) for (let x = 62.5; x < Q; x += 5) { if (!this.inside(x, z)) continue; if (isNew(x, z)) aNew++; else aOld++; }
+    const kA = aNew / aOld, per = (n) => Math.round(n * kA), N = this._fill101 = { k: kA, oldM2: aOld * 25, newM2: aNew * 25 };
+    const flats = F.dens.map((D) => [D.x, D.z, 30]).concat(F.herds.map(([x, z]) => [x, z, 24]));
+    // the dens, each in its hill, with its chest and its dead trees
+    this._dens0 = this.dens.length; const caves0 = (this.denMeshes || []).length;
+    for (const D of F.dens) this.addDen(D);
+    // the bones
+    const boneSpot = (minGap, list, tries) => { for (let t = 0; t < tries; t++) { const x = 300 + rng() * (Q - 300), z = 100 + rng() * (Q - 100); if (!isNew(x, z)) continue; if (flats.some(([fx, fz, r]) => Math.hypot(x - fx, z - fz) < r + 6)) continue; if (w.desert.riverDist(x, z) < 26 || x > Q - 30 || z > Q - 30) continue; if (list.some((o) => Math.hypot(o.x - x, o.z - z) < minGap)) continue; return [x, z]; } return null; };
+    const kinds = [["sv_skull", 0.3, [0.3, 0.75]], ["sv_ribcage", 0.25, [0.5, 1.3]], ["sv_spine", 0.2, [0.5, 1.4]], ["sv_skeleton", 0.25, [0.6, 1.6]]];
+    const pick = () => { let r = rng(), acc = 0; for (const kd of kinds) { acc += kd[1]; if (r <= acc) return kd; } return kinds[3]; };
+    const newBones = [];
+    const put = (kind, mul, gap, sinkMax) => { const H = CFG.modelScale[kind[0]] * mul; let sp = null;
+      for (let t = 0; t < 12 && !sp; t++) { const c = boneSpot(gap, this.bones, 80); if (!c) return; const r = H * 0.5, hs = [gh(c[0], c[1]), gh(c[0] + r, c[1]), gh(c[0] - r, c[1]), gh(c[0], c[1] + r), gh(c[0], c[1] - r)]; if (Math.max(...hs) - Math.min(...hs) < H * 0.35) sp = c; }
+      if (!sp) return; const [x, z] = sp, yaw = rng() * Math.PI * 2, m = this.place(kind[0], x, z, yaw, mul); if (!m) return;
+      m.position.y = gh(x, z) - rng() * sinkMax - H * 0.06; m.rotation.x = (rng() - 0.5) * 0.18; m.rotation.z = (rng() - 0.5) * 0.18;
+      const o = { x, z, kind: kind[0], h: H, y: m.position.y, mesh: m }; this.bones.push(o); newBones.push(o); };
+    for (let i = 0, n = per(S.bones.giant); i < n; i++) { const kd = pick(); put(kd, kd[2][0] + rng() * (kd[2][1] - kd[2][0]), 30, 1.6); }
+    for (let i = 0, n = per(S.bones.medium); i < n; i++) { const kd = pick(); put(kd, (kd[2][0] + rng() * (kd[2][1] - kd[2][0])) * 0.22, 9, 0.5); }
+    N.bones = newBones.length;
+    // the boulders
+    const bl = g.assets.glb.boulder, r0 = this.rocks.length;
+    if (bl) for (let i = 0, n = per(S.bones.rocks); i < n; i++) { const sp = boneSpot(5, this.rocks, 40); if (!sp) continue; const [x, z] = sp, mul = 0.5 + rng() * rng() * 2.8, m = bl.model.clone();
+      m.traverse((o) => { if (o.isMesh) o.material = this.darkMat; }); m.scale.multiplyScalar(mul); m.rotation.y = rng() * 6.28; m.rotation.z = (rng() - 0.5) * 0.3; m.position.set(x, gh(x, z) - 0.25 * mul, z); g.scene.add(m);
+      this.rocks.push({ x, z, r: 0.9 * mul, mesh: m }); w.addTree(x, z, Math.max(0.4, 0.85 * mul), "rock"); }
+    N.rocks = this.rocks.length - r0;
+    // open sand you can walk to: the chests, the stones, the mounds
+    const taken = [];
+    const spot = (gap) => { for (let t = 0; t < 900; t++) { const x = 300 + rng() * (Q - 300), z = 100 + rng() * (Q - 100); if (!isNew(x, z) || skullH(x, z) > 0.2 || !this.reach101(x, z)) continue; if (this.dens.some((D) => Math.hypot(x - D.sx, z - D.sz) < 34)) continue; if (this.bones.some((o) => Math.hypot(o.x - x, o.z - z) < o.h * 0.6 + 2)) continue; if (w.desert.riverDist(x, z) < 26 || x > Q - 20 || z > Q - 20) continue; if (taken.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < gap)) continue; taken.push([x, z]); return [x, z]; } return null; };
+    N.chests = 0; for (let i = 0, n = per(S.chestCount); i < n; i++) { const sp = spot(14); if (!sp) continue; const [x, z] = sp, m = this.place("sv_chest", x, z, rng() * Math.PI * 2, 1); w.chests.push({ x, z, y: gh(x, z), opened: false, knife: false, snake: false, treasure: true, bone: true, mesh: m }); N.chests++; }
+    const st0 = this.stones.length; for (let i = 0, n = per(S.stoneCount + 4 * S.tunnels.length); i < n; i++) { const sp = spot(8); if (!sp) continue; this.addStone(sp[0], sp[1], gh(sp[0], sp[1])); }
+    for (const [vx, vz] of F.veins) this.addStone(vx, vz, gh(vx, vz), true);
+    N.stones = this.stones.length - st0;
+    const dmat = w.mat("t_bonesand", 1, 1, 0xcfc8ba), d0 = this.digs.length;
+    for (let i = 0, n = per(S.digCount); i < n; i++) { const sp = spot(12); if (!sp) continue; const [x, z] = sp, y = gh(x, z), m = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.55, 12), dmat); m.position.set(x, y + 0.1, z); g.scene.add(m); this.digs.push({ x, z, y, mesh: m, dugDay: -99 }); }
+    N.digs = this.digs.length - d0;
+    // solid by their own drawn shape, as the old ones are
+    let sol = 0; for (const o of newBones) sol += this.solidify(o.mesh, { cell: o.h > 9 ? 0.9 : 0.7 }); for (let i = caves0; i < (this.denMeshes || []).length; i++) if (this.denMeshes[i]) sol += this.solidify(this.denMeshes[i], { cell: 0.9, tag: "den" });
+    N.solids = sol; N.dens = this.dens.length - this._dens0;
+    this.rng = keepRng;
+  }
+  reach101(x, z) { const R = this._reach101; if (!R) return false; const i = Math.floor((x - R.x0) / R.G), j = Math.floor((z - R.z0) / R.G); return i >= 0 && j >= 0 && i < R.nx && j < R.nz && !!R.seen[j * R.nx + i]; }
+  /* a random spot on the new ground's open floor (its hunters' births and wander targets) */
+  randomFloor101(rng, zone = null, from = null) {
+    const Q = CFG.world.square, F = K().fill101; let tries = 0;
+    for (let k = 0; k < 80; k++) {
+      const x = zone ? zone.x + (rng() * 2 - 1) * zone.r : 300 + rng() * (Q - 320), z = zone ? zone.z + (rng() * 2 - 1) * zone.r : 100 + rng() * (Q - 120);
+      if (!skullNew101(x, z) || skullH(x, z) > 0.2 || !this.reach101(x, z) || x > Q - 14 || z > Q - 14) continue;
+      if (this.dens.some((D) => Math.hypot(x - D.x, z - D.z) < K().denR + 4)) continue;
+      /* a hunter under way (from = where it stands) takes a place it can walk to over NEW ground: the new ground is an L round the old
+         one, and a straight walk from its one arm to the other led across the old valley's corner or into the range */
+      if (from && tries < 12) { tries++; const n = Math.ceil(Math.hypot(x - from[0], z - from[1]) / 25); let ok = true; for (let i = 1; i < n && ok; i++) { const px = from[0] + (x - from[0]) * i / n, pz = from[1] + (z - from[1]) * i / n; if (!skullNew101(px, pz) || !(px > 1351 || pz > 1351) || skullH(px, pz) > 2.5) ok = false; } if (!ok) continue; }
+      return [x, z];
+    }
+    return zone ? [zone.x, zone.z] : [F.zones[0].x, F.zones[0].z];
+  }
+  /* the new ground's animals (main.js makes them, with dice of their own): hunters round their two grounds, herds of three, a keeper a den */
+  spawn101(make, rng) {
+    const F = K().fill101, glb = this.g.assets.glb; if (!F || !this._reach101) return 0; let n = 0;
+    if (glb.majunga) for (const Z of F.zones) for (let i = 0; i < Z.n; i++) { const [x, z] = this.randomFloor101(rng, Z); make("trex", glb.majunga, x, z, { majunga: true, new101: true }); n++; }
+    if (glb.pachy) F.herds.forEach((home, h) => { for (let i = 0; i < K().pachyPerHerd; i++) { const a = rng() * Math.PI * 2, dd = 3 + rng() * 8; make("pachy", glb.pachy, home[0] + Math.cos(a) * dd, home[1] + Math.sin(a) * dd, { herd: K().pachyHerds.length + h + 1, idx: i, home }); n++; } });
+    if (glb.theri) for (let i = this._dens0; i < this.dens.length; i++) { const den = this.dens[i]; den.theri = make("theri", glb.theri, den.x + 2, den.z + 2, { den }); n++; }
+    return n;
   }
   inside(x, z) { return skullInside(x, z); }
   bounds() { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of K().poly) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); } return { x0, z0, x1, z1 }; }
@@ -88,14 +166,17 @@ export class SkullValley {
     // height and is broken by noise, so the stone veins into the sand instead of meeting it along cell edges; and the
     // lattice is drawn past the map's edge and west over the river (the range, its gorge, its slope into the dunes).
     const w = this.w, hill = w.hill, G = hill.G, S = K();
-    const B = this.bounds(), x0 = Math.floor((B.x0 - (S.westPad || 60)) / G), GR = skullGrow(), x1o = Math.ceil((B.x1 + 155) / G) + 1, z1o = Math.ceil((B.z1 + 155) / G) + 1, x1 = Math.ceil((B.x1 + 155 + GR) / G) + 1, z0 = Math.floor((B.z0 - 140) / G), z1 = Math.ceil((B.z1 + 155 + GR) / G) + 1;   /* update 100: and on to the new edge (x1o, z1o: where the lattice of update 98 ended) */   /* update 98: on past the map's edge on the east and south */
+    const B = this.bounds(), x0 = Math.floor((B.x0 - (S.westPad || 60)) / G), GR = skullGrow(), x1o = Math.ceil((B.x1 + 155) / G) + 1, z1o = Math.ceil((B.z1 + 155) / G) + 1, x1 = Math.ceil((B.x1 + (GR > 0 ? 175 : 155) + GR) / G) + 1, z0 = Math.floor((B.z0 - 140) / G), z1 = Math.ceil((B.z1 + (GR > 0 ? 175 : 155) + GR) / G) + 1;   /* update 101: 20 m further - the sand runs on under the world's edge (a strip of forest grass lay there) */   /* update 100: and on to the new edge (x1o, z1o: where the lattice of update 98 ended) */   /* update 98: on past the map's edge on the east and south */
     const NX = x1 - x0 + 1, NZ = z1 - z0 + 1;
     const pos = new Float32Array(NX * NZ * 3), uv = new Float32Array(NX * NZ * 2), hs = new Float32Array(NX * NZ), rk = new Float32Array(NX * NZ), fo = new Float32Array(NX * NZ), ff = new Float32Array(NX * NZ), inFloor = (x, z) => { for (const [a, b, c, d] of w.floorRects || []) if (x >= a && x <= c && z >= b && z <= d) return 1; return 0; };   /* fo (update 95): how much FOREST FLOOR a node wears - all of it at the range's outer foot, none from 7 m up */
     const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, ix = x0 + i, iz = z0 + j, x = ix * G, z = iz * G, sh = skullH(x, z), h = skullNode(ix, iz, G, hill.at); pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 14; uv[k * 2 + 1] = -z / 14; hs[k] = sh; rk[k] = this.inside(x, z) ? sm(0.05, 2.6, sh) : 1; fo[k] = this.inside(x, z) || (w.desert && w.desert.inDesert(x, z)) ? 0 : 1 - sm(0.4, 7, sh); ff[k] = fo[k] > 0 ? inFloor(x, z) : 0; }   /* ff: 1 where the forest beside it is brown floor, 0 where it is grass */
+    /* update 101: the valley's bank of the river is sand to the water (its nodes on the river wore the forest's grass: a green rim along the water) */
+    const RV = CFG.desert && CFG.desert.river, bankW = RV ? RV.halfW + RV.beach + 1.5 : 0, onBank = (x, z) => { if (!RV || !w.desert) return false; const R = w.desert.riverInfo(x, z); return R.d < bankW && skullBank101(R.px + R.tz * (RV.halfW + 4), R.pz - R.tx * (RV.halfW + 4)); };
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const k = j * NX + i, ix = x0 + i, iz = z0 + j, x = ix * G, z = iz * G, sh = skullH(x, z), h = skullNode(ix, iz, G, hill.at); pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; uv[k * 2] = x / 14; uv[k * 2 + 1] = -z / 14; const ins = skullDrawInside(x, z) || onBank(x, z); hs[k] = sh; rk[k] = ins ? sm(0.05, 2.6, sh) : 1; fo[k] = ins || (w.desert && w.desert.inDesert(x, z)) ? 0 : 1 - sm(0.4, 7, sh); ff[k] = fo[k] > 0 ? inFloor(x, z) : 0; }   /* ff: 1 where the forest beside it is brown floor, 0 where it is grass */
     /* update 100: the cells of the new ground are drawn as pieces of their own (48 cells square, on the same nodes), so the ground
        beyond the old edge costs nothing while it is out of sight */
     const idxOld = [], ring = new Map(), NXo = x1o - x0 + 1, NZo = z1o - z0 + 1; let idx = idxOld;
+    const fine101 = [];   /* update 101: the triangles left out whole at a bore (see below) */
     for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
       if (!skullCell(x0 + i, z0 + j, G)) continue;
       const a = j * NX + i, b = (j + 1) * NX + i, c = (j + 1) * NX + i + 1, d = j * NX + i + 1;
@@ -113,7 +194,7 @@ export class SkullValley {
       if (tunnelDist((x0 + i + 0.5) * G, (z0 + j + 0.5) * G) < S.tunnelHw + G * 1.5) {   /* update 98: no slope of the old cut standing up inside a closed tunnel's bore (the bore has its own floor) */
         const inBore = (x, y, z) => { if (y < 0.12) return false; for (const [ta, tb] of skullTunnels()) { const ddx = tb[0] - ta[0], ddz = tb[1] - ta[1], LL = Math.hypot(ddx, ddz), rx = x - ta[0], rz = z - ta[1], ss = (rx * ddx + rz * ddz) / LL, uu = (-rx * ddz + rz * ddx) / LL; if (ss > 0.3 && ss < LL - 0.3 && Math.abs(uu) < S.tunnelHw) return true; } return false; };
         const crossesB = (p, q, r2) => { for (let u = 0; u <= 8; u++) for (let v = 0; v <= 8 - u; v++) { const fu = u / 8, fv = v / 8, fw = 1 - fu - fv; if (inBore(pos[p * 3] * fw + pos[q * 3] * fu + pos[r2 * 3] * fv, pos[p * 3 + 1] * fw + pos[q * 3 + 1] * fu + pos[r2 * 3 + 1] * fv, pos[p * 3 + 2] * fw + pos[q * 3 + 2] * fu + pos[r2 * 3 + 2] * fv)) return true; } return false; };
-        if (!crossesB(a, b, d)) idx.push(a, b, d); if (!crossesB(b, c, d)) idx.push(b, c, d); continue;
+        if (!crossesB(a, b, d)) idx.push(a, b, d); else fine101.push(a, b, d); if (!crossesB(b, c, d)) idx.push(b, c, d); else fine101.push(b, c, d); continue;
       }
       idx.push(a, b, d, b, c, d);
     }
@@ -121,6 +202,47 @@ export class SkullValley {
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setAttribute("rk", new THREE.BufferAttribute(rk, 1)); geo.setAttribute("fo", new THREE.BufferAttribute(fo, 1)); geo.setAttribute("ff", new THREE.BufferAttribute(ff, 1));
     { const all = idxOld.slice(); for (const l of ring.values()) for (let q = 0; q < l.length; q++) all.push(l[q]); geo.setIndex(all); geo.computeVertexNormals(); }   /* one set of normals over old and new ground: no seam in the light */
     idx = idxOld; geo.setIndex(idx); geo.computeBoundingSphere();
+    /* update 101 (prompt 41c: "weird openings where you can see the void"): a triangle of this ground that crosses a tunnel's bore is left
+       out WHOLE - 5 m of it - and the part of it that lies before the mouth was a hole you saw the sky's colour through. Those
+       triangles are drawn after all, cut off exactly on the mouth's line (0.3 m inside each end): what lies before the mouth is drawn,
+       in the triangle's own plane with its own colours and light - it is the ground you walk on - and what lies between the two
+       mouths is not (the tunnel's top, its faces and its vault hide that, as before). Where the ground stands higher than the bore's
+       floor on that line, a riser of the same sand closes the step, so nothing is open from inside the tunnel either. */
+    let fineGeo = null;
+    if (fine101.length) {
+      const nrm = geo.getAttribute("normal").array, HW = S.tunnelHw;
+      const TNs = skullTunnels().map(([ta, tb]) => { const ddx = tb[0] - ta[0], ddz = tb[1] - ta[1], LL = Math.hypot(ddx, ddz); return { ax: ta[0], az: ta[1], ux: ddx / LL, uz: ddz / LL, L: LL }; });
+      const rec = (k) => [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2], uv[k * 2], uv[k * 2 + 1], rk[k], fo[k], ff[k], nrm[k * 3], nrm[k * 3 + 1], nrm[k * 3 + 2]];
+      const lerp = (p, q, t) => p.map((v, n) => v + (q[n] - v) * t);
+      const P = [], U = [], RK = [], FO = [], FF = [], NR = [], FI = []; let risers = 0, multi = 0;
+      const vtx = (r, n3) => { const k = P.length / 3; P.push(r[0], r[1], r[2]); U.push(r[3], r[4]); RK.push(r[5]); FO.push(r[6]); FF.push(r[7]); if (n3) NR.push(n3[0], n3[1], n3[2]); else { const nl = Math.hypot(r[8], r[9], r[10]) || 1; NR.push(r[8] / nl, r[9] / nl, r[10] / nl); } return k; };
+      for (let t3 = 0; t3 < fine101.length; t3 += 3) {
+        const V = [rec(fine101[t3]), rec(fine101[t3 + 1]), rec(fine101[t3 + 2])]; let causes = 0;
+        for (const tn of TNs) {
+          const sOf = (r) => (r[0] - tn.ax) * tn.ux + (r[2] - tn.az) * tn.uz, uOf = (r) => -(r[0] - tn.ax) * tn.uz + (r[2] - tn.az) * tn.ux;
+          let cross = false; for (let u = 0; u <= 8 && !cross; u++) for (let v = 0; v <= 8 - u; v++) { const fu = u / 8, fv = v / 8, fw = 1 - fu - fv, x = V[0][0] * fw + V[1][0] * fu + V[2][0] * fv, y = V[0][1] * fw + V[1][1] * fu + V[2][1] * fv, z = V[0][2] * fw + V[1][2] * fu + V[2][2] * fv, ss = (x - tn.ax) * tn.ux + (z - tn.az) * tn.uz, uu = -(x - tn.ax) * tn.uz + (z - tn.az) * tn.ux; if (y >= 0.12 && ss > 0.3 && ss < tn.L - 0.3 && Math.abs(uu) < HW) { cross = true; break; } }
+          if (!cross) continue; causes++;
+          for (const end of [0, 1]) {
+            const f = end === 0 ? (r) => sOf(r) - 0.3 : (r) => (tn.L - 0.3) - sOf(r);   /* kept: f <= 0 (before mouth a, beyond mouth b) */
+            const poly = [], cut = [];
+            for (let e = 0; e < 3; e++) { const p1 = V[e], p2 = V[(e + 1) % 3], f1 = f(p1), f2 = f(p2); if (f1 <= 0) poly.push(p1); if ((f1 <= 0) !== (f2 <= 0)) { const q = lerp(p1, p2, f1 / (f1 - f2)); poly.push(q); cut.push(q); } }
+            if (poly.length < 3) continue;
+            const ids = poly.map((r) => vtx(r)); for (let n = 1; n + 1 < ids.length; n++) FI.push(ids[0], ids[n], ids[n + 1]);
+            if (cut.length === 2) {   /* the riser under the cut's edge, where it stands over the bore's floor inside the arch */
+              const [q1, q2] = cut, lo = -0.05; if (Math.max(q1[1], q2[1]) <= 0.03 || Math.min(Math.abs(uOf(q1)), Math.abs(uOf(q2))) > HW + 0.6) continue;
+              const dir = end === 0 ? 1 : -1, n3 = [tn.ux * dir, 0, tn.uz * dir], lit = [tn.ux * dir * 0.3, 0.954, tn.uz * dir * 0.3], b1 = q1.slice(), b2 = q2.slice(); b1[1] = lo; b2[1] = lo;   /* lit: the light the sand beside it gets, so the step is sand and not a dark line */
+              const i1 = vtx(q1, lit), i2 = vtx(q2, lit), i3 = vtx(b2, lit), i4 = vtx(b1, lit);
+              const ex = q2[0] - q1[0], ez = q2[2] - q1[2], gy = -(q1[1] - lo), nxg = -ez * gy, nzg = ex * gy;   /* (q2 - q1) x (b1 - q1): which way the quad q1 q2 b2 b1 faces */
+              if (nxg * n3[0] + nzg * n3[2] >= 0) FI.push(i1, i2, i3, i1, i3, i4); else FI.push(i1, i3, i2, i1, i4, i3);
+              risers++;
+            }
+          }
+        }
+        if (causes > 1) multi++;
+      }
+      this.fine101 = { left: fine101.length / 3, pieces: FI.length / 3, risers, multi };
+      if (FI.length) { fineGeo = new THREE.BufferGeometry(); fineGeo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); fineGeo.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); fineGeo.setAttribute("rk", new THREE.Float32BufferAttribute(RK, 1)); fineGeo.setAttribute("fo", new THREE.Float32BufferAttribute(FO, 1)); fineGeo.setAttribute("ff", new THREE.Float32BufferAttribute(FF, 1)); fineGeo.setAttribute("normal", new THREE.Float32BufferAttribute(NR, 3)); fineGeo.setIndex(FI); fineGeo.computeBoundingSphere(); }
+    }
     const ringGeos = []; for (const l of ring.values()) { const g2 = new THREE.BufferGeometry(); for (const nm of ["position", "uv", "rk", "fo", "ff", "normal"]) g2.setAttribute(nm, geo.getAttribute(nm)); g2.setIndex(l);
       let ax = 1e9, ay = 1e9, az = 1e9, bx = -1e9, by = -1e9, bz = -1e9; for (let q = 0; q < l.length; q++) { const k3 = l[q] * 3, px = pos[k3], py = pos[k3 + 1], pz = pos[k3 + 2]; if (px < ax) ax = px; if (px > bx) bx = px; if (py < ay) ay = py; if (py > by) by = py; if (pz < az) az = pz; if (pz > bz) bz = pz; }
       g2.boundingBox = new THREE.Box3(new THREE.Vector3(ax, ay, az), new THREE.Vector3(bx, by, bz)); g2.boundingSphere = new THREE.Sphere(new THREE.Vector3((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), Math.hypot(bx - ax, by - ay, bz - az) / 2 + 0.5); ringGeos.push(g2); }
@@ -148,11 +270,33 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
       sandMat.customProgramCacheKey = () => "skullblend95b";
       const m = new THREE.Mesh(geo, sandMat); m.receiveShadow = true; this.g.scene.add(m); this.groundMat = sandMat;
       for (const g2 of ringGeos) { const m2 = new THREE.Mesh(g2, sandMat); m2.receiveShadow = true; this.g.scene.add(m2); }
+      if (fineGeo) { const m3 = new THREE.Mesh(fineGeo, sandMat); m3.receiveShadow = true; this.g.scene.add(m3); }
     } else {
       const m = new THREE.Mesh(geo, this.darkMat); m.receiveShadow = true; this.g.scene.add(m); this.groundMat = this.darkMat;
       for (const g2 of ringGeos) { const m2 = new THREE.Mesh(g2, this.darkMat); m2.receiveShadow = true; this.g.scene.add(m2); }
+      if (fineGeo) { const m3 = new THREE.Mesh(fineGeo, this.darkMat); m3.receiveShadow = true; this.g.scene.add(m3); }
     }
     this.groundCells = idx.length / 6;
+  }
+  /* update 101 (prompt 41c: "Brown soil with these green leaves on top of it, next to the river. This should be underneath the river.
+     On the land you should have the sand."): the river's soil ran up the valley's bank. It ends under the water's edge now (desert.js),
+     and the bank it covered is drawn here in the valley's own sand, on exactly the surface the soil had. */
+  buildBank101() {
+    const des = this.w.desert, C = CFG.desert && CFG.desert.river; if (!des || !des.pts || !des.seg || !C || !this.groundMat) return;
+    const HW = C.halfW, offs = []; for (let o = -(HW + C.beach + 1.5); o < -(HW - 0.25) - 0.01; o += 1.0) offs.push(o); offs.push(-(HW - 0.25));
+    const M = offs.length, v = [], uv = [], idx = [], rows = [];
+    for (let i = 0; i < des.pts.length; i++) {
+      const sg = des.seg[Math.min(i, des.seg.length - 1)], nx2 = -sg.tz, nz2 = sg.tx, [px, pz] = des.pts[i];
+      rows.push(skullBank101(px - nx2 * (HW + 4), pz - nz2 * (HW + 4)));
+      for (let j = 0; j < M; j++) { const o = offs[j], x = px + nx2 * o, z = pz + nz2 * o; v.push(x, Math.max(riverProfileY(Math.abs(o)) + 0.04, C.waterY - 0.04), z); uv.push(x / 14, -z / 14); }   /* at the water's edge the sand lies a finger under the water's level (the bed dips 0.6 m lower there, and the forest's coarse ground showed through as a green line) */
+      if (i && rows[i] && rows[i - 1]) for (let j = 0; j < M - 1; j++) { const a = (i - 1) * M + j, b = a + 1, c = i * M + j, d = c + 1; idx.push(a, b, c, b, d, c); }
+    }
+    if (!idx.length) return;
+    { const a = idx[0] * 3, b = idx[1] * 3, c = idx[2] * 3, ny = (v[b + 2] - v[a + 2]) * (v[c] - v[a]) - (v[b] - v[a]) * (v[c + 2] - v[a + 2]); if (ny < 0) for (let t = 0; t < idx.length; t += 3) { const q = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = q; } }   /* its top faces up */
+    const n = v.length / 3, g = new THREE.BufferGeometry(), zero = () => new THREE.Float32BufferAttribute(new Float32Array(n), 1);
+    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("rk", zero()); g.setAttribute("fo", zero()); g.setAttribute("ff", zero());
+    g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, this.groundMat); m.receiveShadow = true; this.g.scene.add(m); this.bank101 = { rows: rows.filter(Boolean).length, tris: idx.length / 3 };
   }
   // the walkable floor joined to the camp (5 m cells): spawns, chests and targets go only where you can get to
   buildReach() {
@@ -209,6 +353,8 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
       { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(vv, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(vu, 2)); g.setIndex(vi); g.computeVertexNormals(); const m = new THREE.Mesh(g, rock); m.receiveShadow = true; scene.add(m); }
       { const fv = [], fu = [], fz = [], fi = []; for (let i = 0; i <= ns; i++) for (const u of [-A - 0.4, A + 0.4]) { const [x, z] = at(i * ds, u); fv.push(x, 0.02, z); fu.push(x / 14, -z / 14); fz.push(0); if (i && u > 0) { const e = (i - 1) * 2; fi.push(e, e + 1, e + 2, e + 1, e + 3, e + 2); } }
         const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(fv, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(fu, 2)); for (const nm of ["rk", "fo", "ff"]) g.setAttribute(nm, new THREE.Float32BufferAttribute(fz, 1)); g.setIndex(fi); g.computeVertexNormals(); const m = new THREE.Mesh(g, this.groundMat || this.darkMat); m.receiveShadow = true; scene.add(m); }   /* the bore's own level floor */
+      { const av = [], au = [], az = [], ai = []; for (const [s0, s1] of [[-1.2, 0.4], [L - 0.4, L + 1.2]]) { const b0 = av.length / 3; for (const sa of [s0, s1]) for (const u of [-(A + 0.4), A + 0.4]) { const [x, z] = at(sa, u); av.push(x, 0.02, z); au.push(x / 14, -z / 14); az.push(0); } ai.push(b0, b0 + 1, b0 + 2, b0 + 1, b0 + 3, b0 + 2); }
+        const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(av, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(au, 2)); for (const nm of ["rk", "fo", "ff"]) g.setAttribute(nm, new THREE.Float32BufferAttribute(az, 1)); g.setIndex(ai); g.computeVertexNormals(); const m = new THREE.Mesh(g, this.groundMat || this.darkMat); m.receiveShadow = true; scene.add(m); }   /* update 101: the bore's floor runs a step out past each mouth, under the ground's own edge there (a threshold: no gap between the two) */
       for (const [s0, i] of [[0.8, 0], [L - 0.8, ns]]) for (let u = A + 1.4; u <= Wt + 0.01; u += 1.4) for (const sd of [1, -1]) { const [x, z] = at(s0, u * sd), j = Math.round((u * sd + Wt) / du), top = Hs[i * (nu + 1) + Math.max(0, Math.min(nu, j))]; w.addBox(x - 0.8, x + 0.8, -1, top - 0.1, z - 0.8, z + 0.8); }   /* the mouths' faces are solid beside the arch: the hollow under the top is shut */
       // update 82: the arch of bone at both mouths (the scan), the rings of the dead thing's spine
       const arch = this.g.assets.glb.sv_bonearch;
@@ -471,9 +617,10 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
   }
   inTent(x, z) { const C = K().camp; return Math.hypot(x - C.x, z - C.z) < C.r; }
   // ---------------- the Therizinosaurus dens: a small skull cave, the gift chest in its mouth ----------------
-  buildDens() {
+  buildDens() { for (const D of K().dens) this.addDen(D); }
+  addDen(D) {
     const S = K();
-    for (const D of S.dens) {
+    {
       // update 82: the den is a MOUTH in the rock (the carved-cave scan), teeth hanging over a dark cave; the chest sits
       // in the mouth and the keeper stands on the sand before it. (The small skull stays only if the scan is missing.)
       const useCave = !!this.g.assets.glb[S.denModel];
@@ -529,7 +676,7 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
     if (this.hendrik) consider(this.hendrik.x, this.hendrik.z, p.pos.y, `${S.talk} [${STR.interact}]`, () => this.openHendrik());
     if (this.campChest) consider(this.campChest.x, this.campChest.z, this.campChest.y, `${STR.openStorage} [${STR.interact}]`, () => g.openStorage(this.storage, S.campChest));
     if (this.eyeChest) consider(this.eyeChest.x, this.eyeChest.z, this.eyeChest.y, `${STR.openStorage} [${STR.interact}]`, () => g.openStorage(this.eyeStorage, S.eyeChest));
-    for (const f of this.fires) consider(f.x, f.z, f.y, `${STR.cookFirePrompt} [${STR.interact}]`, () => g.tryCook(f, true));
+    for (const f of this.fires) consider(f.x, f.z, f.y, g.fixed.fireLabel(STR.cookFirePrompt), () => g.tryCook(f, true));
     // the dens: the gift, and feeding the keeper
     for (const d of this.dens) {
       const near = Math.hypot(p.pos.x - d.cx, p.pos.z - d.cz) < 3.2;
@@ -539,7 +686,7 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
     // mining and digging: hold F
     const pick = sel && (sel.id === "pickaxe" || sel.id === "et_pickaxe" || sel.id === "fossil_pickaxe") ? sel.id : null;
     for (const s of this.stones) { if (s.left <= 0 || Math.hypot(p.pos.x - s.x, p.pos.z - s.z) > 3.4) continue; if (pick) consider(s.x, s.z, s.y, `${this.mining && this.mining.s === s ? S.mining.replace("%n", Math.round(100 * this.mining.t / this.mining.need)) : S.minePrompt} [${STR.interact}]`, () => this.mineStart(s, pick)); else consider(s.x, s.z, s.y, S.needPick, () => { g.ui.toast(S.needPick); g.audio.sDeny(); }); }
-    for (const d of this.digs) { if (d.dugDay === g.dayNum || Math.hypot(p.pos.x - d.x, p.pos.z - d.z) > 3.0) continue; if (sel && sel.id === "spade") consider(d.x, d.z, 0, `${this.digging && this.digging.d === d ? S.digging.replace("%n", Math.round(100 * this.digging.t / this.digging.need)) : S.digPrompt} [${STR.interact}]`, () => this.digStart(d)); else consider(d.x, d.z, 0, S.needSpade, () => { g.ui.toast(S.needSpade); g.audio.sDeny(); }); }
+    for (const d of this.digs) { if (d.dugDay === g.dayNum || Math.hypot(p.pos.x - d.x, p.pos.z - d.z) > 3.0) continue; if (sel && sel.id === "spade") consider(d.x, d.z, d.y || 0, `${this.digging && this.digging.d === d ? S.digging.replace("%n", Math.round(100 * this.digging.t / this.digging.need)) : S.digPrompt} [${STR.interact}]`, () => this.digStart(d)); else consider(d.x, d.z, d.y || 0, S.needSpade, () => { g.ui.toast(S.needSpade); g.audio.sDeny(); }); }
     if (this.dungeon) { this.dungeon.interact(consider, p); }   /* update 93 */ /* the climb: two anchors, held and selected, at the foot of the skull below its eye */
     if (this.eyePos && this.skullMesh) { const SC = K().skullCave; const cf = this.dungeon.climbFoot || [this.eyePos.x, 0, this.eyePos.z], d = Math.hypot(p.pos.x - cf[0], p.pos.z - cf[2]); const anchors = inv.slots.reduce((n, s) => n + (s && s.id === "climbing_anchor" ? s.count : 0), 0); const ok = sel && sel.id === "climbing_anchor" && anchors >= CFG.climbAnchorsNeeded; if (d < SC.climbR && p.pos.y < 4) consider(p.pos.x, p.pos.z, p.pos.y, ok ? `${S.climb} [${STR.interact}]` : S.climbNeed, () => { if (!ok) { g.ui.toast(S.climbNeed); g.audio.sDeny(); return; } this.climbToEye(); }); }
   }
@@ -727,13 +874,14 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
   /* update 100: the ground the valley gained (east of x = 1480 and south of z = 1480, to the new edge) has a picture of its own, in the
      same hand; the picture of the old ground is baked exactly as it was. Its mountains are the ones that stand there. */
   mapExt() { if (this._mapExt) return this._mapExt; const SQ = CFG.world.square, cx = 1480, cz = 1480;
-    return (this._mapExt = { x0: 280, z0: 40, x1: 280 + 2 * Math.ceil((SQ - 280) / 2), z1: 40 + 2 * Math.ceil((SQ - 40) / 2), cx, cz, poly: [[cx, 100], [SQ, 100], [SQ, SQ], [300, SQ], [300, cz], [cx, cz]],
-      hills: skullPeaks100().map(([x, z, ra, rw, H, an]) => [x, z, (ra + rw) * 0.36, H, an]) }); }
+    return (this._mapExt = { x0: 280, z0: 40, x1: 280 + 2 * Math.ceil((SQ - 280) / 2), z1: 40 + 2 * Math.ceil((SQ - 40) / 2), cx, cz, poly: (() => { const P = []; for (let x = cx; x < SQ; x += 12) P.push([x, north101(x)]); P.push([SQ, north101(SQ)], [SQ, SQ], [312, SQ], [312, 1520], [311, cz], [cx, cz]); return P; })(),   /* update 101: the sand's north line as it is drawn (not a ruler), and the river's east bank */
+      hills: skullPeaks100().concat(skullLine101()).map(([x, z, ra, rw, H, an]) => [x, z, (ra + rw) * 0.36, H, an]).concat(skullHills101()) }); }
   // update 94: the valley's layer of the map, drawn from the REAL ground (the heights, sampled once on 4 m cells), so a mountain on the map
   // is a mountain in the valley and nothing else is drawn as one. v93 was pale sand with grey inked blobs and a grey band along the
   // east and south edge ("simple white with cheap gray dots", "a wall I never asked for"), and it stopped 53 m short of the world's
   // edge (a green strip). Now it runs to the edge; the mountains there are drawn as every other mountain. Baked once, then only blitted.
-  mapPoly() { const SQ = CFG.world.square, b = this.bounds(), out = []; for (const [x, z] of K().poly) { if (skullGrow() > 0 && x >= b.x1 - 1 && z < b.z1 - 1) { out.push([x, z], [1480, 100], [SQ, 100]); continue; } out.push([x >= b.x1 - 1 ? SQ : x, z >= b.z1 - 1 ? SQ : z]); } return out; }   /* update 100: its north-east corner follows the real line (the cliff runs on east along z = 100) */
+  mapPoly() { const SQ = CFG.world.square, b = this.bounds(), out = []; for (const [x, z] of K().poly) { if (skullGrow() > 0 && x >= b.x1 - 1 && z < b.z1 - 1) { out.push([x, z], [1480, 100], [SQ, 100]); continue; } if (skullGrow() > 0 && z >= b.z1 - 1 && x < b.x1 - 1) { out.push([312, SQ], [312, 1520], [309, 1400], [x, z]); continue; }   /* update 101: down the river's EAST bank (it ran straight to the corner, over half the river) */
+    out.push([x >= b.x1 - 1 ? SQ : x, z >= b.z1 - 1 ? SQ : z]); } return out; }   /* update 100: its north-east corner follows the real line (the cliff runs on east along z = 100) */
   mapHeights(pad, W, Hc, mpp, ext) {
     if (ext) { if (this.mapHTx) return this.mapHTx; const SQ = CFG.world.square, G = 4, gx = Math.ceil(W * mpp / G) + 2, gz = Math.ceil(Hc * mpp / G) + 2, HT = new Float32Array(gx * gz);
       for (let j = 0; j < gz; j++) for (let i = 0; i < gx; i++) { const x = ext.x0 + i * G, z = ext.z0 + j * G; if (x > SQ || z > SQ || (x < ext.cx && z < ext.cz)) continue; HT[j * gx + i] = skullH(x, z); }
@@ -791,7 +939,8 @@ diffuseColor.rgb *= mix(svCol, mix(texture2D(grassMap, vec2(vWp.x, -vWp.z) * gra
     const signs = (f) => { const syms = [], add = (x, z, w, hg) => { const px = tx(x), py = ty(z); if (px < 1 || py < 1 || px > W - 2 || py > Hc - 2 || HH[(py | 0) * W + (px | 0)] < 5) return; syms.push([px, py + w * 0.4, w * f, hg * f]); };
       for (const [hx, hz, r, h, a] of (ext ? ext.hills : skullHills())) { const w = r * k * 1.12; add(hx, hz, w, w * (0.85 + h / 55 * 0.7)); if (r > 33) for (const s3 of [-1, 1]) add(hx + Math.cos(a) * r * 0.75 * s3, hz + Math.sin(a) * r * 0.75 * s3 + 4, w * 0.6, w * 0.6); }
       const along = (pts, step, w, hk, jit, off = 0) => { for (let i = 0; i + 1 < pts.length; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L, nz = (x1 - x0) / L; for (let d = step * 0.5; d < L; d += step) { const j = (rnd() - 0.5) * jit + off, ww = w * (0.8 + rnd() * 0.45); add(x0 + (x1 - x0) * d / L + nx * j, z0 + (z1 - z0) * d / L + nz * j, ww, ww * hk); } } };
-      for (const line of (ext ? [[[ext.cx, 100], [CFG.world.square, 100]]] : S.ridges)) along(line, 27, 11.5, 1.15, 8);
+      if (!ext) for (const line of S.ridges) along(line, 27, 11.5, 1.15, 8);   /* update 101: the line along z = 100 is separate mountains now (they are in ext.hills) */
+      if (!ext) for (const [hx, hz, r, h] of skullHills101()) { const w = r * k * 1.12; add(hx, hz, w, w * (0.85 + h / 55 * 0.7)); }   /* the new hills that stand on the old picture's ground */
       if (!ext) { const edge = []; for (let i = 0; i <= S.edgeN; i++) edge.push(P0[i]); along(edge, 30, 12.5, 1.2, 8); }
       if (S.edgeWall && !ext) { const wall = []; for (let i = S.edgeN; i <= S.edgeN + 2; i++) wall.push(P0[i]); along(wall, 46, 21, 1.45, 10, -6); along(wall, 40, 13.5, 1.2, 10, -34); }
       syms.sort((p, q) => p[1] - q[1]); for (const m of syms) mount(m[0], m[1], m[2], m[3]); };

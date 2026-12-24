@@ -16,13 +16,15 @@
 // and the map painting. The two Alioramus live in entities.js and only ask
 // this module where the desert is.
 import * as THREE from "three";
-import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=100";   /* update 91: the bone bridge */
-import { CFG } from "./config.js?v=100";
-import { cityFlatten, cityLakeDip } from "./eternius.js?v=100";   // update 39
-import { STR } from "../strings.js?v=100";
+import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=101";   /* update 91: the bone bridge */
+import { CFG } from "./config.js?v=101";
+import { cityFlatten, cityLakeDip } from "./eternius.js?v=101";   // update 39
+import { cityFlatten0, cityMoved101 } from "./eternius_frame.js?v=101";   /* update 101 */
+import { skullBank101 } from "./skull_shape.js?v=101";   /* update 101: which bank is Skull Valley's */
+import { STR } from "../strings.js?v=101";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { ClipAnimator } from "./skeletal.js?v=100";
+import { ClipAnimator } from "./skeletal.js?v=101";
 
 const D = () => CFG.desert;
 
@@ -324,7 +326,8 @@ export class Desert {
       const M = offs.length, g = new THREE.BufferGeometry(), v = [], uv = [], idx = [];
       for (let i = 0; i < this.pts.length; i++) {
         const sg = this.seg[Math.min(i, this.seg.length - 1)], nx2 = -sg.tz, nz2 = sg.tx, [px, pz] = this.pts[i], u = (i < this.seg.length ? sg.s0 : this.length) / 8;
-        for (let j = 0; j < M; j++) { const o = offs[j]; v.push(px + nx2 * o, riverProfileY(Math.abs(o)) + 0.04, pz + nz2 * o); uv.push(u, o / 8); }
+        const bx = px - nx2 * (HW + 4), bz = pz - nz2 * (HW + 4), valley = skullBank101(bx, bz);   /* update 101: along Skull Valley the soil ends UNDER the water's edge (a hand inside it) - the valley's bank is its own sand (the soil lay on top of it there, a dry brown strip with leaves) */
+        for (let j = 0; j < M; j++) { const o = valley ? Math.max(offs[j], -(HW - 0.25)) : offs[j]; v.push(px + nx2 * o, riverProfileY(Math.abs(o)) + 0.04, pz + nz2 * o); uv.push(u, o / 8); }
         if (i) for (let j = 0; j < M - 1; j++) { const a = (i - 1) * M + j, b = a + 1, c = i * M + j, d = c + 1; idx.push(a, b, c, b, d, c); }
       }
       g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -459,12 +462,14 @@ export class Desert {
       const ca = assets.glb.cactus;
       let guard = 0;
       while (this.cacti.length < C.cactusCount && guard++ < 40000) {
-        const x = X0 + 10 + rng() * (X1 - X0 - 20), z = Z0 + 10 + rng() * (Z1 - Z0 - 20);
+        let x = X0 + 10 + rng() * (X1 - X0 - 20), z = Z0 + 10 + rng() * (Z1 - Z0 - 20);
         if (!this.inDesertL(x, z) || this.riverDist(x, z) < 30) continue;
         if (Math.hypot(x - this.oasis.x, z - this.oasis.z) < 26) continue;
         if (Math.hypot(x - this.tent.x, z - this.tent.z) < 22) continue;
-        if (cityFlatten(x, z) < 1) continue;   // update 39: not in the city
-        if (this.cacti.some((q) => Math.hypot(q.x - x, q.z - z) < C.cactusSpacing)) continue;
+        if (cityFlatten0(x, z) < 1) continue;   // update 39: not in the city
+        if (this.cacti.some((q) => Math.hypot(q.sx - x, q.sz - z) < C.cactusSpacing)) continue;
+        const sx = x, sz = z, mv = cityMoved101(x, z);   /* update 101: a cactus on the spot the city now takes stands on the spot it left, the same step away (sx, sz: where the dice put it - what every later roll still measures from) */
+        if (mv) { [x, z] = mv; }
         const y = this.duneH(x, z);
         let mesh;
         if (ca) { mesh = ca.model.clone(); }
@@ -478,7 +483,7 @@ export class Desert {
         scene.add(mesh);
         w.addTree(x, z, 0.45);                       // solid, like a trunk
         w.occluders.push({ x, z, r: 0.9 });          // and it hides you from the sight-hunter
-        this.cacti.push({ x, z, y, mesh });
+        this.cacti.push({ x, z, y, mesh, sx, sz });
       }
     }
     // --- Idris's tent, his bedroll and the man himself
@@ -529,11 +534,12 @@ export class Desert {
         if (!this.inDesertL(x, z) || this.riverDist(x, z) < 26) continue;
         if (Math.hypot(x - this.oasis.x, z - this.oasis.z) < 22) continue;
         if (Math.hypot(x - this.tent.x, z - this.tent.z) < 18) continue;
-        if (cityFlatten(x, z) < 1) continue;   // update 39
+        if (cityFlatten0(x, z) < 1) continue;   // update 39
         if (spots.some(([qx, qz]) => Math.hypot(qx - x, qz - z) < C.chestSpacing)) continue;
-        if (this.cacti.some((q) => Math.hypot(q.x - x, q.z - z) < 6)) continue;
+        if (this.cacti.some((q) => Math.hypot(q.sx - x, q.sz - z) < 6)) continue;
         spots.push([x, z]);
       }
+      for (const sp of spots) { const mv = cityMoved101(sp[0], sp[1]); if (mv) { sp[0] = mv[0]; sp[1] = mv[1]; this.chestsMoved101 = (this.chestsMoved101 || 0) + 1; } }   /* update 101: as the cacti */
       this.chestSpots = spots.map(([x, z]) => [x, z, false, this.duneH(x, z)]);
     }
   }
@@ -548,11 +554,38 @@ export class Desert {
       if (kind === "remotus" ? (rd < 28 || rd > C.riverBand) : rd < C.riverMin) continue;
       if (Math.hypot(x - this.tent.x, z - this.tent.z) < 45) continue;
       if (Math.hypot(x - this.oasis.x, z - this.oasis.z) < 30) continue;
-      if (cityFlatten(x, z) < 1) continue;   // update 39: no hunter is born in the city
+      if (cityFlatten0(x, z) < 1) continue;   // update 39: no hunter is born in the city
       if (out.some(([qx, qz]) => Math.hypot(qx - x, qz - z) < 40)) continue;
       out.push([x, z]);
     }
     return out;
+  }
+  /* update 101 (prompt 41c: "spread them around the entire desert so you're not getting chased too easily but you also have to be
+     careful no matter where you are"): n home grounds spread evenly over the WHOLE desert as it now is, the grown ring included.
+     A few thousand points of open sand, own dice; n of them chosen farthest apart, then each pulled to the middle of the sand
+     nearest to it and the split made again, twelve times - which leaves every home about as far from its neighbours as any other.
+     Open sand: not by the river, the tent, the oasis, the city or a named place. */
+  homes101(n, seed) {
+    const W = CFG.world, Q = W.square, ET = CFG.eternius; let sd = seed >>> 0;
+    const rnd = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = sd; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const cand = [];
+    for (let guard = 0; cand.length < 2600 && guard < 200000; guard++) {
+      const x = -Q + 30 + rnd() * (700 + Q - 30), z = -Q + 30 + rnd() * (2 * Q - 60);
+      if (!this.inDesert(x, z) || this.riverDist(x, z) < 34) continue;
+      if (Math.hypot(x - this.tent.x, z - this.tent.z) < 60 || Math.hypot(x - this.oasis.x, z - this.oasis.z) < 40) continue;
+      if (cityFlatten(x, z) < 1 || Math.hypot(x - ET.cx, z - ET.cz) < ET.mountainR + 90) continue;
+      if ((CFG.locations || []).some((L) => Math.hypot(x - L.x, z - L.z) < (L.r || 12) + 40)) continue;
+      cand.push([x, z]);
+    }
+    if (cand.length < n) return cand;
+    let C = [cand[0]];
+    while (C.length < n) { let best = 0, bd = -1; for (let i = 0; i < cand.length; i++) { let d = 1e9; for (const q of C) d = Math.min(d, Math.hypot(q[0] - cand[i][0], q[1] - cand[i][1])); if (d > bd) { bd = d; best = i; } } C.push(cand[best]); }
+    for (let it = 0; it < 12; it++) {
+      const sum = C.map(() => [0, 0, 0]);
+      for (const p of cand) { let b = 0, bd = 1e9; for (let i = 0; i < C.length; i++) { const d = Math.hypot(C[i][0] - p[0], C[i][1] - p[1]); if (d < bd) { bd = d; b = i; } } sum[b][0] += p[0]; sum[b][1] += p[1]; sum[b][2]++; }
+      C = C.map((q, i) => (sum[i][2] ? [sum[i][0] / sum[i][2], sum[i][1] / sum[i][2]] : q));
+    }
+    return C.map((q) => { let b = cand[0], bd = 1e9; for (const p of cand) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; b = p; } } return [b[0], b[1]]; });
   }
   /* update 98: n more hunters of one kind, each on the open sand farthest from every hunter already there - the same rules as
      spawnsFor (its own band by the river, never in the city, the tent, the oasis), and never at a named place */

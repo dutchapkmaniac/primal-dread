@@ -1,6 +1,10 @@
 // update 100 (prompt 41b): THE QUETZALCOATLUS (Swamp.quetz). At most once a game day, somewhere dry in the swamp, the mist
 // thickens and one stands in front of you: two times in three the small red one (Q. lawsoni, 3 m), else the great black one
-// (Q. northropi, 8 m). What each does is the owner's rule set and is told NOWHERE in the game:
+// (Q. northropi, 8 m).
+// update 101 (prompt 41c): the mist is LOCAL. A bank of the swamp's own mist, thicker than the usual, forms in front of you
+// (the sky and the far trees stay as they are); the bird comes through it toward you - for the first seconds only its shape
+// behind the mist - and steps out of it at a stride. The rules below begin the moment it stands clear of the mist.
+// What each does is the owner's rule set and is told NOWHERE in the game:
 //   lawsoni  - walk AT it and it takes fright and flies off; step back or aside and it runs you down (on foot, slower than your
 //              run, faster than your walk, a T-Rex's bite); stand still and it comes to look at you and walks off again. A beast
 //              that goes for you frightens it away.
@@ -10,10 +14,10 @@
 // Neither can be hurt. Nothing here is a placement: where and when one appears is chance while you play (Math.random).
 // Machinery fields start with "_" (the save skips them); the day of the last meeting is Swamp.quetzDay.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=100";
-import { STR } from "../strings.js?v=100";
-import { riggedCreature, driveCreature } from "./skeletal.js?v=100";
-import { swampOn, inSwamp, swampEdgeDist, swampDepth, swampGround, inStillPond, inLabRect, inLabTrench } from "./swamp_shape.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { STR } from "../strings.js?v=101";
+import { riggedCreature, driveCreature } from "./skeletal.js?v=101";
+import { swampOn, inSwamp, swampEdgeDist, swampDepth, swampGround, inStillPond, inLabRect, inLabTrench } from "./swamp_shape.js?v=101";
 
 const Q = () => CFG.quetz;
 const TAU = Math.PI * 2;
@@ -59,7 +63,8 @@ export class SwampQuetz {
     this._on = null;                  // the one that is here now: "l" | "n" | null
     this._st = "none"; this._stT = 0; this._t = 0;
     this._x = 0; this._z = 0; this._y = 0; this._yaw = 0; this._v = 0; this._gs = 0; this._air = false; this._alt = 0; this._bank = 0;
-    this._mist = 0; this._mistOn = false; this._mistD = 30; this._roll = 0; this._inT = 0; this._pend = null;
+    this._mist = 0; this._mistOn = false; this._roll = 0; this._inT = 0; this._pend = null;
+    this._bank = null; this._ix = 0; this._iz = 0;   // the bank of mist it comes out of, and where it starts from
     this._px = 0; this._pz = 0; this._mx = 0; this._mz = 0; this._still = 0; this._moved = 0;   // what you did since you last stood still
     this._atk = 0; this._chT = 0; this._lose = 0; this._safe = 0; this._stall = 0; this._sx = 0; this._sz = 0; this._snd = 0; this._flap = 0; this._step = 0;
     this._foe = null; this._tx = 0; this._tz = 0; this._look = 0; this._pitch = 0; this._strike = 0; this._hit = false; this._hunting = false; this._err = 0;
@@ -75,6 +80,29 @@ export class SwampQuetz {
       for (const o of [stand, fly]) { o.visible = false; o.rotation.order = "YXZ"; scene.add(o); }
       this._b[k] = { stand, fly, h: D.y, hl: D.z / 2, r: Math.max(0.6, D.x * 0.3) };
     }
+    this._buildBank();
+  }
+  /* update 101: the bank of mist a bird comes out of - the swamp's own mist (its picture, its planes that turn to face you), a few
+     of them deep and close together. Built here, hidden, so that the first meeting builds nothing. */
+  _buildBank() {
+    const base = this._sw._mist; if (!base) return;
+    const N = Q().bank.planes, k = { value: 0 };
+    // one cloud a plane: thick in its middle, thin and ragged at its rim (the usual mist's picture is a long flat band - a stack of them stood there as a slab)
+    const cv = document.createElement("canvas"); cv.width = 256; cv.height = 256; const c = cv.getContext("2d");
+    let seed = 101; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 110; i++) { const a = rnd() * TAU, d = Math.pow(rnd(), 0.75) * 78, x = 128 + Math.cos(a) * d * 1.12, y = 128 + Math.sin(a) * d * 0.9, r = 20 + rnd() * 34 * (1 - d / 110), gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(255,255,255,0.13)"); gr.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: 0x7d7552, opacity: 1 });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uMistK = k;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vMistW;").replace("#include <project_vertex>", "#include <project_vertex>\nvMistW = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vMistW; uniform float uMistK;").replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.a *= uMistK * smoothstep(2.0, 9.0, distance(cameraPosition, vMistW));");
+    };
+    mat.customProgramCacheKey = () => "quetzbank101";
+    const inst = new THREE.InstancedMesh(base.inst.geometry, mat, N); inst.frustumCulled = false; inst.visible = false; inst.renderOrder = 3; this._sw.scene.add(inst);
+    const list = []; for (let i = 0; i < N; i++) list.push({ x: 0, y: 0, z: 0, w: 1, h: 1, vx: 0, vz: 0 });
+    this._bank = { inst, mat, k, list, dummy: new THREE.Object3D() };
+    this._bankPlace();
   }
   ready(k) { return !!this._b[k]; }
   active() { return !!this._on; }
@@ -93,7 +121,7 @@ export class SwampQuetz {
     if (!this._on) { this._wait(dt); return; }
     this._stT += dt; this._atk -= dt; this._snd -= dt;
     const C = Q()[this._on], d = Math.hypot(p.pos.x - this._x, p.pos.z - this._z);
-    this._d = d; this._mistD = d;
+    this._d = d;
     this._go = false; this._spd = 0; this._lookOn = true; this._pitchT = 0;
     if (p.dead && this._st !== "flee" && this._st !== "gone") this._leave(false);
     if (this._on === "l") this._lawsoni(dt, C, d); else this._northropi(dt, C, d);
@@ -127,7 +155,7 @@ export class SwampQuetz {
     if (this._pend) {   // the mist is closing in; then it stands there
       this._pend.t -= dt;
       if (!this._okHere()) { this._pend = null; this._mistOn = false; return; }
-      if (this._pend.t <= 0) { const k = this._pend.k; this._pend = null; if (!this._appear(k)) this._mistOn = false; }
+      if (this._pend.t <= 0) { const k = this._pend.k; this._pend = null; if (!this._appear(k, true)) this._mistOn = false; }
       return;
     }
     if (!this._okHere()) { this._inT = Math.max(0, this._inT - dt); return; }
@@ -137,8 +165,46 @@ export class SwampQuetz {
     this._roll = C.rollEvery;
     if (Math.random() > C.rollP) return;
     const k = Math.random() < C.chance ? "l" : "n";
-    if (!this._b[k] || !this._spot(k)) return;   // nowhere to stand just now: another moment
-    this._pend = { k, t: C.mistTime }; this._mistOn = true; this._mistD = C.mistFar;
+    this._begin(k);   // nowhere to stand just now: another moment
+  }
+  /* update 101: the meeting begins - the place it will stand at (in front of you), the bank of mist behind that place along your
+     line of sight, and the point in the back of the bank it starts from. */
+  _begin(k) {
+    const p = this._g.player, C = Q()[k], I = C.intro, B = this._b[k];
+    if (!B || !this._spot(k)) return false;
+    const ax = this._sx - p.pos.x, az = this._sz - p.pos.z, ad = Math.hypot(ax, az) || 1, ux = ax / ad, uz = az / ad;
+    const f0 = Math.max(1.5, B.hl * 0.5), want = f0 + I.depth + 1;
+    let back = 0;
+    for (let s = 2; s <= want + 1.99; s += 2) { const q = Math.min(s, want); if (!this._wade(this._sx + ux * q, this._sz + uz * q, C)) break; back = q; }
+    this._ix = this._sx + ux * back; this._iz = this._sz + uz * back;   // no room behind the place: it starts at the place itself, in the mist
+    this._bankSet(k, ux, uz, Math.max(-2, back - 1 - I.depth), back - 1 > 2 ? back - 1 : 4);
+    this._pend = { k, t: Q().bank.inT }; this._mistOn = true;
+    return true;
+  }
+  // ground it can walk on: in the swamp, not too deep for it, none of the places it keeps out of
+  _wade(x, z, C) {
+    if (!inSwamp(x, z) || swampEdgeDist(x, z) < 4 || swampDepth(x, z) > C.wadeMax) return false;
+    return !(inStillPond(x, z, 4) || inLabRect(x, z, 4) || inLabTrench(x, z, 4) || this._g.world.isSafe(x, z, swampGround(x, z)));
+  }
+  // the bank's planes: one behind the other from s0 to s1 metres behind the place, so that it shows more of itself with every step
+  _bankSet(k, ux, uz, s0, s1) {
+    const M = this._bank; if (!M) return;
+    const I = Q()[k].intro, H = this._b[k].h * I.tall, N = M.list.length;
+    M.list.forEach((m, i) => {
+      const s = s0 + ((i + Math.random()) / N) * (s1 - s0), u = (Math.random() - 0.5) * I.width * 0.7;
+      m.x = this._sx + ux * s - uz * u; m.z = this._sz + uz * s + ux * u;
+      m.w = I.width * (0.75 + Math.random() * 0.7); m.h = H * (0.7 + Math.random() * 0.6);
+      m.y = Math.max(swampGround(m.x, m.z), CFG.swamp.waterY) - m.h * (0.3 + Math.random() * 0.14);   // the cloud's thick middle stands on the ground, at the bird's height
+      m.vx = (Math.random() - 0.5) * 0.3; m.vz = (Math.random() - 0.5) * 0.3;
+    });
+  }
+  _bankPlace(dt = 0) {
+    const M = this._bank, cam = this._g.camera && this._g.camera.position; if (!M || !cam) return;
+    M.list.forEach((m, i) => {
+      m.x += m.vx * dt; m.z += m.vz * dt;
+      M.dummy.position.set(m.x, m.y, m.z); M.dummy.rotation.set(0, Math.atan2(cam.x - m.x, cam.z - m.z), 0); M.dummy.scale.set(m.w, m.h, 1); M.dummy.updateMatrix(); M.inst.setMatrixAt(i, M.dummy.matrix);
+    });
+    M.inst.instanceMatrix.needsUpdate = true;
   }
   // you: in the swamp, on dry ground, not in a safe place, nothing after you, not being carried
   _okHere() {
@@ -170,13 +236,16 @@ export class SwampQuetz {
     for (const b of g.world.boxes) if (x > b.minX - rad && x < b.maxX + rad && z > b.minZ - rad && z < b.maxZ + rad && b.maxY > swampGround(x, z) + 0.3) return false;
     return true;
   }
-  _appear(k) {
+  /* intro (update 101): it starts in the back of its bank of mist and comes out of it to the place; without it (the harness) it
+     stands at the place at once. */
+  _appear(k, intro = false) {
     const g = this._g, p = g.player, B = this._b[k];
-    if (!B || !this._dry(this._sx, this._sz, B.r + 0.5)) { if (!this._spot(k)) return false; }
-    this._on = k; this._x = this._sx; this._z = this._sz; this._y = swampGround(this._x, this._z);
-    this._yaw = Math.atan2(p.pos.x - this._x, p.pos.z - this._z); this._d = this._mistD = Math.hypot(p.pos.x - this._x, p.pos.z - this._z); this._stuck = 0;
+    if (!B || !this._dry(this._sx, this._sz, B.r + 0.5)) { if (intro || !this._spot(k)) return false; }
+    this._on = k; this._x = intro ? this._ix : this._sx; this._z = intro ? this._iz : this._sz; this._y = swampGround(this._x, this._z);
+    this._yaw = Math.atan2(p.pos.x - this._x, p.pos.z - this._z); this._d = Math.hypot(p.pos.x - this._x, p.pos.z - this._z); this._stuck = 0; this._chk = 0; this._cx0 = this._x; this._cz0 = this._z;
     this._air = false; this._alt = 0; this._v = 0; this._gs = 0; this._hunting = false; this._foe = null; this._strike = 0; this._hit = false; this._fights = 0;
-    this._set("watch"); this._clearAct(); this._still = 0; this._atk = 0; this._lose = 0; this._safe = 0; this._chT = 0; this._look = 0; this._pitch = 0;
+    this._set(intro ? "intro" : "watch"); this._clearAct(); this._still = 0; this._atk = 0; this._lose = 0; this._safe = 0; this._chT = 0; this._look = 0; this._pitch = 0;
+    if (!intro) this._mistOn = false;
     this._sw.quetzDay = g.dayNum;
     B.stand.visible = true; B.fly.visible = false;
     this._place();
@@ -184,11 +253,20 @@ export class SwampQuetz {
     return true;
   }
   _set(st) { this._st = st; this._stT = 0; }
+  /* update 101: out of the mist, at a stride, to the place it stands at. Nothing you do counts yet: the rules begin when it stands
+     clear (and a bird you walked up to in the mist stands where it is). */
+  _intro(C) {
+    const I = C.intro, toS = Math.hypot(this._sx - this._x, this._sz - this._z);
+    this._pitchT = 0.08;
+    if (toS > 0.7 && this._stT < I.maxT && this._d > C.appear[0] - 4 && !(this._stuck > 0)) { this._aim(this._sx, this._sz, I.speed, 3); return; }
+    this._set("watch"); this._clearAct(); this._still = 0; this._mistOn = false;
+  }
 
   // ---------------------------------------------------------------- Q. lawsoni
   _lawsoni(dt, C, d) {
     const g = this._g, p = g.player, st = this._st, act = this._stT < Q().grace && st === "watch" ? 0 : this._act();
     if (st === "flee" || st === "gone") { this._away(dt, C); return; }
+    if (st === "intro") { this._intro(C); return; }
     // a beast that goes for you frightens it off - whatever it was doing
     if (this._sw.life.attacker && this._sw.life.attacker()) { this._fright(); return; }
     if (st === "attack") { this._lawAttack(dt, C, d); return; }
@@ -244,6 +322,7 @@ export class SwampQuetz {
   _northropi(dt, C, d) {
     const g = this._g, p = g.player, st = this._st, life = this._sw.life;
     if (st === "flee" || st === "gone") { this._away(dt, C); return; }
+    if (st === "intro") { this._intro(C); return; }
     if (st === "fight") { this._fight(dt, C); return; }
     if (st === "hunt") { this._hunt(dt, C, d); return; }
     // a beast goes for you: it goes for the beast
@@ -451,23 +530,20 @@ export class SwampQuetz {
   _sound(key, range, vol, rate) { const A = this._g.audio; if (A && A.buf && A.buf[key]) A.play3d(key, Math.min(this._d ?? 30, range * 0.85), this._pan(), range, vol, rate); }
 
   // ---------------------------------------------------------------- the mist (after the world's light is set for the frame)
+  /* update 101: only the bank. The scene's own mist, its colour and the sky are not touched (update 100 drew the whole swamp in:
+     "I don't need the entire sky to look this white. Just add more mist around it"). */
   applyMist(dt) {
-    const g = this._g, fog = g.scene && g.scene.fog; if (!fog) return;
-    const on = this._mistOn || !!this._on;
-    const rate = on ? 1 / Math.max(0.5, Q().mistTime * 0.8) : 1 / Q().mistFade;
+    const M = this._bank; if (!M) return;
+    const C = Q().bank, on = this._mistOn, rate = on ? 1 / C.inT : 1 / C.fade; dt = dt || 0;
     this._mist += clamp((on ? 1 : 0) - this._mist, -rate * dt, rate * dt);
-    if (this._mist < 0.002) { this._mist = 0; return; }
-    const m = this._mist, C = Q(), far = Math.max(C.mistFar, Math.min((this._on ? this._mistD : C.mistFar) + 20, 86));
-    if (fog.far > far) fog.far += (far - fog.far) * m;
-    fog.near += (Math.min(fog.near, 3) - fog.near) * m;
-    // the mist is pale enough, at any hour, for a body to stand out against it
-    const l = fog.color.r * 0.3 + fog.color.g * 0.59 + fog.color.b * 0.11, pale = this._pale || (this._pale = new THREE.Color());
-    pale.setRGB(Math.max(fog.color.r, 0.2) * 1.12 + 0.03, Math.max(fog.color.g, 0.215) * 1.12 + 0.03, Math.max(fog.color.b, 0.205) * 1.12 + 0.03);
-    const k = m * (l < 0.2 ? 0.8 : 0.45);
-    fog.color.lerp(pale, k);
-    if (g.scene.background && g.scene.background.isColor) g.scene.background.lerp(pale, k);
+    if (this._mist < 0.002) { this._mist = 0; if (M.inst.visible) M.inst.visible = false; return; }
+    M.inst.visible = true; M.k.value = sm(this._mist) * C.k;
+    /* the colour of the swamp's own mist at this hour (what the far trees fade into), a shade paler: thick mist standing close by,
+       not a light. (The usual mist's cream, stacked this deep, stood there as a white glowing box.) */
+    const f = this._g.scene.fog, lift = C.lift + C.liftNight * (this._g.world.nightK || 0); if (f) M.mat.color.setRGB(f.color.r * C.pale + lift, f.color.g * C.pale + lift, f.color.b * C.pale + lift);
+    this._bankPlace(dt);
   }
 
-  onPlayerDeath() { if (this._on) { if (this._air || this._st === "flee") this._end(); else this._leave(true); } this._pend = null; this._mistOn = !!this._on; }
-  afterLoad() { this._end(); this._mist = 0; this._clearAct(); }
+  onPlayerDeath() { if (this._on) { if (this._air || this._st === "flee") this._end(); else this._leave(true); } this._pend = null; this._mistOn = false; }
+  afterLoad() { this._end(); this._mist = 0; if (this._bank) this._bank.inst.visible = false; this._clearAct(); }
 }

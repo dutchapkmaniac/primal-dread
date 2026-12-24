@@ -1,6 +1,6 @@
-import { STR } from "../strings.js?v=100";
-import { CFG } from "./config.js?v=100";
-import { iconUrl } from "./items.js?v=100";
+import { STR } from "../strings.js?v=101";
+import { CFG } from "./config.js?v=101";
+import { iconUrl } from "./items.js?v=101";
 
 const $ = (s) => document.querySelector(s);
 
@@ -593,7 +593,7 @@ export class UI {
       e.preventDefault();
     } else if (e.code === "Escape") {
       const scr = $("#screen");
-      const closer = scr?.querySelector("#pnlClose") || scr?.querySelector("button:last-of-type");
+      const closer = scr?.querySelector("#pnlClose") || scr?.querySelector("[data-esc]") || scr?.querySelector("button:last-of-type");   /* update 101: the pause menu names its own button, so one more button beside it changes nothing */
       closer?.click();
       e.preventDefault();
     }
@@ -644,7 +644,8 @@ export class UI {
         ${saved ? `<button id="newBtn" style="background:linear-gradient(180deg,#3c4438,#252b21);color:#cdd3c8;border-color:#5a6350">${STR.saveNew}</button>` : ""}
         <button id="ctrlBtn" style="background:linear-gradient(180deg,#3c4438,#252b21);color:#cdd3c8;border-color:#5a6350">${STR.controlsBtn}</button>
         <button id="gfxBtn" style="background:linear-gradient(180deg,#3c4438,#252b21);color:#cdd3c8;border-color:#5a6350">${STR.gfxBtn}</button>
-        ${sv ? `<button id="saveBtn" style="background:linear-gradient(180deg,#3c4438,#252b21);color:#cdd3c8;border-color:#5a6350">${STR.saveBtn}</button>` : ""}
+        ${sv ? `<button id="saveBtn" data-esc="1" style="background:linear-gradient(180deg,#3c4438,#252b21);color:#cdd3c8;border-color:#5a6350">${STR.saveBtn}</button>` : ""}
+        ${resume && this.fixedApi ? `<button id="fxBtn" class="fxBtn${this.fixedApi.fresh() ? " new" : ""}"><img src="./assets/ui_dinohead.png" alt=""></button>` : ""}
       </div>
       ${saved ? `<p class="sub" id="saveLine">${this.saveLine(saved)}</p>` : ""}
       ${this.soundRowHtml()}
@@ -663,6 +664,7 @@ export class UI {
     if (sv) s.querySelector("#saveBtn").addEventListener("click", () => this.savePanel(() => this.menu(onPlay, resume), resume));
     s.querySelector("#ctrlBtn").addEventListener("click", () => this.controlsPanel(() => this.menu(onPlay, resume)));
     s.querySelector("#gfxBtn").addEventListener("click", () => this.gfxPanel(() => this.menu(onPlay, resume)));
+    const fx = s.querySelector("#fxBtn"); if (fx) fx.addEventListener("click", () => this.fixedApi.open(() => this.menu(onPlay, resume)));   /* update 101: the dinosaur's head - the books and the terminal */
   }
 
   // update 96: the saved game. "Day 3, saved 5 minutes ago"

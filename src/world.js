@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=100";   // update 40: the grass has a hole under the castle lake
+import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=101";   // update 40: the grass has a hole under the castle lake
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CFG } from "./config.js?v=100";
-import { Desert } from "./desert.js?v=100";   // update 36
-import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { Desert } from "./desert.js?v=101";   // update 36
+import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=101";
 
 // World geometry, colliders, zones and day/night environment.
 // North = -Z. Three-floor roman ruin at the origin; a winding sandy path
@@ -14,10 +14,10 @@ const V = { x: 0, z: 0 };
 const _eA = new THREE.Color(), _eB = new THREE.Color();
 function mixEnv(out, a, b, t) { for (const k of ["sky", "fog", "hemiSky", "hemiGnd", "sun"]) (out[k] ||= new THREE.Color()).copy(_eA.set(a[k])).lerp(_eB.set(b[k]), t); for (const k of ["fogNear", "fogFar", "hemi", "sunI"]) out[k] = a[k] + (b[k] - a[k]) * t; return out; }
 
-import { makeHills } from "./forest.js?v=100";
-import { pointInPoly, hiddenPathDist } from "./hidden.js?v=100";   // update 75   // update 69: the forest's mild hills
-import { skullInside, skullH, skullCell, skullGround, skullDrawn, inSkullExt } from "./skull_shape.js?v=100";   // update 81: Skull Valley's floor and cliffs
-import { swampOn, swampCell, swampCellAt, swampGround, swampDepth, swampMud, inSwamp, inStillPond } from "./swamp_shape.js?v=100";   // update 99: the Tethys Swamp
+import { makeHills } from "./forest.js?v=101";
+import { pointInPoly, hiddenPathDist } from "./hidden.js?v=101";   // update 75   // update 69: the forest's mild hills
+import { skullInside, skullH, skullCell, skullGround, skullDrawn, skullDrawn100, inSkullExt } from "./skull_shape.js?v=101";   // update 81: Skull Valley's floor and cliffs
+import { swampOn, swampCell, swampCellAt, swampGround, swampDepth, swampMud, inSwamp, inStillPond } from "./swamp_shape.js?v=101";   // update 99: the Tethys Swamp
 
 export class World {
   constructor(scene, assets, rng) {
@@ -335,13 +335,23 @@ export class World {
     // update 37: sized for the 916 m square, with a hole where the temple's cellar stairs go down
     {
       const H = 1300, S = CFG.portals.basement.stairs;   // update 40: wide enough that the mountain's hole lies inside the outline (earcut drops a hole that crosses it)
-      const shape = new THREE.Shape(); shape.moveTo(-H, -H); shape.lineTo(H, -H); shape.lineTo(H, H); shape.lineTo(-H, H); shape.closePath();
+      const shape = new THREE.Shape(); let etNotch = false;
+      { /* update 101: Eternius stands deeper in the desert, and its mountain's circle now crosses this plane's south-west corner. A hole
+           that crosses the outline is dropped by the triangulator (the grass would lie over the cavern city), so there the OUTLINE
+           itself goes round the mountain. */
+        const ET = CFG.eternius, rr = ET.mountainR - 1, ex = ET.cx, ey = -ET.cz, dxe = -H - ex, dye = -H - ey;
+        if (Math.hypot(dxe, dye) < rr && Math.abs(dxe) < rr && Math.abs(dye) < rr) {
+          const xa = ex + Math.sqrt(rr * rr - dye * dye), ya = ey + Math.sqrt(rr * rr - dxe * dxe), a0 = Math.atan2(ya - ey, dxe), a1 = Math.atan2(dye, xa - ex);
+          shape.moveTo(xa, -H); shape.lineTo(H, -H); shape.lineTo(H, H); shape.lineTo(-H, H); shape.lineTo(-H, ya);
+          for (let i = 1; i < 12; i++) { const t = a0 + (a1 - a0) * i / 12; shape.lineTo(ex + Math.cos(t) * rr, ey + Math.sin(t) * rr); }
+          shape.closePath(); etNotch = true;
+        } else { shape.moveTo(-H, -H); shape.lineTo(H, -H); shape.lineTo(H, H); shape.lineTo(-H, H); shape.closePath(); } }
       const hole = new THREE.Path(); hole.moveTo(S.x0, -S.z1); hole.lineTo(S.x1, -S.z1); hole.lineTo(S.x1, -S.z0); hole.lineTo(S.x0, -S.z0); hole.closePath();
       shape.holes.push(hole);
       // update 40: the castle lake and its moat are dug below the grass plane — cut the grass away under them
       { const lk = new THREE.Path(); lakeOutline(3).forEach(([a, b], i) => { const [x, z] = etWorld(a, b); i ? lk.lineTo(x, -z) : lk.moveTo(x, -z); }); lk.closePath(); shape.holes.push(lk); }
       // and under the mountain: the cavern city's floors lie below the grass plane
-      { const ET = CFG.eternius, mh = new THREE.Path(), rr = ET.mountainR - 1; for (let i = 0; i < 48; i++) { const t = (i / 48) * Math.PI * 2, x = ET.cx + Math.cos(t) * rr, y = -ET.cz + Math.sin(t) * rr; i ? mh.lineTo(x, y) : mh.moveTo(x, y); } mh.closePath(); shape.holes.push(mh); }
+      if (!etNotch) { const ET = CFG.eternius, mh = new THREE.Path(), rr = ET.mountainR - 1; for (let i = 0; i < 48; i++) { const t = (i / 48) * Math.PI * 2, x = ET.cx + Math.cos(t) * rr, y = -ET.cz + Math.sin(t) * rr; i ? mh.lineTo(x, y) : mh.moveTo(x, y); } mh.closePath(); shape.holes.push(mh); }
       // ShapeGeometry's UVs are metres: one tile per 5.7 m, as the old 280-over-1600 plane had
       const ground = new THREE.Mesh(new THREE.ShapeGeometry(shape, 1), mat("t_grass", 0.175, 0.175, 0x4a5540));
       this.grassMat = ground.material;   // update 71: the hill ground wears the same grass (metre UVs, the same repeat)
@@ -2653,7 +2663,7 @@ export class World {
     const leather = new THREE.MeshStandardMaterial({ color: 0x4a1e14, roughness: 0.75, metalness: 0.05 });
     const pages = new THREE.MeshStandardMaterial({ color: 0xe6d6ae, roughness: 0.95 });
     const ink = new THREE.MeshBasicMaterial({ color: 0x3a2a1a, transparent: true, opacity: 0.55 });
-    const bk = new THREE.Group(); bk.position.set(0, 1.06, 0.05); bk.rotation.x = -0.16; g.add(bk);
+    const bk = new THREE.Group(); bk.position.set(0, 1.06, 0.05); bk.rotation.x = -0.16; g.add(bk); this.scrollBookMesh = bk;   /* update 101: the book itself, so it can be taken */
     const cov = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.04, 0.74), leather); bk.add(cov);
     for (const sx of [-1, 1]) {
       const pb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.68), pages); pb.position.set(sx * 0.26, 0.08, 0); pb.rotation.z = sx * -0.06; bk.add(pb);
@@ -3294,7 +3304,7 @@ export class World {
     // Not on the desert's sand, not by the river, not on Skull Valley's new ground.
     { const LQ = W.sq99, NQ = W.square - 6; let sd = (CFG.seed ^ 0x5eed100) >>> 0;
       const br = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-      const okB = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > LQ + 2 && !this.desert.inDesert(x, z) && this.desert.riverDist(x, z) >= 20 && !(CFG.skull && skullDrawn(() => skullInside(x, z) || skullH(x, z) > 0));
+      const okB = (x, z) => Math.max(Math.abs(x), Math.abs(z)) > LQ + 2 && !this.desert.inDesert(x, z) && this.desert.riverDist(x, z) >= 20 && !(CFG.skull && skullDrawn100(() => skullInside(x, z) || skullH(x, z) > 0));   /* update 101: asked of the valley as update 100 drew it (skullDrawn100) - the same answers, so the same trees */
       let cellsB = 0; for (let x = -NQ; x <= NQ; x += 10) for (let z = -NQ; z <= NQ; z += 10) if (okB(x, z)) cellsB++;
       const want = Math.round(cellsB * 100 / 850), grid = new Map(), gk = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4); let nB = 0, guardB = 0;
       while (nB < want && guardB++ < 400000) {
@@ -3308,7 +3318,7 @@ export class World {
       this.bandTrees100 = nB; }
     /* update 98: the trees that stood where Skull Valley now runs on to the map's edge (the straight strip of forest grass behind its wall) are not drawn.
        Their colliders stay until main.js turns the valley's new edge on (cutValleyTrees), so nothing placed after them is placed anywhere else. */
-    const cut98 = this.valleyCut98 = new Set(positions.filter(([x, z]) => skullDrawn(() => inSkullExt(x, z) || skullH(x, z) > 0.3)));
+    const cut98 = this.valleyCut98 = new Set(positions.filter(([x, z]) => skullDrawn100(() => inSkullExt(x, z) || skullH(x, z) > 0.3)));   /* update 101: the same trees as update 100 took out, whatever the rock is now (no tree comes back, none goes) */
     const cut99 = this.swampTrees99 = new Set(positions.filter(([x, z]) => inSwamp(x, z)));   /* update 99: the trees inside the swamp's line are drawn by the swamp as its own trees, on the same spots (their colliders, shade and climbing stay) */
     const treeAsset = this.assets.glb.tree;
     const dummy = new THREE.Object3D();

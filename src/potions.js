@@ -4,10 +4,11 @@
 // of more than one), every potion drunk like food, and the running effects: scent, silence, thick skin, regeneration, poison
 // immunity, immortality, night vision, the stamina stride and the Dread potion's footprints. Chests add herbs, vials and potions.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=100";
-import { STR } from "../strings.js?v=100";
-import { iconUrl } from "./items.js?v=100";
-import { cityFlatten } from "./eternius.js?v=100";
+import { CFG } from "./config.js?v=101";
+import { STR } from "../strings.js?v=101";
+import { iconUrl } from "./items.js?v=101";
+import { cityFlatten } from "./eternius.js?v=101";
+import { cityFlatten0, cityMoved101 } from "./eternius_frame.js?v=101";   /* update 101 */
 
 const FX = () => CFG.potionFx;
 const fmt = (t) => { t = Math.max(0, Math.ceil(t)); const m = Math.floor(t / 60), s = t % 60; return `${m}:${s < 10 ? "0" : ""}${s}`; };
@@ -37,14 +38,15 @@ export class Potions {
       if (!des.inDesertL(x, z) || des.riverDist(x, z) < 30) continue;
       if (des.oasis && Math.hypot(x - des.oasis.x, z - des.oasis.z) < 26) continue;
       if (des.tent && Math.hypot(x - des.tent.x, z - des.tent.z) < 22) continue;
-      if (cityFlatten(x, z) < 1) continue;
-      if ((des.cacti || []).some((q) => Math.hypot(q.x - x, q.z - z) < 8)) continue;
+      if (cityFlatten0(x, z) < 1) continue;
+      if ((des.cacti || []).some((q) => Math.hypot((q.sx === undefined ? q.x : q.sx) - x, (q.sz === undefined ? q.z : q.sz) - z) < 8)) continue;
       if (this.aloes.some((q) => Math.hypot(q.x - x, q.z - z) < H.spacing)) continue;
       const y = w.groundHeight(x, z, 40);
       const grp = new THREE.Group(); grp.add(new THREE.Mesh(geoA, mat), new THREE.Mesh(geoB, mat));
       grp.position.set(x, y, z); grp.rotation.y = rng() * Math.PI; g.scene.add(grp);
       this.aloes.push({ x, z, y, taken: 0, empty: false, grp });
     }
+    for (const a of this.aloes) { const mv = cityMoved101(a.x, a.z); if (!mv) continue; a.x = mv[0]; a.z = mv[1]; a.y = w.groundHeight(a.x, a.z, 40); a.grp.position.set(a.x, a.y, a.z); this.aloesMoved101 = (this.aloesMoved101 || 0) + 1; }   /* update 101: an aloe on the spot the city now takes stands on the spot it left */
   }
   bladeInHand(p) { const s = p.inv.selected(); return !!(s && CFG.herbs.blades.includes(s.id)); }
   cutAloe(a) {

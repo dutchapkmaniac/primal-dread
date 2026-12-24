@@ -1,4 +1,4 @@
-import { CFG } from "./config.js?v=100";
+import { CFG } from "./config.js?v=101";
 
 // ============================================================================
 // update 40: the city's local frame, shared by eternius.js (the game logic),
@@ -27,6 +27,16 @@ export function cityFlatten(x, z) {
   const cm = Math.max(0, Math.min(1, (r - C.mountainR - 10) / 25));
   return Math.min(cf, cm);
 }
+/* update 101: the city moved. The desert's cacti, chests, aloes and first hunters are rolled with the game's own dice, and "not
+   in the city" is one of their tests: asked about the NEW spot, other candidates would fail and every roll after them would fall
+   differently (every cactus in the desert would stand somewhere else). So those tests keep asking about the spot the city left. */
+export function cityFlatten0(x, z) {
+  const C = E(); if (C.cx0 === undefined) return cityFlatten(x, z);
+  const cx = C.cx, cz = C.cz; C.cx = C.cx0; C.cz = C.cz0;
+  try { return cityFlatten(x, z); } finally { C.cx = cx; C.cz = cz; }
+}
+/* what stood on the city's new spot goes to the spot it left: the same step, backwards */
+export function cityMoved101(x, z) { const C = E(); return C.cx0 !== undefined && cityFlatten(x, z) < 1 ? [x + (C.cx0 - C.cx), z + (C.cz0 - C.cz)] : null; }
 // update 41: the lake in front of the castle is ONE organic shape — its edge is a radius from the centre
 // (LK.a, 0) in direction phi (0 = away from the castle, pi = toward it): a rounded superellipse, longer away
 // from the castle, wide across its front, with a wobbling shoreline; on the castle side the shore runs
