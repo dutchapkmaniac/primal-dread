@@ -1,8 +1,8 @@
 // update 99 (prompt 41): THE TETHYS SWAMP's shape - pure functions of CFG.swamp and the forest's own hill heights. Shared by
 // world.js (the ground under every foot), entities.js (who may cross the line), map.js and the swamp_*.js modules.
 // Nothing here imports the world, so nothing cycles.
-import { CFG } from "./config.js?v=101";
-import { pointInPoly, segDist } from "./skull_shape.js?v=101";
+import { CFG } from "./config.js?v=102";
+import { pointInPoly, segDist } from "./skull_shape.js?v=102";
 
 /* The swamp is OFF while the world is laid out: every seeded placement (trees, flowers, mushrooms, the hunters' spots) asks the
    forest it was rolled against, so nothing is placed anywhere else. main.js turns it on after the last placement and before the

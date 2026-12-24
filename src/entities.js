@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=101";
-import { inFarm, inPasture } from "./farm.js?v=101";
-import { STR } from "../strings.js?v=101";
-import { icons } from "./items.js?v=101";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=101";
+import { CFG } from "./config.js?v=102";
+import { inFarm, inPasture } from "./farm.js?v=102";
+import { STR } from "../strings.js?v=102";
+import { icons } from "./items.js?v=102";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=102";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,9 +16,9 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside, skullH } from "./skull_shape.js?v=101";   // update 81
-import { cityFlatten } from "./eternius_frame.js?v=101";   /* update 101: the desert's hunters keep out of the city's ground when they wander */
-import { inSwamp, swampOn, swampEdgeDist } from "./swamp_shape.js?v=101";   // update 99: the Tethys Swamp
+import { skullInside, skullH } from "./skull_shape.js?v=102";   // update 81
+import { cityFlatten } from "./eternius_frame.js?v=102";   /* update 101: the desert's hunters keep out of the city's ground when they wander */
+import { inSwamp, swampOn, swampEdgeDist } from "./swamp_shape.js?v=102";   // update 99: the Tethys Swamp
 const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri",
   "swspino", "baryonyx", "sarco", "edmonto"]);   // update 99: the swamp's beasts keep out of every safe room too
 export class Creature {

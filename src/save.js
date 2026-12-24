@@ -10,7 +10,7 @@
 // What is NOT saved, on purpose: the animals (they are back at their places), things lying loose on the ground, and
 // anything in the middle of happening (a chase, a cutscene).
 import * as THREE from "three";
-import { ASSET_V } from "./config.js?v=101";
+import { ASSET_V } from "./config.js?v=102";
 
 const KEY = "pdSave", FORMAT = 1, MARK = "primal-dread-save";
 const THREE_CTORS = new Set(Object.values(THREE).filter((v) => typeof v === "function"));
@@ -21,7 +21,7 @@ const SKIP_GAME = new Set(["ui", "audio", "renderer", "scene", "camera", "assets
   "compassEl", "miniCanvas", "lpool", "vlights", "menuOpen", "playing", "dynMult", "gpuName", "dgpuRelevant", "drops", "arrows", "spears", "mother", "spino",
   "huntFoe", "huntTarget", "grabbed", "cooking", "fishing", "sitting", "seat", "sliding"]);
 // field names that are machinery wherever they stand
-const SKIP_FIELD = new Set(["ctx", "assets", "audio", "ui", "renderer"]);
+const SKIP_FIELD = new Set(["ctx", "assets", "audio", "ui", "renderer", "walls"]);   /* update 102: "walls" - the city's wall list is its own build, not a thing a save holds. A save laid a COPY of the list over it; the gates then opened a wall segment the list no longer held (the city gate stood open and could not be passed) */
 const NP = "\u0001";   // marks a signature that is not a plain value
 
 const isVec = (v) => v.isVector3 || v.isVector2 || v.isVector4 || v.isEuler || v.isQuaternion || v.isColor;

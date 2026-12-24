@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=101";   // update 40: the grass has a hole under the castle lake
+import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=102";   // update 40: the grass has a hole under the castle lake
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CFG } from "./config.js?v=101";
-import { Desert } from "./desert.js?v=101";   // update 36
-import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=101";
+import { CFG } from "./config.js?v=102";
+import { Desert } from "./desert.js?v=102";   // update 36
+import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=102";
 
 // World geometry, colliders, zones and day/night environment.
 // North = -Z. Three-floor roman ruin at the origin; a winding sandy path
@@ -14,10 +14,10 @@ const V = { x: 0, z: 0 };
 const _eA = new THREE.Color(), _eB = new THREE.Color();
 function mixEnv(out, a, b, t) { for (const k of ["sky", "fog", "hemiSky", "hemiGnd", "sun"]) (out[k] ||= new THREE.Color()).copy(_eA.set(a[k])).lerp(_eB.set(b[k]), t); for (const k of ["fogNear", "fogFar", "hemi", "sunI"]) out[k] = a[k] + (b[k] - a[k]) * t; return out; }
 
-import { makeHills } from "./forest.js?v=101";
-import { pointInPoly, hiddenPathDist } from "./hidden.js?v=101";   // update 75   // update 69: the forest's mild hills
-import { skullInside, skullH, skullCell, skullGround, skullDrawn, skullDrawn100, inSkullExt } from "./skull_shape.js?v=101";   // update 81: Skull Valley's floor and cliffs
-import { swampOn, swampCell, swampCellAt, swampGround, swampDepth, swampMud, inSwamp, inStillPond } from "./swamp_shape.js?v=101";   // update 99: the Tethys Swamp
+import { makeHills } from "./forest.js?v=102";
+import { pointInPoly, hiddenPathDist } from "./hidden.js?v=102";   // update 75   // update 69: the forest's mild hills
+import { skullInside, skullH, skullCell, skullGround, skullDrawn, skullDrawn100, inSkullExt } from "./skull_shape.js?v=102";   // update 81: Skull Valley's floor and cliffs
+import { swampOn, swampCell, swampCellAt, swampGround, swampDepth, swampMud, inSwamp, inStillPond } from "./swamp_shape.js?v=102";   // update 99: the Tethys Swamp
 
 export class World {
   constructor(scene, assets, rng) {

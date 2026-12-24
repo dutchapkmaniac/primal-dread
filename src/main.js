@@ -1,32 +1,32 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=101";
-import { SaveSystem } from "./save.js?v=101";
-import { STR } from "../strings.js?v=101";
+import { CFG, ASSET_V } from "./config.js?v=102";
+import { SaveSystem } from "./save.js?v=102";
+import { STR } from "../strings.js?v=102";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=101";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=101";
-import { Forest } from "./forest.js?v=101";   // update 69
-import { Potions } from "./potions.js?v=101";   // update 73
-import { Volcano } from "./volcano.js?v=101";   // update 74
-import { HiddenForest } from "./hidden.js?v=101";
-import { SkullValley } from "./skull.js?v=101";   // update 81
-import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=101";   // update 99: the Tethys Swamp
-import { Swamp } from "./swamp.js?v=101";   // update 99
-import { BoneTunnel } from "./bonetunnel.js?v=101";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=101";
-import { AudioMan } from "./audio.js?v=101";
-import { UI } from "./ui.js?v=101";
-import { World } from "./world.js?v=101";
-import { Player } from "./player.js?v=101";
-import { Creature, ItemDrop } from "./entities.js?v=101";
-import { GameMap } from "./map.js?v=101";
-import { FarmGame } from "./farmgame.js?v=101";
-import { ElisiaSystem } from "./elisia.js?v=101";   // update 35
-import { DesertSystem } from "./desert.js?v=101";
-import { PortalSystem } from "./portals.js?v=101";
-import { FixedItems } from "./fixed.js?v=101";   // update 101: the books and the terminal
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=101";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=102";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=102";
+import { Forest } from "./forest.js?v=102";   // update 69
+import { Potions } from "./potions.js?v=102";   // update 73
+import { Volcano } from "./volcano.js?v=102";   // update 74
+import { HiddenForest } from "./hidden.js?v=102";
+import { SkullValley } from "./skull.js?v=102";   // update 81
+import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=102";   // update 99: the Tethys Swamp
+import { Swamp } from "./swamp.js?v=102";   // update 99
+import { BoneTunnel } from "./bonetunnel.js?v=102";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=102";
+import { AudioMan } from "./audio.js?v=102";
+import { UI } from "./ui.js?v=102";
+import { World } from "./world.js?v=102";
+import { Player } from "./player.js?v=102";
+import { Creature, ItemDrop } from "./entities.js?v=102";
+import { GameMap } from "./map.js?v=102";
+import { FarmGame } from "./farmgame.js?v=102";
+import { ElisiaSystem } from "./elisia.js?v=102";   // update 35
+import { DesertSystem } from "./desert.js?v=102";
+import { PortalSystem } from "./portals.js?v=102";
+import { FixedItems } from "./fixed.js?v=102";   // update 101: the books and the terminal
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=102";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -869,6 +869,7 @@ class Game {
     } catch (e) { /* the rest of the save stands */ }
     try { if (this.swamp) this.swamp.afterLoad(); } catch (e) { /* update 99: the lab's power and light, laid on again */ }
     try { if (this.fixed) this.fixed.afterLoad(); } catch (e) { /* update 101: the books and the terminal, shown or gone as the save says */ }
+    try { if (this.city && this.city.afterLoad) this.city.afterLoad(); } catch (e) { /* update 102: the two doors that are opened once and stay so */ }
     this.ui.renderHotbar(p.inv);
     return n > 0;
   }

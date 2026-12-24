@@ -11,13 +11,13 @@
 // sampled once on a grid (floor and roof heights too); the walls are the field's zero line, traced cell by cell, and every
 // stretch of wall gets its colliders. floorAt reads the same grid, so what is drawn is what you stand on.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=101";
-import { STR } from "../strings.js?v=101";
-import { skullToLocal, skullToWorld } from "./skull_shape.js?v=101";
-import { pickWeighted } from "./rng.js?v=101";
-import { mergeAt } from "./bones.js?v=101";
-import { riggedCreature, driveCreature, ClipAnimator } from "./skeletal.js?v=101";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=101";
+import { CFG } from "./config.js?v=102";
+import { STR } from "../strings.js?v=102";
+import { skullToLocal, skullToWorld } from "./skull_shape.js?v=102";
+import { pickWeighted } from "./rng.js?v=102";
+import { mergeAt } from "./bones.js?v=102";
+import { riggedCreature, driveCreature, ClipAnimator } from "./skeletal.js?v=102";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=102";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const V = () => CFG.skull.cave;
