@@ -137,6 +137,18 @@ PLANS.leaelly = {
   head: { zFrac: 0.72, yFrac: 0.58 }, tail: { zFrac: 0.3 }, knee: 0.2, ankle: 0.07,
   gait: { freq: 4.2, stride: 0.75, legAmp: 0.5, neckAmp: 0.09, tailAmp: 0.3, lift: 0.09, kneeAmp: 0.55 },
 };
+// update 107: the Yutyrannus - a heavy feathered tyrant: long slow strides, the head low in front, a thick tail
+PLANS.yuty = {
+  legs: [[-0.2, 0.5], [0.2, 0.5]], legR: 0.27, hipFrac: 0.44, autoLegs: true,
+  head: { zFrac: 0.7, yFrac: 0.5 }, tail: { zFrac: 0.36 }, tail2: true, knee: 0.24, ankle: 0.08,
+  gait: { freq: 2.1, stride: 2.4, legAmp: 0.48, neckAmp: 0.07, tailAmp: 0.16, lift: 0.1, kneeAmp: 0.6 },
+};
+// update 107: the Cryolophosaurus - a lean hunter, quicker on its feet, the crested head carried high
+PLANS.cryo = {
+  legs: [[-0.2, 0.5], [0.2, 0.5]], legR: 0.26, hipFrac: 0.42, autoLegs: true,
+  head: { zFrac: 0.7, yFrac: 0.55 }, tail: { zFrac: 0.36 }, tail2: true, knee: 0.24, ankle: 0.08,
+  gait: { freq: 2.8, stride: 1.9, legAmp: 0.55, neckAmp: 0.08, tailAmp: 0.2, lift: 0.1, kneeAmp: 0.65 },
+};
 PLANS.pachy = PLANS.trex;   // update 81: the dome-head walks like a small theropod
 PLANS.theri = {   // update 82: the Therizinosaurus stands upright - short legs under the body, the head high in front, a stub tail
   legs: [[-0.18, 0.5], [0.18, 0.5]], legR: 0.3, hipFrac: 0.42, autoLegs: true,

@@ -81,8 +81,27 @@ export const HIGHLANDS = {
     { id: "ledge",  x: -1140, z: -1470, r: 9, blend: 8, y: null },
   ],
   // update 106: set places cut into the baked ground AFTER the dice have planted everything (mountain_shape.js bake): nothing that stands moves
-  flats106: [{ id: "camp2", x: -1545, z: -1672, r: 9, blend: 8, y: 125 }],
+  flats106: [{ id: "camp2", x: -1545, z: -1672, r: 9, blend: 8, y: 125 },
+    /* update 107: the Ice Shelf's three level places, each on a spot where no pine, rock or flower stood */
+    { id: "ice_lab", x: -1745, z: -1596, r: 15, blend: 9, y: 141.5 }, { id: "ice_lake", x: -1704, z: -1594, r: 18, blend: 10, y: 144 }, { id: "camp3", x: -1646, z: -1560, r: 8, blend: 8, y: 127 }],
+  /* update 107: the pass from Sanne's third camp up to the frozen lake - a way cut through the ridge, 9 m wide, climbing evenly */
+  ways106: [{ id: "ice_pass", w: 9, blend: 8, pts: [[-1654, -1560, 127], [-1665, -1565, 131.7], [-1680, -1577, 139.1], [-1689, -1586, 144]] }],
+  // update 107: the Ice Shelf - the saddle between the two highest mountains lies under snow (only the LOOK of the ground changes:
+  // the snow line the dice planted by stays where it was). under: how far below the ground the snow line is pulled inside it
+  icefield: { x: -1695, z: -1586, rx: 105, rz: 50, soft: 0.36, wobble: 0.3, under: 30 },
   // update 106: what lives and lies in the green mountains (highlands_life.js)
+  // update 107: the Ice Shelf (highlands_snow.js). Every spot named here was searched first: no pine, rock or flower stands on it
+  snow: {
+    camp3: { x: -1646, z: -1560, yaw: 0.6, safeR: 8 },
+    lake: { x: -1704, z: -1594, r: 14.5, rimW: 3, crackWalk: 1.5, crackRun: 0.4, dmg: 15, chill: 45, soak: 60, holeR: 1.7, chest: [1.5, -1.0] },   /* rimW: the thick white ice along the shore; seconds of walking / running before the thin ice breaks; soak: seconds you stay wet */
+    lab: { x: -1745, z: -1596 }, cache: { x: -1755, z: -1595 }, yutyHome: { x: -1682, z: -1548 },
+    markers: [[-1660.7, -1558.4], [-1672.1, -1565.3], [-1674.4, -1577.9], [-1689.7, -1580.8]],
+    boulders: [[-1733, -1602, 1.9], [-1738, -1588, 1.7], [-1746, -1606, 2.2], [-1752, -1590, 1.8], [-1757, -1600, 2.0], [-1724, -1601, 1.6]],   /* x, z, size */
+    cold: { day: 170, night: 110, storm: 2.2, soaked: 2.5, torch: 0.55, warmFire: 22, warmSafe: 8, warmFlask: 5, warmOut: 7, freezeDmg: 3, fireR: 6.5, lowAt: 30 },   /* day/night: seconds from warm to freezing; the storm, wet clothes and a torch in hand multiply the loss; warm*: what a fire, the camp, the flask and leaving the snow give back per second */
+    flask: { time: 300, storm: 2, soaked: 1.5 },   /* seconds of heat; a storm and wet clothes use it up faster */
+    storm: { first: 75, calm: [150, 260], blow: [55, 85], fogNear: 1.5, fogFar: 20 },
+    avalanche: { sprintT: 1.0, reach: 13, rise: 5, dmg: 18, knock: 9, hitR: 9, fall: 1.0, cool: 22 },   /* seconds of sprinting under a wall (steep ground within reach metres that stands rise metres over you); seconds until the snow arrives */
+  },
   life: {
     camp2: { x: -1545, z: -1672, yaw: 2.2, safeR: 11 },                         /* Sanne's second camp, on the high shelf past the last pines */
     island: { ang: 0.45, dist: 17, r: 5.5, deck: 2.3 },                          /* on the lake: the angle from its middle, how far out, how wide, how high over the water */

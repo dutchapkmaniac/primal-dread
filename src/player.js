@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=106";
-import { STR } from "../strings.js?v=106";
-import { Inventory } from "./items.js?v=106";
+import { CFG } from "./config.js?v=107";
+import { STR } from "../strings.js?v=107";
+import { Inventory } from "./items.js?v=107";
 
 export class Player {
   constructor(camera, ctx) {
@@ -454,6 +454,7 @@ export class Player {
     if (id === "amber" || id === "grey_cloak" || id === "amber_lantern") { game.ui.toast(`${STR.items[id].name}: ${STR.items[id].desc}`); game.audio.sDeny(); return; }   // update 82
     if (id === "collector_box") { if (game.skull) game.skull.openBox(); return; }
     if (id === "sleeping_bag") { if (game.highLife) game.highLife.useBag(); return; }   // update 106
+    if (id === "ember_flask") { if (game.highSnow) game.highSnow.useFlask(); return; }   // update 107
     if (id === "deino_feather") { game.ui.toast(`${STR.items[id].name}: ${STR.items[id].desc}`); game.audio.sDeny(); return; }
     if (id === "terminal_wet" || id === "terminal_dry" || id === "battery") { if (game.fixed) game.fixed.useItem(id); return; }   // update 101
     if (id === "spade" || id === "fossil_pickaxe" || id === "fossil_vein" || id === "bone" || id === "majunga_tooth" || id === "pachy_skull" || id === "amber_amulet" || id.startsWith("fossil_")) { if (id === "fossil_pickaxe" && game.pickSwing && game.pickSwing()) return; game.ui.toast(`${STR.items[id].name}: ${STR.items[id].desc}`); game.audio.sDeny(); return; }

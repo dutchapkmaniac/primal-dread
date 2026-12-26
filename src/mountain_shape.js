@@ -61,6 +61,12 @@ export function mountainShape(M) {
     for (const p of M.peaks) { const d = Math.hypot(wx - p.x, wz - p.z); if (d < p.r) { const v = Math.pow(p.h * Math.pow(1 - d / p.r, p.pow || 1.25), 5) + 1e-9; sw += v; sl += v * Math.max(M.snowMin, p.h * M.snowFrac); } }
     return sw ? sl / sw : 1e4;
   };
+  // update 107: the Ice Shelf. iceK: 1 well inside the field, 0 outside, a ragged edge between. snowLook: the snow line the GROUND
+  // IS PAINTED BY - inside the field it lies below the ground, so the saddle is white; everything that was planted reads snowAt
+  const IF = M.icefield || null;
+  const iceK = (x, z) => { if (!IF) return 0; const ex = (x - IF.x) / IF.rx, ez = (z - IF.z) / IF.rz; if (ex * ex + ez * ez > 1.7) return 0;
+    const e = Math.hypot(ex, ez) + (fbm(x / 38, z / 38, 71) - 0.5) * IF.wobble; return 1 - st(1 - IF.soft, 1, e); };
+  const snowLook = (x, z, h) => { const sa = snowAt(x, z), k = iceK(x, z); return k <= 0 ? sa : sa + (Math.min(sa, h - IF.under) - sa) * k; };
   const terrace = (h, x, z) => { if (!B || !B.at || B.at.length < 2) return h; const hw = h + (fbm(x / 60, z / 60, 31) - 0.5) * B.wobble; if (hw <= B.at[0] || hw >= B.at[B.at.length - 1]) return h; let k = 0; while (hw > B.at[k + 1]) k++;
     const a = B.at[k], b = B.at[k + 1], t = (hw - a) / (b - a), e = 2.5, sl = Math.hypot(raw(x + e, z) - raw(x - e, z), raw(x, z + e) - raw(x, z - e)) / (2 * e);
     const r = Math.max(0.02, Math.min(0.45, B.riserW * sl / (b - a))), q = t < 1 - r ? t * (1 - B.rise) / (1 - r) : (1 - B.rise) + (t - (1 - r)) * B.rise / r; return h + (a + q * (b - a) - hw); };
@@ -94,7 +100,7 @@ export function mountainShape(M) {
     for (const p of flats) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + p.blend) h += (p.y - h) * st(p.r + p.blend, p.r, d); }
     return Math.max(0, h);
   };
-  const out = { inside, lineDist, rise, raw, land, poly, lakeD, lakeF, snowAt, trails, trailDist: (x, z) => trailAt(x, z)[0], flats, flat: (id) => flats.find((p) => p.id === id), bbox: { x0, x1, z0, z1 } };
+  const out = { inside, lineDist, rise, raw, land, poly, lakeD, lakeF, snowAt, iceK, snowLook, trails, trailDist: (x, z) => trailAt(x, z)[0], flats, flat: (id) => flats.find((p) => p.id === id), bbox: { x0, x1, z0, z1 } };
   // ---- the grid: nodes at multiples of `step`, the cells the biome owns (any corner inside the line) ----
   const s = M.step, i0 = Math.floor(x0 / s) - 1, j0 = Math.floor(z0 / s) - 1, nx = Math.ceil(x1 / s) + 2 - i0, nz = Math.ceil(z1 / s) + 2 - j0;
   let IN = null, CELL = null;
@@ -121,10 +127,18 @@ export function mountainShape(M) {
       for (const p of M.flats106) { const R2 = p.r + p.blend, a0 = Math.max(0, Math.floor((p.x - R2) / s) - i0), a1 = Math.min(nx - 1, Math.ceil((p.x + R2) / s) - i0), b0 = Math.max(0, Math.floor((p.z - R2) / s) - j0), b1 = Math.min(nz - 1, Math.ceil((p.z + R2) / s) - j0);
         for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const k = j * nx + i; if (!IN[k]) continue; const d = Math.hypot((i0 + i) * s - p.x, (j0 + j) * s - p.z); if (d >= R2) continue;
           const dh = (p.y - H[k]) * st(R2, p.r, d); H[k] += dh; R[k] += dh; for (let a = -1; a <= 0; a++) for (let c = -1; c <= 0; c++) if (i + a >= 0 && j + c >= 0 && i + a < nx - 1 && j + c < nz - 1) touched.add((j + c) * nx + i + a); } }
+      /* update 107: a way cut into the baked ground (M.ways106: [x, z, y] points, a width, a blend) - level across, climbing along; the same rule keeps every planted thing where it is */
+      const wayAt = (W, x, z) => { let d = 1e9, hh = 0; const P = W.pts; for (let n = 0; n < P.length - 1; n++) { const ax = P[n][0], az = P[n][1], bx = P[n + 1][0] - ax, bz = P[n + 1][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz))), dd = Math.hypot(x - ax - bx * t, z - az - bz * t); if (dd < d) { d = dd; hh = P[n][2] + (P[n + 1][2] - P[n][2]) * t; } } return [d, hh]; };
+      for (const W of M.ways106 || []) { const hw = W.w / 2, R2 = hw + W.blend; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of W.pts) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+        const a0 = Math.max(0, Math.floor((x0 - R2) / s) - i0), a1 = Math.min(nx - 1, Math.ceil((x1 + R2) / s) - i0), b0 = Math.max(0, Math.floor((z0 - R2) / s) - j0), b1 = Math.min(nz - 1, Math.ceil((z1 + R2) / s) - j0);
+        for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const k = j * nx + i; if (!IN[k]) continue; const [d, hh] = wayAt(W, (i0 + i) * s, (j0 + j) * s); if (d >= R2) continue;
+          const dh = (hh - H[k]) * st(R2, hw, d); H[k] += dh; R[k] += dh; for (let a = -1; a <= 0; a++) for (let c = -1; c <= 0; c++) if (i + a >= 0 && j + c >= 0 && i + a < nx - 1 && j + c < nz - 1) touched.add((j + c) * nx + i + a); } }
+      const onWay = (x, z) => { for (const W of M.ways106 || []) if (wayAt(W, x, z)[0] < W.w / 2 + s * 0.3) return true; return false; };
       for (const k of touched) { if (!CELL[k]) continue; const i = k % nx, j = (k - i) / nx, a = H[k], b = H[k + 1], c = H[k + nx], d = H[k + nx + 1];
         const s1 = Math.hypot(b - a, c - a) / s, s2 = Math.hypot(d - c, d - b) / s; SL[k] = Math.max(s1, s2); const wy = snowAt((i0 + i + 0.5) * s, (j0 + j + 0.5) * s) - 4, lim = M.steep - (M.steep - (M.steepHigh || M.steep)) * st(wy - 10, wy + 8, (a + b + c + d) / 4);
         steep[k] = (s1 > lim ? 1 : 0) | (s2 > lim ? 2 : 0);
-        if (steep[k] && trailAt((i0 + i + 0.5) * s, (j0 + j + 0.5) * s)[0] < (M.trailW || 5) * 0.5 + s * 0.8) steep[k] = 0; }
+        if (steep[k] && trailAt((i0 + i + 0.5) * s, (j0 + j + 0.5) * s)[0] < (M.trailW || 5) * 0.5 + s * 0.8) steep[k] = 0;
+        if (steep[k] && onWay((i0 + i + 0.5) * s, (j0 + j + 0.5) * s)) steep[k] = 0; }
     }
     const G = { s, i0, j0, nx, nz, H, R, IN, CELL, SL, steep };
     G.useOld = (v) => { Hc = v ? H0 : H; SLc = v ? SL0 : SL; stc = v ? steep0 : steep; };

@@ -483,6 +483,7 @@ export const STR = {
     cooked_char:  { name: "Cooked mountain char", desc: "+14% food" },
     deino_feather: { name: "Raptor feather", desc: "Long, russet and warm. Plucked from a sleeping Deinonychus. Six of them fill a sleeping bag" },
     sleeping_bag: { name: "Sleeping bag", desc: "Stuffed with raptor feathers. Sleep in any safe place, at night" },
+    ember_flask: { name: "Ember flask", desc: "A flask of water with an emberleaf glowing inside. Keeps the cold of the snow off you for five minutes. Hold it by a fire to wake it again" },
     ectrecial_crystal: { name: "Ectrecial crystal", desc: "Purple, and warm in the hand. Mined in the high mine of the mountains" },
     edmonto_egg:  { name: "Edmontosaurus egg", desc: "Big, speckled and still warm. Cook it in a pan" },
     data_drive_1: { name: "Sealed data drive", desc: "Drive 1 of 5. Sealed against the damp" },
@@ -586,7 +587,7 @@ export const STR = {
     portal_red: "Red Portal", portal_green: "Green Portal", portal_yellow: "Yellow Portal",   // update 37
     portal_blue: "Blue Portal", portal_white: "White Portal",
     portal_chartreuse: "Chartreuse Portal", portal_turquoise: "Turquoise Portal", portal_orange: "Orange Portal",   // update 103
-    portal_purple: "Purple Portal", highlands: "The Mountains", sanne_camp1: "Sanne's First Camp", mountain_lake: "Mountain Lake", high_mine: "The High Mine", sanne_camp2: "Sanne's Second Camp", lake_island: "The Lake Island", hidden_cave: "The Hidden Cave",   // update 104
+    portal_purple: "Purple Portal", highlands: "The Mountains", sanne_camp1: "Sanne's First Camp", mountain_lake: "Mountain Lake", high_mine: "The High Mine", sanne_camp2: "Sanne's Second Camp", lake_island: "The Lake Island", sanne_camp3: "Sanne's Third Camp", frozen_lake: "The Frozen Lake", ice_shelf: "The Ice Shelf", hidden_cave: "The Hidden Cave",   // update 104
     eternius: "Eternius City",   // update 39
     skullvalley: "Skull Valley", hendrik: "Hendrik's Camp", skullcave: "The Great Skull", eyeshelter: "Eye-Socket Shelter",   // update 81
     bonetunnel: "The Bone Mentor's Tunnel",   // update 82
@@ -960,6 +961,27 @@ export const STR = {
       mine: { title: "Disc - shift log", lines: ["\u201CVein nine is warm to the touch. Hansen held a shard to the lamp and swore something moved inside it.\u201D", "\u201CWe cut it anyway. The laboratory pays double for the warm ones.\u201D"] },
       camp2: { title: "Disc - father's recorder", lines: ["\u201CSanne. If you are hearing this, you came after me. Do not come up.\u201D", "\u201CThe cold up here is not weather. It began the night the lights in the laboratory went out. Stay below the snow, my girl.\u201D"] },
     },
+    // update 107: the Ice Shelf
+    ice: {
+      notes3Prompt: "Read Sanne's notes", notes3Title: "Sanne's notes - third camp",
+      notes3: [
+        "Day 6. Third camp, in the mouth of the white valley. I cut a wall of snow against the wind and it holds.",
+        "The cold here is a living thing. By the fire I am myself. A hundred steps from it my hands stop obeying. The flask with the emberleaf in it buys me five minutes of warmth, then it must go back to the fire.",
+        "The lake is frozen. Along the shore the ice is white and carries me. In the middle it is dark and thin: I crossed it bent low, slowly, and it held. A chest is frozen in out there.",
+        "Do not run under the white walls. I ran once, and the whole slope came down behind me.",
+        "Something big with a coat like dirty snow walks this valley. It puts its nose in my tracks and follows them. It will not come to a fire and it will not step on the ice. When a storm comes my tracks fill in and it loses me. In a storm I lose myself too.",
+        "Past the lake walks the one with the crest. It sees me from across the valley, however low I crawl. It hears almost nothing. Only the boulders save me: when it cannot see me, it forgets me.",
+        "Father's station must be at the far end, past the crested one. All I have seen there is white. I go at first light.",
+      ],
+      coldEnter: "The cold bites. You need warmth: a fire, a burning torch, or an ember flask.", coldEnterFlask: "The ember flask keeps the cold off you.", coldLow: "You are freezing. Get to a fire!",
+      flaskWarm: "warm \u00b7 %t of heat left", flaskDead: "gone cold \u2014 hold it by a fire", flaskHot: "The emberleaf in the flask glows again.", flaskCold: "The ember flask has gone cold. A fire will wake it.",
+      stormIn: "A snowstorm rolls in. You can hardly see: find shelter!", stormOut: "The storm blows itself out.",
+      iceOn: "The lake is frozen. The dark ice in the middle is thin: sneak across it.", iceCreak: "The ice creaks under you. Sneak!", iceBreak: "The ice gives way! You haul yourself out, soaked and freezing.", iceAgain: "You slip back into the hole. Sneak away from it!",
+      avStart: "The snow above you breaks loose!", avHit: "The avalanche throws you down the slope.", avMiss: "The avalanche thunders past.",
+      yutySees: "Something big is following your tracks.", yutyFire: "It will not come to the fire. It waits.", yutyLeaves: "The Yutyrannus turns back into the snow.", yutyLost: "It has lost your tracks.", yutySlain: "The Yutyrannus goes down.",
+      cryoSees: "The crested hunter has seen you. Get a boulder between you and it!", cryoHears: "It heard you!", cryoLost: "It has lost sight of you.", cryoSlain: "The Cryolophosaurus goes down.",
+      deadYuty: "It followed your tracks to the end of them.", deadCryo: "It saw you long before you saw it.", deadCold: "The cold took you. Carry fire into the snow.", deadIce: "The dark ice in the middle was thin.", deadAvalanche: "Buried. Never run under the white walls.",
+    },
     deinoSleep: "A Deinonychus, asleep", pluck: "Pluck a feather", plucked: "You ease a feather out of its coat.", pluckNone: "This one has no loose feathers left today.",
     deinoWake: "An eye opens. The whole pack is awake: RUN, or hide!", deinoCircle: "The pack circles you.", deinoFire: "The fire keeps them back. They circle, out of its light.",
     deinoLeave: "The pack loses interest and trots back to the pines.", deinoSlain: "The Deinonychus goes down.", deadDeino: "Pulled down by the pack. They had been circling for a while.",
@@ -1099,7 +1121,7 @@ export const STR = {
     dexEmpty: "NO RECORDS YET. Keep a dinosaur in the middle of your view for a moment and the terminal records it. It only knows what you have seen since it was switched on.",
     dexCount: "Records: %n of %m",
     dexLabels: { kind: "Kind", when: "Lived", size: "Size", eats: "Eats", toward: "How it acts toward you", doThis: "What you should do", behaviour: "Behaviour", diet: "What it eats", hunts: "How it hunts", defends: "How it defends itself", fact: "Did you know?" },
-    dexOrder: ["trex", "imperator", "spino", "trike", "majunga", "pachy", "theri", "koro", "remotus", "altai", "hadro", "baryonyx", "edmonto", "sarco", "ptera", "quetz_l", "quetz_n", "deino", "leaelly", "croc"],
+    dexOrder: ["trex", "imperator", "spino", "trike", "majunga", "pachy", "theri", "koro", "remotus", "altai", "hadro", "baryonyx", "edmonto", "sarco", "ptera", "quetz_l", "quetz_n", "deino", "leaelly", "yuty", "cryo", "croc"],
     dex: {
       trex: { name: "Tyrannosaurus rex", sci: "“Tyrant lizard king” · theropod",
         kind: "Meat-eating dinosaur", when: "68–66 million years ago, North America", size: "12 m long, 8 tonnes", eats: "Meat",
@@ -1223,6 +1245,22 @@ export const STR = {
         behaviour: "A small group grazes on the grass near the first camp. They keep close to home.",
         diet: "Low plants, nipped off with a small beak.",
         fact: "It lived inside the polar circle, through months of winter dark. Its big eyes saw well in very little light." },
+      yuty: { name: "Yutyrannus", sci: "Yutyrannus huali \u00B7 \u201Cbeautiful feathered tyrant\u201D",
+        kind: "Feathered tyrant (tyrannosauroid)", when: "About 125 million years ago, China", size: "9 m long, 1,400 kg", eats: "Meat",
+        toward: "It does not rush you at first. It puts its nose in your tracks and follows them, for as long as there are tracks to follow.",
+        doThis: "Keep walking: at a walk it stays behind you, at a sneak it catches up. Sprint only where no white wall hangs over you. It will not come near a fire or a burning torch, it will not step on the lake's ice, and it cannot enter the camp. A snowstorm buries your tracks and it loses you.",
+        behaviour: "It walks the white valley between the third camp and the frozen lake, by day and by night.",
+        diet: "Large plant-eaters of the cold forests.",
+        hunts: "By patience. Close enough, it rushes.",
+        fact: "The largest animal known to have worn feathers: a shaggy coat up to 20 cm long, in a land with cold winters." },
+      cryo: { name: "Cryolophosaurus", sci: "Cryolophosaurus ellioti \u00B7 \u201Cfrozen crested lizard\u201D",
+        kind: "Crested hunter (early theropod)", when: "About 190 million years ago, Antarctica", size: "6.5 m long, 465 kg", eats: "Meat",
+        toward: "It walks a round at the far end of the valley and stops to look about. What stands in front of its nose it sees from far off, whether you sneak or not.",
+        doThis: "Watch which way it faces and move when it looks away. Keep a boulder between you and it. If it has seen you, do not run in the open: it is faster than you. Get behind a boulder and stay there until it gives up. It hears almost nothing, so you need not be quiet, only unseen.",
+        behaviour: "At night and in a storm it sees less far. A burning torch in your hand takes that advantage away.",
+        diet: "Smaller dinosaurs.",
+        hunts: "By sight alone.",
+        fact: "The first meat-eating dinosaur found in Antarctica, high on a mountain. Its crest runs across the head like a comb." },
       sarco: { name: "Sarcosuchus", sci: "Sarcosuchus imperator · “flesh crocodile emperor”",
         kind: "Giant crocodile relative — not a dinosaur", when: "About 112 million years ago, North Africa", size: "9–10 m long, 4 tonnes", eats: "Fish, and dinosaurs",
         toward: "It lies sunk to its eyes and waits. Only when you stand at or in the water within 16 m of its head does it stalk you; from 9 m it lunges faster than you can run, bites, and slides back.",

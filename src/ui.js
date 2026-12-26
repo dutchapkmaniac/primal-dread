@@ -1,6 +1,6 @@
-import { STR } from "../strings.js?v=106";
-import { CFG } from "./config.js?v=106";
-import { iconUrl } from "./items.js?v=106";
+import { STR } from "../strings.js?v=107";
+import { CFG } from "./config.js?v=107";
+import { iconUrl } from "./items.js?v=107";
 
 const $ = (s) => document.querySelector(s);
 
@@ -262,6 +262,14 @@ export class UI {
     };
     set("#hp", hp, true); set("#en", en, false); set("#hu", hu, true);
   }
+  // update 107: the warmth bar - only in the snow, or while you are still cold (null hides it); and the frost at the screen's edge
+  warmth(v) {
+    const show = v !== null && v !== undefined, r = show ? Math.round(v) : -1; if (r === this._wmLast) return; this._wmLast = r;
+    const el = $("#wm"); if (!el) return;
+    el.style.display = show ? "flex" : "none"; if (!show) return;
+    el.querySelector("i").style.width = `${r}%`; el.querySelector("b").textContent = `${r}`; el.classList.toggle("low", r < 30);
+  }
+  frost(k) { const q = Math.round(k * 40); if (q === this._frLast) return; this._frLast = q; const el = $("#frost"); if (el) el.style.opacity = q / 40; }
   // update 49: the run bar goes turquoise while the sorcerer's Long Stride carries you
   strideBar(on) { const el = $("#en"); if (el) el.classList.toggle("stride", !!on); }
   // update 36: the thirst bar — only while you are in the desert (null hides it)
@@ -831,7 +839,8 @@ export class UI {
   death(reason, onRespawn) {
     this.wantLock = false;
     document.exitPointerLock?.();
-    const flavor = { deino: STR.high && STR.high.deadDeino, trex: STR.deadEaten, mother: STR.deadMother, werewolf: STR.deadWolf, hunger: STR.deadHunger, cow: STR.deadCow, elisia: STR.deadElisia, alio: STR.deadAlio, cactus: STR.deadCactus, baryonyx: STR.swamp && STR.swamp.deadBary, sarco: STR.swamp && STR.swamp.deadSarco, swspino: STR.swamp && STR.swamp.deadSpino, edmonto: STR.swamp && STR.swamp.deadEdmonto, quetz_l: STR.swamp && STR.swamp.deadQuetzL, quetz_n: STR.swamp && STR.swamp.deadQuetzN }[reason] || "";   /* update 99 */
+    const ICE = (STR.high && STR.high.ice) || {};   /* update 107 */
+    const flavor = { yuty: ICE.deadYuty, cryo: ICE.deadCryo, cold: ICE.deadCold, ice: ICE.deadIce, avalanche: ICE.deadAvalanche, deino: STR.high && STR.high.deadDeino, trex: STR.deadEaten, mother: STR.deadMother, werewolf: STR.deadWolf, hunger: STR.deadHunger, cow: STR.deadCow, elisia: STR.deadElisia, alio: STR.deadAlio, cactus: STR.deadCactus, baryonyx: STR.swamp && STR.swamp.deadBary, sarco: STR.swamp && STR.swamp.deadSarco, swspino: STR.swamp && STR.swamp.deadSpino, edmonto: STR.swamp && STR.swamp.deadEdmonto, quetz_l: STR.swamp && STR.swamp.deadQuetzL, quetz_n: STR.swamp && STR.swamp.deadQuetzN }[reason] || "";   /* update 99 */
     const s = this.screen(`
       <h1>${STR.dead}</h1><h2>${flavor}</h2>
       <p>${STR.deathHint}</p>

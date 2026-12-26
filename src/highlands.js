@@ -6,11 +6,11 @@
 // old ground is set onto the new ground in y only, in applyEdge104); every new thing is placed with the mountains' own dice;
 // machinery fields start with "_" so the save skips them.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=106";
-import { STR } from "../strings.js?v=106";
-import { mulberry32 } from "./rng.js?v=106";
-import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=106";
-import { along, fbm } from "./mountain_shape.js?v=106";
+import { CFG } from "./config.js?v=107";
+import { STR } from "../strings.js?v=107";
+import { mulberry32 } from "./rng.js?v=107";
+import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=107";
+import { along, fbm } from "./mountain_shape.js?v=107";
 
 const HL = () => CFG.highlands;
 const TAU = Math.PI * 2;
@@ -215,7 +215,7 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
         pos[k * 3] = x; pos[k * 3 + 1] = hAt(gi, gj); pos[k * 3 + 2] = z; uv[k * 2] = x; uv[k * 2 + 1] = -z;
         const dx = hAt(gi - 1, gj) - hAt(gi + 1, gj), dz = hAt(gi, gj - 1) - hAt(gi, gj + 1), l = Math.hypot(dx, 2 * s, dz);
         nor[k * 3] = dx / l; nor[k * 3 + 1] = 2 * s / l; nor[k * 3 + 2] = dz / l;
-        sl[k] = S.snowAt(x, z);
+        sl[k] = S.snowLook(x, z, pos[k * 3 + 1]);   /* update 107: white inside the Ice Shelf too */
         if (G.IN[gj * NX + gi]) { const td = this.trailDist(x, z), cd = Math.hypot(x - this._camp.x, z - this._camp.z); tr[k] = Math.max(1 - sm((td - M.trailW * 0.45) / 4.5), (1 - sm((cd - 5) / 6)) * 0.9, (1 - sm((Math.hypot(x - this._mineF.x, z - this._mineF.z) - 13) / 5)) * 0.85); }   /* worn ground: the ways, the camp, the mine's ledge */
       }
       const geo = new THREE.BufferGeometry();
@@ -485,7 +485,7 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
     if (y < this._waterY + 0.25 && Math.abs(x - K.x) < K.r * 1.5 && this._S.lakeD(x, z) < K.r + 3) return "water";
     const sb = this._streamBox; if (sb && x > sb[0] && x < sb[2] && z > sb[1] && z < sb[3] && this.streamDist(x, z) < 1.7) return "water";
     if (!this._S.cellAt(x, z)) return null;
-    const G = this._G; if (G.steepAt(x, z) || G.at(x, z) > this._S.snowAt(x, z) - 14) return "stone";
+    const G = this._G; if (G.steepAt(x, z)) return "stone"; if (this._S.iceK(x, z) > 0.4) return "sand"; if (G.at(x, z) > this._S.snowAt(x, z) - 14) return "stone";   /* update 107: the Ice Shelf's snow is soft underfoot */
     return null;
   }
 
@@ -597,7 +597,7 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
       const h = G.at(x, z), e = 4, sx = (G.at(x - e, z) - G.at(x + e, z)) / (2 * e), sz = (G.at(x, z - e) - G.at(x, z + e)) / (2 * e), sl = Math.hypot(sx, sz);
       const shade = Math.max(0.5, Math.min(1.32, 0.96 + (sx + sz) * 0.42)), n = fbm(x / 60, z / 60, 5) - 0.5, edge = Math.min(1, S.lineDist(x, z) / 26);
       let r = 86, g = 138, b = 64;   // meadow green
-      const sy = S.snowAt(x, z), rock = Math.max(sm((sl - 1.6) / 0.5), sm((h + n * 12 - (sy - 14)) / 10)); r += (150 - r) * rock; g += (150 - g) * rock; b += (146 - b) * rock;
+      const sy = S.snowLook(x, z, h), rock = Math.max(sm((sl - 1.6) / 0.5), sm((h + n * 12 - (sy - 14)) / 10)); r += (150 - r) * rock; g += (150 - g) * rock; b += (146 - b) * rock;
       const snow = sm((h + n * 18 - (sy - 5)) / 11); r += (242 - r) * snow; g += (245 - g) * snow; b += (250 - b) * snow;
       const wet = S.lakeD(x, z) < K.r + 1.6; if (wet) { r = 74; g = 128; b = 158; }
       const k = (j * W + i) * 4, sh = wet ? 1 : shade; D[k] = Math.min(255, r * sh); D[k + 1] = Math.min(255, g * sh); D[k + 2] = Math.min(255, b * sh); D[k + 3] = Math.round(255 * (0.25 + 0.75 * edge));
