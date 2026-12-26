@@ -1,5 +1,5 @@
-import { CFG, ASSET_V } from "./config.js?v=103";
-import { STR } from "../strings.js?v=103";
+import { CFG, ASSET_V } from "./config.js?v=104";
+import { STR } from "../strings.js?v=104";
 
 // Icon sheet: 4x4 grid, 13 icons, generated on a blue key background.
 // Sliced + chroma-keyed at load time into per-item canvases.
@@ -100,7 +100,7 @@ export async function loadIcons() {
     ["et_dagger", "./assets/ui_etdagger.png"], ["et_sword", "./assets/ui_etsword.png"], ["et_spear", "./assets/ui_etspear.png"],
     // update 99: the Tethys Swamp
     ["horsetail_shoots", "./assets/ui_horsetail.png"], ["bary_claw", "./assets/ui_baryclaw.png"], ["raw_bary", "./assets/ui_rawbary.png"], ["cooked_bary", "./assets/ui_cookedbary.png"],
-    ["raw_lepidotes", "./assets/ui_rawlepidotes.png"], ["cooked_lepidotes", "./assets/ui_cookedlepidotes.png"], ["edmonto_egg", "./assets/ui_edmontoegg.png"],
+    ["raw_char", "./assets/ui_rawchar.png"], ["cooked_char", "./assets/ui_cookedchar.png"], ["ectrecial_crystal", "./assets/ui_ectrecial.png"], ["raw_lepidotes", "./assets/ui_rawlepidotes.png"], ["cooked_lepidotes", "./assets/ui_cookedlepidotes.png"], ["edmonto_egg", "./assets/ui_edmontoegg.png"],
     ["data_drive_1", "./assets/ui_datadrive.png"], ["data_drive_2", "./assets/ui_datadrive.png"], ["data_drive_3", "./assets/ui_datadrive.png"], ["data_drive_4", "./assets/ui_datadrive.png"], ["data_drive_5", "./assets/ui_datadrive.png"],
     // update 63: the mine, the fishing stall, the deep trees
     ["pickaxe", "./assets/ui_pickaxe.png"], ["et_pickaxe", "./assets/ui_etpickaxe.png"], ["emerald", "./assets/ui_emerald.png"], ["bait", "./assets/ui_bait.png"], ["golden_apple", "./assets/ui_goldenapple.png"], ["green_apple", "./assets/ui_greenapple.png"],
@@ -164,7 +164,7 @@ function fallbackIcon(id) {
     super_energy_drink: "#3a6ac8", axe: "#8a8f96", needle: "#c9ced4",
     thread: "#8a6f4a", wolf_bag: "#7d8083", goggles: "#4a7a3a", lit_torch: "#e8a040",
     raw_goat: "#b06a5e", cooked_goat: "#96662e", goat_horn: "#a89880",
-    climbing_anchor: "#9aa0a6", silver_bar: "#d4d9de", silver_ore: "#8a8f94", leather_gloves: "#8a5a2a", silver_dagger_plain: "#a8adb2", evil_dagger: "#2a1c22", mystic_apple: "#3a60ff", monial_map: "#c8b080", starflower: "#8fb0ff", magic_mushroom: "#7a8cff", void_bloom: "#8a40c0", moonstone: "#d8e0ff", infial_belladonna: "#c03040", moonfish: "#c8d4e8", cooked_moonfish: "#b08a50", wooden_staff: "#6a4a2a", monial_emblem: "#cfd6ff", monial_potion: "#6a70ff", monial_staff_raw: "#7a5a3a", monial_staff: "#8fa0ff", monial_dagger: "#b0c0ff", monial_book: "#6a4a30",
+    ectrecial_crystal: "#a646ff", raw_char: "#e8a0a8", cooked_char: "#a8622e", climbing_anchor: "#9aa0a6", silver_bar: "#d4d9de", silver_ore: "#8a8f94", leather_gloves: "#8a5a2a", silver_dagger_plain: "#a8adb2", evil_dagger: "#2a1c22", mystic_apple: "#3a60ff", monial_map: "#c8b080", starflower: "#8fb0ff", magic_mushroom: "#7a8cff", void_bloom: "#8a40c0", moonstone: "#d8e0ff", infial_belladonna: "#c03040", moonfish: "#c8d4e8", cooked_moonfish: "#b08a50", wooden_staff: "#6a4a2a", monial_emblem: "#cfd6ff", monial_potion: "#6a70ff", monial_staff_raw: "#7a5a3a", monial_staff: "#8fa0ff", monial_dagger: "#b0c0ff", monial_book: "#6a4a30",
     hammer: "#7a7d80", broken_hook: "#8a6f5a",
     crossbow: "#5a4a36", arrow: "#8a6f4a", silver_arrow: "#c9ced4",
     feather: "#e0dcd0", pestle: "#8a8d86", silver_dust: "#d4d9de",

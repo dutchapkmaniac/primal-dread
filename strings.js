@@ -479,6 +479,9 @@ export const STR = {
     cooked_bary:  { name: "Cooked Baryonyx meat", desc: "+22% food. It tastes of fish" },
     raw_lepidotes: { name: "Raw Lepidotes", desc: "A heavy-scaled swamp fish. Cook it over any fire" },
     cooked_lepidotes: { name: "Cooked Lepidotes", desc: "+12% food" },
+    raw_char:     { name: "Raw mountain char", desc: "A pink fish from the mountain lake, found nowhere else. Cook it over any fire" },   // update 104
+    cooked_char:  { name: "Cooked mountain char", desc: "+14% food" },
+    ectrecial_crystal: { name: "Ectrecial crystal", desc: "Purple, and warm in the hand. Mined in the high mine of the mountains" },
     edmonto_egg:  { name: "Edmontosaurus egg", desc: "Big, speckled and still warm. Cook it in a pan" },
     data_drive_1: { name: "Sealed data drive", desc: "Drive 1 of 5. Sealed against the damp" },
     data_drive_2: { name: "Sealed data drive", desc: "Drive 2 of 5. Sealed against the damp" },
@@ -581,6 +584,7 @@ export const STR = {
     portal_red: "Red Portal", portal_green: "Green Portal", portal_yellow: "Yellow Portal",   // update 37
     portal_blue: "Blue Portal", portal_white: "White Portal",
     portal_chartreuse: "Chartreuse Portal", portal_turquoise: "Turquoise Portal", portal_orange: "Orange Portal",   // update 103
+    portal_purple: "Purple Portal", highlands: "The Mountains", sanne_camp1: "Sanne's First Camp", mountain_lake: "Mountain Lake", high_mine: "The High Mine",   // update 104
     eternius: "Eternius City",   // update 39
     skullvalley: "Skull Valley", hendrik: "Hendrik's Camp", skullcave: "The Great Skull", eyeshelter: "Eye-Socket Shelter",   // update 81
     bonetunnel: "The Bone Mentor's Tunnel",   // update 82
@@ -806,6 +810,7 @@ export const STR = {
     blue: "Different beds slept in: %n of %m.",
     white: "Portals awakened: %n of %m.",
     chartreuse: "Different fossils found: %n of %m.", turquoise: "Different rare things sold to Sethra: %n of %m.", orange: "Swamp places found: %n of %m.",   // update 103
+    purple: "Ectrecial crystals mined: %n of %m.",   // update 104
     needFirst: "It will not wake before you have awakened %p.", and: " and ",
     awake: "The ring hums. It will carry you anywhere you have already been.",
     activated: "%p awakens!",
@@ -917,6 +922,26 @@ export const STR = {
   hintWolfBag: "wear it — every slot holds 20",
   hintAnchor: "hold 2, select them at the cliff — then you can climb",
   hintSilverBar: "the den smells it — bring it down to Jabb",
+  /* update 104: the green mountains */
+  high: {
+    notesPrompt: "Read Sanne's notes", notesTitle: "Sanne's notes - first camp",
+    notes: [
+      "Day 1. I made camp where the stream leaves the mountains. Father's last message came from the weather station at the top. Nobody has heard from him since.",
+      "The way follows the water up to a lake. The fish in it are like none I have seen below.",
+      "From the lake two paths climb on: one west, to the foot of an old mine. One north, to a ring of stone on a peak.",
+      "The miners left iron rings in the rock faces. With two climbing anchors in your hands you get where the paths stop. One line of rings goes up the steep cone north-east of the lake. I did not dare.",
+      "I will make my second camp higher up, past the last pines. If you read this: follow the water.",
+    ],
+    orderPrompt: "Read the work order", orderTitle: "A torn work order",
+    order: [
+      "...load 14: Ectrecial crystal, forty kilos, for the laboratory. Wear gloves. It stays warm for days after it is cut.",
+      "They do not want it for jewellery. They grind it to dust. The doctor says nothing grows in the tanks without it.",
+    ],
+    climbUp: "Climb the rock face (two anchors)", climbNeed: "Iron rings run up the rock. Two climbing anchors in hand would get you up",
+    climbDown: "Climb down the rings", climbed: "Hand over hand, you haul yourself up the rings.", climbedDown: "You lower yourself down the rings.",
+    minePrompt: "Mine the Ectrecial crystal - hold F", mining: "Mining... %n%", needPick: "Ectrecial crystal: you need a pickaxe",
+    crystalGot: "An Ectrecial crystal, warm in your hand (%n of %m)",
+  },
   climbNeed: "The rock face is sheer. You need TWO climbing anchors — held and selected.",
   climbFall: "Without the anchors in hand you lose your grip and slide to the foot of the cliff.",
   elisiaForce: "Her magic drags you back into the open. There is no shelter from Elisia until one of you falls.",
@@ -990,6 +1015,7 @@ export const STR = {
       chartreuse: "Wakes when you have found %m different fossils - but only after the Green Portal and the Yellow Portal are awake.",
       turquoise: "Wakes when you have sold %m different rare things to Sethra's rarities in Eternius - but only after the Blue Portal and the Green Portal are awake.",
       orange: "Wakes when you have found every place in the Tethys Swamp (%m of them) - but only after the Red Portal and the Yellow Portal are awake.",
+      purple: "Wakes when you have mined %m Ectrecial crystals in the high mine of the mountains - but only after the Blue Portal and the Red Portal are awake.",
     },
     portalAwake: "Awake.", portalOnTag: "Awake", portalOffTag: "Asleep",
     weaponsNote: "Every weapon of this land: what it does, and how it comes into your hands.",

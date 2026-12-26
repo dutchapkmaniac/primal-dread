@@ -1,6 +1,6 @@
-import { CFG, ASSET_V } from "./config.js?v=103";
-import { skullInside, skullH } from "./skull_shape.js?v=103";   // update 81
-import { STR } from "../strings.js?v=103";
+import { CFG, ASSET_V } from "./config.js?v=104";
+import { skullInside, skullH } from "./skull_shape.js?v=104";   // update 81
+import { STR } from "../strings.js?v=104";
 
 // Top-down expedition map: the full parchment map (pause menu) and the small
 // living minimap in the HUD corner. Terrain is always drawn; NAMED landmarks
@@ -97,6 +97,7 @@ export class GameMap {
     c.stroke();
     // the FULL map gets the cartographer's touch
     if (!mini) this.paintPro(c, tx, ty, s);
+    if (this.game.highlands) this.game.highlands.paint(c, tx, ty, s, mini);   // update 104: the green mountains (baked once)
     if (this.game.swamp) this.game.swamp.paint(c, tx, ty, s, mini);   // update 99: the Tethys Swamp, on the map from the start (baked once)
     // world edge — the SQUARE frontier
     c.beginPath();

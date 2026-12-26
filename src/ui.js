@@ -1,6 +1,6 @@
-import { STR } from "../strings.js?v=103";
-import { CFG } from "./config.js?v=103";
-import { iconUrl } from "./items.js?v=103";
+import { STR } from "../strings.js?v=104";
+import { CFG } from "./config.js?v=104";
+import { iconUrl } from "./items.js?v=104";
 
 const $ = (s) => document.querySelector(s);
 

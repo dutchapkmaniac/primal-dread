@@ -13,12 +13,12 @@
 // and the day's chests reset. An awake portal carries you to any named place
 // you have discovered, and to any portal you have found. One-way.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=103";
-import { STR } from "../strings.js?v=103";
-import { FOSSILS } from "./skull.js?v=103";   // update 103: the chartreuse portal counts the kinds of fossil
+import { CFG } from "./config.js?v=104";
+import { STR } from "../strings.js?v=104";
+import { FOSSILS } from "./skull.js?v=104";   // update 103: the chartreuse portal counts the kinds of fossil
 
 const P = () => CFG.portals;
-export const PORTAL_IDS = ["red", "green", "yellow", "blue", "white", "chartreuse", "turquoise", "orange"];   /* update 103: three more (the white one still wakes on the first four) */
+export const PORTAL_IDS = ["red", "green", "yellow", "blue", "white", "chartreuse", "turquoise", "orange", "purple"];   /* update 104: the purple one, on a peak of the green mountains */   /* update 103: three more (the white one still wakes on the first four) */
 
 // ---------- procedural art: the emblem, the coloured flame, the swirl ----------
 function hexCss(hex, a = 1) { const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255; return `rgba(${r},${g},${b},${a})`; }
@@ -58,6 +58,9 @@ export function emblemCanvas(id, hex, lit) {
       for (const [dx, h] of [[-36, 92], [0, 124], [36, 80]]) { x.moveTo(m + dx, 178); x.lineTo(m + dx, 178 - h); } x.stroke();
       for (const [dx, h] of [[-36, 92], [0, 124], [36, 80]]) { x.beginPath(); x.ellipse(m + dx, 176 - h, 9, 21, 0, 0, Math.PI * 2); x.fill(); }
       x.beginPath(); x.moveTo(m - 86, 198); x.quadraticCurveTo(m - 43, 182, m, 198); x.quadraticCurveTo(m + 43, 214, m + 86, 198); x.stroke(); break;
+    case "purple":       // update 104: three shards of crystal
+      for (const [dx, w, top, lean] of [[0, 30, 44, 0], [-50, 22, 96, -16], [50, 22, 104, 16]]) { x.beginPath(); x.moveTo(m + dx - w, 196); x.lineTo(m + dx - w + lean, top + 34); x.lineTo(m + dx + lean, top); x.lineTo(m + dx + w + lean, top + 34); x.lineTo(m + dx + w, 196); x.closePath(); x.stroke(); }
+      x.beginPath(); x.moveTo(m - 30, 78); x.lineTo(m, 100); x.lineTo(m + 30, 78); x.moveTo(m, 100); x.lineTo(m, 196); x.stroke(); break;
     default:         // white: a five-pointed star
       for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 36 : 88; x.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r); } x.closePath(); x.stroke();
   }
@@ -103,7 +106,7 @@ export class PortalSystem {
   constructor(game) {
     this.g = game;
     this.list = [];
-    this.on = { red: false, green: false, yellow: false, blue: false, white: false, chartreuse: false, turquoise: false, orange: false };
+    this.on = { red: false, green: false, yellow: false, blue: false, white: false, chartreuse: false, turquoise: false, orange: false, purple: false };
     this.fossils = new Set(); this.rares = new Set(); this._poll = 0;   // update 103: the kinds of fossil you have held, the rare things Sethra has bought from you
     this.apples = [];                 // tree indices, oldest first
     this.hungerDays = 0; this.starvedToday = false;
@@ -123,6 +126,7 @@ export class PortalSystem {
   spot(id) {
     if (id === "white") { const B = P().basement; return { x: B.portal[0], z: B.portal[1], y: B.y, yaw: B.portalYaw }; }
     if (id === "turquoise") { const c = this.g.city && this.g.city.summitPortal; return c ? { x: c.x, z: c.z, y: c.y, yaw: c.yaw, high: true } : null; }   /* update 103: on the crown of the Eternius mountain */
+    if (id === "purple") { const c = this.g.highlands && this.g.highlands.summitPortal; return c ? { x: c.x, z: c.z, y: c.y, yaw: c.yaw, high: true } : null; }   /* update 104: on a peak of the green mountains */
     const [x, z] = P().spots[id];
     return { x, z, y: null, yaw: Math.atan2(-x, -z) };   // its face turned toward the temple
   }
@@ -249,6 +253,7 @@ export class PortalSystem {
     const N = P();
     if (id === "chartreuse") return [Math.min(this.fossils.size, N.fossils), N.fossils];
     if (id === "turquoise") return [Math.min(this.rares.size, N.rares), N.rares];
+    if (id === "purple") { const h = this.g.highlands, n = h ? h.crystalsMined | 0 : 0; return [Math.min(n, N.crystals), N.crystals]; }   /* update 104: Ectrecial crystals mined */
     const sp = (CFG.swamp && CFG.swamp.spots) || []; return [sp.filter((s) => this.g.discovered.has(s.id)).length, sp.length];   // orange: every place in the swamp
   }
   rareSold(id) { this.rares.add(id); this._poll = 0; }
@@ -297,7 +302,7 @@ export class PortalSystem {
       case "yellow": return S.yellow.replace("%n", this.hungerDays).replace("%m", N.hungerDays);
       case "green": return S.green.replace("%n", this.chestsToday.size).replace("%m", N.chests);
       case "blue": return S.blue.replace("%n", this.beds.size).replace("%m", N.beds);
-      case "chartreuse": case "turquoise": case "orange": { const [a, b] = this.count(id), miss = (N.need[id] || []).filter((k) => !this.on[k]);   /* update 103 */
+      case "chartreuse": case "turquoise": case "orange": case "purple": { const [a, b] = this.count(id), miss = (N.need[id] || []).filter((k) => !this.on[k]);   /* update 103 */
         return S[id].replace("%n", a).replace("%m", b) + (miss.length ? " " + S.needFirst.replace("%p", miss.map((k) => "the " + STR.locations["portal_" + k]).join(S.and)) : ""); }
       default: return S.white.replace("%n", PORTAL_IDS.slice(0, 4).filter((k) => this.on[k]).length).replace("%m", 4);
     }

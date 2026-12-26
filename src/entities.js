@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=103";
-import { inFarm, inPasture } from "./farm.js?v=103";
-import { STR } from "../strings.js?v=103";
-import { icons } from "./items.js?v=103";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=103";
+import { CFG } from "./config.js?v=104";
+import { inFarm, inPasture } from "./farm.js?v=104";
+import { STR } from "../strings.js?v=104";
+import { icons } from "./items.js?v=104";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=104";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,9 +16,10 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside, skullH } from "./skull_shape.js?v=103";   // update 81
-import { cityFlatten } from "./eternius_frame.js?v=103";   /* update 101: the desert's hunters keep out of the city's ground when they wander */
-import { inSwamp, swampOn, swampEdgeDist } from "./swamp_shape.js?v=103";   // update 99: the Tethys Swamp
+import { skullInside, skullH } from "./skull_shape.js?v=104";   // update 81
+import { cityFlatten } from "./eternius_frame.js?v=104";   /* update 101: the desert's hunters keep out of the city's ground when they wander */
+import { inSwamp, swampOn, swampEdgeDist } from "./swamp_shape.js?v=104";   // update 99: the Tethys Swamp
+import { highOn, highWall, inHighland } from "./highland_zone.js?v=104";   // update 104: the green mountains
 const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri",
   "swspino", "baryonyx", "sarco", "edmonto"]);   // update 99: the swamp's beasts keep out of every safe room too
 export class Creature {
@@ -171,6 +172,9 @@ export class Creature {
     if (this.type === "werewolf" && !this.caveWolf && w.city && w.city.inZone(x, z) && !w.city.inZone(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };
     // update 44: the desert's hunters (and any wandering T-Rex) stop at the castle's sill — the bridge is as far as they come
     if ((this.type === "remotus" || this.type === "altai" || (this.type === "trex" && !this.chain)) && w.city && w.city.inCastle(x, z) && !w.city.inCastle(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };
+    /* update 104: the green mountains - rock is solid for every beast (no step UP a rock face), and no forest hunter, wolf or Elisia walks in (one that was born inside walks out) */
+    if (highOn()) { if (highWall(x, z, this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };
+      if (!this.highBeast && (this.type === "werewolf" || this.type === "elisia" || this.type === "mother") && !this.chain && inHighland(x, z) && !inHighland(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z }; }
     // update 99: the Tethys Swamp - its own beasts never leave it; no forest hunter, wolf or Elisia ever walks in (one that was born inside walks out)
     if (swampOn()) { const inN = inSwamp(x, z), inO = inSwamp(this.pos.x, this.pos.z);
       if (this.swampBeast && !inN && (inO || swampEdgeDist(x, z) < swampEdgeDist(this.pos.x, this.pos.z)) && !(this._chasing && swampEdgeDist(x, z) > -(this.cfg.leashOut || 40))) return { x: this.pos.x, z: this.pos.z };   // a chasing beast may follow you leashOut m past the line; outside it only walks back in
@@ -376,7 +380,7 @@ export class Creature {
       // update 95: a leg of up to CFG.trex.legR from where it stands, anywhere a hunter may go - no home ground, no ring, no circle
       /* update 97: the three born round the temple keep to the middle - their next spot lies within CFG.trex.centreR of the temple (the walk itself, the senses, the hunt: as every other) */
       if (this.centre) { const w = this.ctx.world, R = this.cfg.centreR || 220; for (let i = 0; i < 30; i++) { const a = rng() * Math.PI * 2, d = 20 + rng() * (R - 20), x = Math.cos(a) * d, z = Math.sin(a) * d; if (w.huntGround(x, z) && !w.inRuin(x, z) && Math.hypot(x - this.pos.x, z - this.pos.z) > 25) return [x, z]; } }
-      { const w = this.ctx.world; let t = null; for (let i = 0; i < 12; i++) { t = i < 6 ? (w.randomHuntNear(rng, this.pos.x, this.pos.z, this.cfg.legR || 260) || w.randomHuntGround(rng)) : w.randomHuntGround(rng); if (!t || !swampOn() || !inSwamp(t[0], t[1])) break; } return t; }   // update 99: never a spot in the swamp (the first try is the old one, so outside it nothing changes)
+      { const w = this.ctx.world; let t = null; for (let i = 0; i < 12; i++) { t = i < 6 ? (w.randomHuntNear(rng, this.pos.x, this.pos.z, this.cfg.legR || 260) || w.randomHuntGround(rng)) : w.randomHuntGround(rng); if (!t || ((!swampOn() || !inSwamp(t[0], t[1])))) break; } return t; }   /* update 104: the T-Rexes hunt in the mountains' valleys too (the user's choice) */   // update 99: never a spot in the swamp (the first try is the old one, so outside it nothing changes)
       // update 38: the ten extra hunters roam anywhere OUTSIDE the old circle
       if (this.zone === "outside") return this.ctx.world.randomOutsideForest(rng, CFG.trex.extraMinR);
       // update 28: frontier hunters patrol the SQUARE outer band — polar

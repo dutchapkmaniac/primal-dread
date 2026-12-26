@@ -14,10 +14,10 @@
 // Neither can be hurt. Nothing here is a placement: where and when one appears is chance while you play (Math.random).
 // Machinery fields start with "_" (the save skips them); the day of the last meeting is Swamp.quetzDay.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=103";
-import { STR } from "../strings.js?v=103";
-import { riggedCreature, driveCreature } from "./skeletal.js?v=103";
-import { swampOn, inSwamp, swampEdgeDist, swampDepth, swampGround, inStillPond, inLabRect, inLabTrench } from "./swamp_shape.js?v=103";
+import { CFG } from "./config.js?v=104";
+import { STR } from "../strings.js?v=104";
+import { riggedCreature, driveCreature } from "./skeletal.js?v=104";
+import { swampOn, inSwamp, swampEdgeDist, swampDepth, swampGround, inStillPond, inLabRect, inLabTrench } from "./swamp_shape.js?v=104";
 
 const Q = () => CFG.quetz;
 const TAU = Math.PI * 2;

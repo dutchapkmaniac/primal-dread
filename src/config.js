@@ -3,7 +3,8 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=103";
+export const ASSET_V = "?v=104";
+import { HIGHLANDS } from "./highlands_cfg.js?v=104";   // update 104: the green mountains
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -412,6 +413,7 @@ export const CFG = {
     cooked_pachy:  { hu: 24, hp: 6 },    // update 81: the dome-head's meat, cooked
     cooked_bary:   { hu: 22 },           // update 99: the Baryonyx, cooked
     cooked_lepidotes: { hu: 12 },        // update 99: the swamp's heavy-scaled fish, cooked
+    cooked_char: { hu: 14 },             // update 104: the mountain lake's fish, cooked
     horsetail_shoots: { hu: 4 },         // update 99: young horsetail - barely a meal (the Edmontosaurus think otherwise)
     pinanga:       { hu: 10 },           // update 93: the oversized palm fruit of the deep under the Great Skull
     garlic_bread:  { hu: 40 },           // update 82: the Bone Mentor's giant garlic bread
@@ -427,10 +429,10 @@ export const CFG = {
     bowl_milk: "bowl_yogurt",            // update 29: milk sets into yogurt (needs a lemon + the scroll, see cookExtra)
     raw_beef: "cooked_beef",           // update 30: a cow's meat comes raw
     raw_pachy: "cooked_pachy",         // update 81: Pachy meat
-    raw_bary: "cooked_bary", raw_lepidotes: "cooked_lepidotes", edmonto_egg: "cooked_eggs" },   // update 99: the swamp
+    raw_bary: "cooked_bary", raw_lepidotes: "cooked_lepidotes", edmonto_egg: "cooked_eggs", raw_char: "cooked_char" },   // update 99: the swamp
   // the campfire has no pan — meat only, no eggs
-  cookedMeat: ["cooked_pork", "cooked_chicken", "cooked_wolf", "cooked_fish", "cooked_trex", "cooked_goat", "cooked_beef", "cooked_pachy", "cooked_bary", "cooked_lepidotes"],   // update 36: what an altai steals
-  campfireCooks: ["raw_pork", "raw_chicken", "raw_wolf", "raw_fish", "raw_trex", "raw_goat", "bowl_milk", "raw_beef", "raw_pachy", "raw_bary", "raw_lepidotes"],
+  cookedMeat: ["cooked_pork", "cooked_chicken", "cooked_wolf", "cooked_fish", "cooked_trex", "cooked_goat", "cooked_beef", "cooked_pachy", "cooked_bary", "cooked_lepidotes", "cooked_char"],   // update 36: what an altai steals
+  campfireCooks: ["raw_pork", "raw_chicken", "raw_wolf", "raw_fish", "raw_trex", "raw_goat", "bowl_milk", "raw_beef", "raw_pachy", "raw_bary", "raw_lepidotes", "raw_char"],
   // update 29: two-ingredient cooks — the raw item plus a SECOND item from the
   // pack, and only once the matching scroll has been studied
   cookExtra: { bowl_milk: { needs: "lemon", scroll: "yogurt" } },
@@ -860,12 +862,14 @@ export const CFG = {
 
   // named places: labeled on the map only after you have STOOD there
   // ---- update 37: THE PORTALS — see portals.js for the rules ----
+  highlands: HIGHLANDS,   // update 104: the green mountains in the north-west corner (highlands_cfg.js)
+
   portals: {
     spots: { red: [12, -834], green: [1, 795], yellow: [820, -20], blue: [-781, -5], chartreuse: [1465, 1496], orange: [1372, -1456] },   // update 103: the user's stars - the four a little further out (green and blue changed sides), two new ones; the turquoise one stands on the Eternius summit (eternius_stair.js)
     spots0: { red: [15, -640], green: [-625, -5], yellow: [626, -10], blue: [5, 680] },   // where the four stood until update 103: the forest's and the desert's dice still ask about THESE, so no tree, cactus or chest stands anywhere else
-    need: { chartreuse: ["green", "yellow"], turquoise: ["blue", "green"], orange: ["red", "yellow"] },   // update 103: these three wake only after two of the first four
-    fossils: 5, rares: 3,                        // chartreuse: different fossils found; turquoise: different rare things sold to Sethra
-    colors: { red: 0xff3b2a, green: 0x6cff3a, yellow: 0xffd23a, blue: 0x3a8cff, white: 0xf4f6ff, chartreuse: 0xc8f000, turquoise: 0x1fe0c8, orange: 0xff8a1e },
+    need: { chartreuse: ["green", "yellow"], turquoise: ["blue", "green"], orange: ["red", "yellow"], purple: ["blue", "red"] },   // update 103: these three wake only after two of the first four
+    fossils: 5, rares: 3, crystals: 5,   /* update 104: purple - Ectrecial crystals mined */                      // chartreuse: different fossils found; turquoise: different rare things sold to Sethra
+    colors: { red: 0xff3b2a, green: 0x6cff3a, yellow: 0xffd23a, blue: 0x3a8cff, white: 0xf4f6ff, chartreuse: 0xc8f000, turquoise: 0x1fe0c8, orange: 0xff8a1e, purple: 0xa646ff },
     clearR: 9,                                   // no trees this close to one
     apples: 30, appleDecay: 5, hungerDays: 5, chests: 5, beds: 5,
     useR: 4,                                     // stand this close to investigate / use one
@@ -1181,6 +1185,9 @@ export const CFG = {
              hemiSky: 0x7a6c58, hemiGnd: 0x33291f, hemi: 0.66,
              sun: 0x9a8a70, sunI: 0.52 },
     // update 99: the swamp's warm green-orange mist (blended in by how far into the swamp you stand)
+    /* update 104: the mountains' clear air - you see far */
+    highDay: { sky: 0x9bb2c2, fog: 0x9bb2c2, fogNear: 70, fogFar: 300, hemiSky: 0xb4c4d0, hemiGnd: 0x4a5640, hemi: 0.95, sun: 0xe4dcc4, sunI: 0.95 },
+    highNight: { sky: 0x0c1220, fog: 0x0c1220, fogNear: 16, fogFar: 120, hemiSky: 0x32425e, hemiGnd: 0x0e121a, hemi: 0.56, sun: 0x8a9ac0, sunI: 0.3 },
     swampDay: { sky: 0x7d7552, fog: 0x7d7552, fogNear: 12, fogFar: 88, hemiSky: 0xa89a6a, hemiGnd: 0x3a3520, hemi: 0.8, sun: 0xd8b878, sunI: 0.55 },
     swampNight: { sky: 0x141810, fog: 0x161a10, fogNear: 6, fogFar: 48, hemiSky: 0x2a3020, hemiGnd: 0x0c0e08, hemi: 0.45, sun: 0x6a7a58, sunI: 0.25 },
     accent: 0xb06a2c,
