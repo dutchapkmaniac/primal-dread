@@ -125,6 +125,18 @@ PLANS.spino = {
   gait: { freq: 1.7, legAmp: 0.55, neckAmp: 0.06, tailAmp: 0.2, lift: 0.1, kneeAmp: 0.65 },
 };
 PLANS.spinobaby = PLANS.trex;
+// update 106: the Deinonychus - a light runner: the legs under the middle, the tail carried high behind, a quick stride
+PLANS.deino = {
+  legs: [[-0.2, 0.52], [0.2, 0.52]], legR: 0.26, hipFrac: 0.42, autoLegs: true,
+  head: { zFrac: 0.72, yFrac: 0.55 }, tail: { zFrac: 0.38 }, tail2: true, knee: 0.24, ankle: 0.08,
+  gait: { freq: 3.4, stride: 1.5, legAmp: 0.6, neckAmp: 0.07, tailAmp: 0.22, lift: 0.1, kneeAmp: 0.7 },
+};
+// update 106: the Leaellynasaura - a small round plant-eater on two short legs, a big head, a thin tail
+PLANS.leaelly = {
+  legs: [[-0.2, 0.5], [0.2, 0.5]], legR: 0.24, hipFrac: 0.36, autoLegs: true,
+  head: { zFrac: 0.72, yFrac: 0.58 }, tail: { zFrac: 0.3 }, knee: 0.2, ankle: 0.07,
+  gait: { freq: 4.2, stride: 0.75, legAmp: 0.5, neckAmp: 0.09, tailAmp: 0.3, lift: 0.09, kneeAmp: 0.55 },
+};
 PLANS.pachy = PLANS.trex;   // update 81: the dome-head walks like a small theropod
 PLANS.theri = {   // update 82: the Therizinosaurus stands upright - short legs under the body, the head high in front, a stub tail
   legs: [[-0.18, 0.5], [0.18, 0.5]], legR: 0.3, hipFrac: 0.42, autoLegs: true,

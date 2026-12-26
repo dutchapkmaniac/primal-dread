@@ -481,6 +481,8 @@ export const STR = {
     cooked_lepidotes: { name: "Cooked Lepidotes", desc: "+12% food" },
     raw_char:     { name: "Raw mountain char", desc: "A pink fish from the mountain lake, found nowhere else. Cook it over any fire" },   // update 104
     cooked_char:  { name: "Cooked mountain char", desc: "+14% food" },
+    deino_feather: { name: "Raptor feather", desc: "Long, russet and warm. Plucked from a sleeping Deinonychus. Six of them fill a sleeping bag" },
+    sleeping_bag: { name: "Sleeping bag", desc: "Stuffed with raptor feathers. Sleep in any safe place, at night" },
     ectrecial_crystal: { name: "Ectrecial crystal", desc: "Purple, and warm in the hand. Mined in the high mine of the mountains" },
     edmonto_egg:  { name: "Edmontosaurus egg", desc: "Big, speckled and still warm. Cook it in a pan" },
     data_drive_1: { name: "Sealed data drive", desc: "Drive 1 of 5. Sealed against the damp" },
@@ -584,7 +586,7 @@ export const STR = {
     portal_red: "Red Portal", portal_green: "Green Portal", portal_yellow: "Yellow Portal",   // update 37
     portal_blue: "Blue Portal", portal_white: "White Portal",
     portal_chartreuse: "Chartreuse Portal", portal_turquoise: "Turquoise Portal", portal_orange: "Orange Portal",   // update 103
-    portal_purple: "Purple Portal", highlands: "The Mountains", sanne_camp1: "Sanne's First Camp", mountain_lake: "Mountain Lake", high_mine: "The High Mine",   // update 104
+    portal_purple: "Purple Portal", highlands: "The Mountains", sanne_camp1: "Sanne's First Camp", mountain_lake: "Mountain Lake", high_mine: "The High Mine", sanne_camp2: "Sanne's Second Camp", lake_island: "The Lake Island", hidden_cave: "The Hidden Cave",   // update 104
     eternius: "Eternius City",   // update 39
     skullvalley: "Skull Valley", hendrik: "Hendrik's Camp", skullcave: "The Great Skull", eyeshelter: "Eye-Socket Shelter",   // update 81
     bonetunnel: "The Bone Mentor's Tunnel",   // update 82
@@ -939,6 +941,33 @@ export const STR = {
     ],
     climbUp: "Climb the rock face (two anchors)", climbNeed: "Iron rings run up the rock. Two climbing anchors in hand would get you up",
     climbDown: "Climb down the rings", climbed: "Hand over hand, you haul yourself up the rings.", climbedDown: "You lower yourself down the rings.",
+    // update 106: the rest of the green mountains
+    notes2Prompt: "Read Sanne's notes", notes2Title: "Sanne's notes - second camp",
+    notes2: [
+      "Day 4. Second camp, on the shelf above the last pines. From here on there is only rock and snow.",
+      "The feathered ones in the pine wood sleep through the day in a heap, like dogs. I crept past them twice. The third time one opened an eye and I ran until my lungs burned. They do not like fire: with a torch in my hand they only circled.",
+      "I found father's recorder half buried by the marker pole. I have played it nine times. He tells me not to come up.",
+      "I go up at first light. The cold up there bites through everything: without fire to carry you will not last an hour. I will make my third camp in the ice, as close to the station as I dare.",
+    ],
+    bridgeBroken: "A rope bridge, broken: the planks are gone. Rope and branches would mend it (%r rope, %b branches)",
+    bridgeRepair: "Mend the rope bridge (%r rope, %b branches)", bridgeNeed: "You need %r rope and %b branches to mend the bridge.",
+    bridgeDone: "You lash new branches to the ropes. The bridge holds.",
+    discPrompt: "Play the disc", discGot: "A recording disc (%n of %m found)",
+    discs: {
+      island: { title: "Disc - station log", lines: ["\u201CStation log. The lake has not frozen in three winters. The instruments say the mountain is warming from the inside, not from the sky.\u201D", "\u201CI have asked for the mine to be shut until we know why. Nobody has answered.\u201D"] },
+      cave: { title: "Disc - a quiet voice", lines: ["\u201CThey bring the purple stone up in sealed crates now, and only at night.\u201D", "\u201CA weather station does not need forty kilos of crystal a week. I was told not to ask again.\u201D"] },
+      ledge: { title: "Disc - field notes", lines: ["\u201CSomething small and feathered has been at the camp stores. It is not afraid of us. Nothing in my books looks like it.\u201D", "\u201CI showed the doctor its tracks. He laughed, the way you laugh at a thing you already know.\u201D"] },
+      mine: { title: "Disc - shift log", lines: ["\u201CVein nine is warm to the touch. Hansen held a shard to the lamp and swore something moved inside it.\u201D", "\u201CWe cut it anyway. The laboratory pays double for the warm ones.\u201D"] },
+      camp2: { title: "Disc - father's recorder", lines: ["\u201CSanne. If you are hearing this, you came after me. Do not come up.\u201D", "\u201CThe cold up here is not weather. It began the night the lights in the laboratory went out. Stay below the snow, my girl.\u201D"] },
+    },
+    deinoSleep: "A Deinonychus, asleep", pluck: "Pluck a feather", plucked: "You ease a feather out of its coat.", pluckNone: "This one has no loose feathers left today.",
+    deinoWake: "An eye opens. The whole pack is awake: RUN, or hide!", deinoCircle: "The pack circles you.", deinoFire: "The fire keeps them back. They circle, out of its light.",
+    deinoLeave: "The pack loses interest and trots back to the pines.", deinoSlain: "The Deinonychus goes down.", deadDeino: "Pulled down by the pack. They had been circling for a while.",
+    leaWants: "It tilts its head at you. It only eats greens: fruit, berries, herbs, flowers or mushrooms.", leaFeed: "Feed the Leaellynasaura",
+    leaLead: "It chirps, trots a few steps and looks back at you. It wants you to follow.", leaWait: "The Leaellynasaura waits for you.",
+    leaCave: "It scratches at the hanging roots, and they tear away. Behind them: a cave.", leaFed: "It eats from your hand and stays close for a while.",
+    caveShut: "A curtain of old roots hangs over the rock here. It will not give.",
+    bagNoSafe: "You can't sleep here: it is not safe.", bagUse: "Sleep in the sleeping bag", bagHint: "Sleeping bag: sleep in any safe place, at night",
     minePrompt: "Mine the Ectrecial crystal - hold F", mining: "Mining... %n%", needPick: "Ectrecial crystal: you need a pickaxe",
     crystalGot: "An Ectrecial crystal, warm in your hand (%n of %m)",
   },
@@ -1070,7 +1099,7 @@ export const STR = {
     dexEmpty: "NO RECORDS YET. Keep a dinosaur in the middle of your view for a moment and the terminal records it. It only knows what you have seen since it was switched on.",
     dexCount: "Records: %n of %m",
     dexLabels: { kind: "Kind", when: "Lived", size: "Size", eats: "Eats", toward: "How it acts toward you", doThis: "What you should do", behaviour: "Behaviour", diet: "What it eats", hunts: "How it hunts", defends: "How it defends itself", fact: "Did you know?" },
-    dexOrder: ["trex", "imperator", "spino", "trike", "majunga", "pachy", "theri", "koro", "remotus", "altai", "hadro", "baryonyx", "edmonto", "sarco", "ptera", "quetz_l", "quetz_n", "croc"],
+    dexOrder: ["trex", "imperator", "spino", "trike", "majunga", "pachy", "theri", "koro", "remotus", "altai", "hadro", "baryonyx", "edmonto", "sarco", "ptera", "quetz_l", "quetz_n", "deino", "leaelly", "croc"],
     dex: {
       trex: { name: "Tyrannosaurus rex", sci: "“Tyrant lizard king” · theropod",
         kind: "Meat-eating dinosaur", when: "68–66 million years ago, North America", size: "12 m long, 8 tonnes", eats: "Meat",
@@ -1179,6 +1208,21 @@ export const STR = {
         diet: "Horsetails, conifer needles and twigs, ground by many hundreds of teeth.",
         defends: "By the herd: together they run an attacker down.",
         fact: "Some Edmontosaurus dried out before they were buried and became “mummies”: fossils that still show the skin, scale by scale." },
+      deino: { name: "Deinonychus", sci: "Deinonychus antirrhopus \u00B7 \u201Cterrible claw\u201D",
+        kind: "Feathered pack hunter (dromaeosaur)", when: "About 110 million years ago, North America", size: "3 m long, 70 kg", eats: "Meat",
+        toward: "By day the pack sleeps in a heap in the pine wood. Awake, they do not charge: they circle you, and one at a time darts in to bite.",
+        doThis: "Sneak past a sleeping pack. If they wake, sprint: they are slower than you at a full run, and they give up far from their den. Fire scares them: with a burning torch in hand, or beside a campfire, they only circle. They cannot follow you into a camp or over the rope bridge.",
+        behaviour: "They hunt from dusk to dawn and sleep through the day. A feather can be plucked from a sleeping one, if your hand is steady and you sneak.",
+        diet: "Plant-eaters larger than themselves, taken by the whole pack.",
+        hunts: "Together. The big claw on each foot is held up off the ground when it walks, and comes down in the kill.",
+        fact: "Its discovery in 1964 changed how people saw dinosaurs: quick, warm and clever, not slow and cold." },
+      leaelly: { name: "Leaellynasaura", sci: "Leaellynasaura amicagraphica \u00B7 \u201CLeaellyn\u2019s lizard\u201D",
+        kind: "Small plant-eater (ornithopod)", when: "About 110 million years ago, Australia", size: "1 m long, 8 kg", eats: "Ferns, shoots and fruit",
+        toward: "Friendly and curious. It trots off a few steps when you run at it and comes straight back.",
+        doThis: "Offer it something green: fruit, berries, a herb, a flower or a mushroom. A fed one remembers a place worth showing you.",
+        behaviour: "A small group grazes on the grass near the first camp. They keep close to home.",
+        diet: "Low plants, nipped off with a small beak.",
+        fact: "It lived inside the polar circle, through months of winter dark. Its big eyes saw well in very little light." },
       sarco: { name: "Sarcosuchus", sci: "Sarcosuchus imperator · “flesh crocodile emperor”",
         kind: "Giant crocodile relative — not a dinosaur", when: "About 112 million years ago, North Africa", size: "9–10 m long, 4 tonnes", eats: "Fish, and dinosaurs",
         toward: "It lies sunk to its eyes and waits. Only when you stand at or in the water within 16 m of its head does it stalk you; from 9 m it lunges faster than you can run, bites, and slides back.",

@@ -3,8 +3,8 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=105";
-import { HIGHLANDS } from "./highlands_cfg.js?v=105";   // update 104: the green mountains
+export const ASSET_V = "?v=106";
+import { HIGHLANDS } from "./highlands_cfg.js?v=106";   // update 104: the green mountains
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -73,7 +73,7 @@ export const CFG = {
       rosemary: 0.1, belladonna: 0.05, aloe: 1 / 30, valerian: 1 / 64, vials: 0.25, vialsN: 5 },
   },
   potionFx: { food: 20, heal: 20, energy: 40, staminaEnergy: 20, predator: 180, silence: 180, invis: 180, dread: 120, thickskin: 240, stamina: 120, regen: 240, regenEvery: 2, immune: 300, immortal: 300, immortalSkin: 300, nightvision: 300,
-    sightMult: 0.6, noiseMult: 0.6, thickMult: 0.75, dinoSources: ["trex", "alio", "croc", "trike", "spino", "mother", "swspino", "baryonyx", "sarco", "edmonto"], notDino: ["pig", "chicken", "goat", "cow", "werewolf", "elisia", "bat", "beetle", "meganeura"],
+    sightMult: 0.6, noiseMult: 0.6, thickMult: 0.75, dinoSources: ["trex", "alio", "croc", "trike", "spino", "mother", "swspino", "baryonyx", "sarco", "edmonto", "deino"], notDino: ["pig", "chicken", "goat", "cow", "werewolf", "elisia", "bat", "beetle", "meganeura"],
     printEvery: 0.5, printStep: 0.9, printsPer: 40, printR: 120, printLife: 20, printSize: [0.45, 1.3], maxPrints: 2000 },
   // update 74: the volcano, ember leaf, the silver mine and the evil dagger
   volcano: { capD: 45, lavaR: 40, lavaDrop: 1.6, glowDay: 0.45, glowNight: 1.7, glowLightNight: 60, glowR: 220, plumeN: 14, plumeRise: 30, plumeH: 120, plumeSize0: 9, plumeSize1: 44, haloSize: 150, haloNight: 0.55, haloRange: 250,
@@ -275,6 +275,7 @@ export const CFG = {
   // `count` = how many the craft yields (default 1)
   recipes: [
     { id: "fishing_rod", cost: { branch: 2, rope: 1 }, needs: "knife" },
+    { id: "sleeping_bag", cost: { deino_feather: 6, thread: 2 } },   /* update 106: sleep in any safe place */
     { id: "fur_cloak", cost: { wolf_fur: 4 } },
     { id: "spear", cost: { knife: 1, branch: 2, rope: 1 }, scroll: "spear" },
     { id: "thread", cost: { rope: 1 } },
@@ -645,6 +646,7 @@ export const CFG = {
   respawnTime: 60,
 
   modelScale: { quetz_l: 3.0, quetz_n: 8.0, quetz_l_fly: 0.72, quetz_n_fly: 1.94,   /* update 100: the Quetzalcoatlus - 3 m and 8 m tall standing; 6.5 m and 16 m across on the wing */
+    deino: 2.0, leaelly: 0.9,   /* update 106: the green mountains' animals (1.7 m and 1.1 m long) */
     baryonyx: 3.4, edmonto: 4.2, sarco: 1.25, ptera: 0.95,   // update 99: the swamp's animals (heights: ~10 m, ~11 m, ~10 m long; a 6.5 m wingspan)
     sw_cypress: 13, sw_araucaria: 13, sw_ginkgo: 12, sw_scaletree: 13, sw_treefern: 4.0, sw_cycad: 1.6, sw_horsetail: 1.8,   // update 99: its trees at the forest tree's height (13 m x each spot's own scale)
     lab_bed: 0.75, lab_chest: 0.8, lab_fridge: 1.85, lab_desk: 1.3, lab_tank: 2.0, sample_case: 0.42, generator: 1.4,   // update 99: the lab
@@ -728,6 +730,7 @@ export const CFG = {
     dirk6: 0,
     elisia: 0, elisia_evil: 0,   // update 35: Meshy-built, already facing +z
     // update 36: Duco built new from his two photos (front + side), and the desert's models
+    leaelly: -Math.PI / 2,   /* update 106: its scan faces +x */
     remotus: 0, altai: 0, cactus: 0, palm: 0, nomad: 0, portal: 0,   // the portal's medallion face is the model's +z
     imperator: 0, trexdagger3d: 0, impdagger3d: 0,
     et_male: 0, et_female: 0, et_guardspear: 0, et_guardsword: 0, et_king: 0, et_statue: 0, et_magician: 0, et_fountain: 0, et_bigtree: 0, et_boat: 0, et_prisoner: 0, et_minecart: 0, et_emerald: 0, et_planter: 0, et_miner: 0, et_doctor: 0, et_hospbed: 0, et_medcab: 0, et_goldchest: 0, et_counter: 0, et_pickrack: 0, et_emstatue: 0, et_gemcase: 0, et_pickaxe: 0, et_rock1: 0, et_rock2: 0, et_rock3: 0, et_vein1: 0, et_vein2: 0, et_vein3: 0 },   // update 39/49/50/55
@@ -993,7 +996,7 @@ export const CFG = {
     veinChance: 0.35, fossilChance: 1 / 100, fossilChancePick: 1 / 50, mineTime: 2.4, digTime: 2.6,
     digLoot: [["bone", 10, 1], ["majunga_tooth", 3, 1], ["fossil_vein", 4, 1], ["rope", 2, 1]],
     giftRefillDays: 3, pickTradeVeins: 5, pickPerDay: 5, spadeVeins: 3,
-    amuletHp: 5, amuletSources: ["trex", "mother", "spino", "spinobaby", "croc", "alio", "pachy", "theri", "trike", "swspino", "baryonyx", "sarco", "edmonto"],
+    amuletHp: 5, amuletSources: ["trex", "mother", "spino", "spinobaby", "croc", "alio", "pachy", "theri", "trike", "swspino", "baryonyx", "sarco", "edmonto", "deino"],
     whistleCd: 20, whistleAhead: 30, whistleR: 60,
     howl: [40, 90],
   },
@@ -1044,6 +1047,20 @@ export const CFG = {
     loseDist: 40, loseTime: 5, losLose: 3, biteRange: 2.6, biteDmg: 35, biteCd: 1.5, stepInterval: 0.7, roarCd: 8,
     eatTime: 6, eatR: 12, fullTime: 30, limpSpeed: 2.0, limpTime: 40, respawn: 480, leashOut: 40, wadeMax: 1.25,
     drops: [["bary_claw", 1], ["raw_bary", 2]],
+  },
+  // update 106: the green mountains' own animals (highlands_life.js)
+  deino: {
+    sleep: { thigh: 1.5, knee: -2.4, ankle: 0.9, drop: 0.38, head: 0.2, headYaw: 0, tail: 0.5, pitch: 0.15 },   /* the lying pose (radians; drop = part of its height) */
+    height: 2.0, hp: 60, respawn: 600, count: 4,
+    walk: 1.5, run: 6.2, dart: 9,                     /* m/s: at ease, circling you (you sprint at 7), the dart in for a bite */
+    sightR: 34, sightSneak: 15, wakeWalk: 6.5, wakeRun: 15, wakeTouch: 1.0, pluckWake: 0.15,   /* what wakes a sleeping pack: your steps within these metres, bumping into one, a careless hand */
+    circleR: 6.5, fireR: 13, biteRange: 1.8, biteDmg: 12, biteCd: 1.2, dartEvery: [3.0, 4.6],
+    leash: 130, giveUp: 14, dayHunt: 70, roamR: 70,   /* how far from the den they follow; seconds without reaching you before they turn back; a pack woken by day lies down again after this; how far they wander at night */
+    feathers: 2, drops: [["deino_feather", 2]],
+  },
+  leaelly: {
+    height: 0.9, count: 3, walk: 1.0, trot: 3.3, flee: 5.2, shyR: 2.4, feedR: 3.6, waitR: 15, goR: 9, homeR: 26, follow: 40,
+    eats: ["horsetail_shoots", "blueberries", "apple", "green_apple", "lemon", "pinanga", "rosemary", "yellow_flower", "white_flower", "aloe_vera", "mushroom"],
   },
   edmonto: {
     height: 4.2, speed: 1.5, gait: 0.6, chargeSpeed: 6.5, stampedeSpeed: 7.2, chargeTime: 14, stampedeTime: 9,

@@ -113,13 +113,29 @@ export function mountainShape(M) {
       const s1 = Math.hypot(b - a, c - a) / s, s2 = Math.hypot(d - c, d - b) / s; SL[k] = Math.max(s1, s2); const wy = snowAt((i0 + i + 0.5) * s, (j0 + j + 0.5) * s) - 4, lim = M.steep - (M.steep - (M.steepHigh || M.steep)) * st(wy - 10, wy + 8, (a + b + c + d) / 4);   /* snow is harder going than grass: a gentler slope already stops you there */
       steep[k] = (s1 > lim ? 1 : 0) | (s2 > lim ? 2 : 0);
       if (steep[k] && trailAt((i0 + i + 0.5) * s, (j0 + j + 0.5) * s)[0] < (M.trailW || 5) * 0.5 + s * 0.8) steep[k] = 0; }   /* a way is a way: the ground it is cut into never stops you, however the slope beside it falls */   /* bit 0: the triangle at the cell's low corner, bit 1: the other */
+    // update 106: later set places (M.flats106) are cut into the BAKED ground, and the ground as it was is kept beside it - the dice
+    // that planted the pines, the flowers and the rocks go on reading the old ground (G.useOld), so not one of them moves
+    let H0 = H, SL0 = SL, steep0 = steep, Hc = H, SLc = SL, stc = steep;
+    if (M.flats106 && M.flats106.length) {
+      H0 = H.slice(); SL0 = SL.slice(); steep0 = steep.slice(); const touched = new Set();
+      for (const p of M.flats106) { const R2 = p.r + p.blend, a0 = Math.max(0, Math.floor((p.x - R2) / s) - i0), a1 = Math.min(nx - 1, Math.ceil((p.x + R2) / s) - i0), b0 = Math.max(0, Math.floor((p.z - R2) / s) - j0), b1 = Math.min(nz - 1, Math.ceil((p.z + R2) / s) - j0);
+        for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const k = j * nx + i; if (!IN[k]) continue; const d = Math.hypot((i0 + i) * s - p.x, (j0 + j) * s - p.z); if (d >= R2) continue;
+          const dh = (p.y - H[k]) * st(R2, p.r, d); H[k] += dh; R[k] += dh; for (let a = -1; a <= 0; a++) for (let c = -1; c <= 0; c++) if (i + a >= 0 && j + c >= 0 && i + a < nx - 1 && j + c < nz - 1) touched.add((j + c) * nx + i + a); } }
+      for (const k of touched) { if (!CELL[k]) continue; const i = k % nx, j = (k - i) / nx, a = H[k], b = H[k + 1], c = H[k + nx], d = H[k + nx + 1];
+        const s1 = Math.hypot(b - a, c - a) / s, s2 = Math.hypot(d - c, d - b) / s; SL[k] = Math.max(s1, s2); const wy = snowAt((i0 + i + 0.5) * s, (j0 + j + 0.5) * s) - 4, lim = M.steep - (M.steep - (M.steepHigh || M.steep)) * st(wy - 10, wy + 8, (a + b + c + d) / 4);
+        steep[k] = (s1 > lim ? 1 : 0) | (s2 > lim ? 2 : 0);
+        if (steep[k] && trailAt((i0 + i + 0.5) * s, (j0 + j + 0.5) * s)[0] < (M.trailW || 5) * 0.5 + s * 0.8) steep[k] = 0; }
+    }
     const G = { s, i0, j0, nx, nz, H, R, IN, CELL, SL, steep };
+    G.useOld = (v) => { Hc = v ? H0 : H; SLc = v ? SL0 : SL; stc = v ? steep0 : steep; };
     G.k = (x, z) => { const i = Math.floor(x / s) - i0, j = Math.floor(z / s) - j0; return i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1 ? -1 : j * nx + i; };
     // the ground under (x, z): the same two triangles per cell as the forest's hill mesh (diagonal from (i+1, j) to (i, j+1))
-    G.at = (x, z) => { const fx = x / s - i0, fz = z / s - j0, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return 0; const u = fx - i, v = fz - j, k = j * nx + i, a = H[k], b = H[k + 1], c = H[k + nx], d = H[k + nx + 1];
+    const atOf = (A, x, z) => { const fx = x / s - i0, fz = z / s - j0, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return 0; const u = fx - i, v = fz - j, k = j * nx + i, a = A[k], b = A[k + 1], c = A[k + nx], d = A[k + nx + 1];
       return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); };
-    G.steepAt = (x, z) => { const fx = x / s - i0, fz = z / s - j0, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return false; return (steep[j * nx + i] & (fx - i + fz - j <= 1 ? 1 : 2)) !== 0; };
-    G.slopeAt = (x, z) => { const k = G.k(x, z); return k < 0 ? 0 : SL[k]; };
+    G.at = (x, z) => atOf(Hc, x, z);
+    G.now = (x, z) => atOf(H, x, z);   /* update 106: the ground as it lies now, whatever G.useOld says - what was planted by the old ground stands ON the new */
+    G.steepAt = (x, z) => { const fx = x / s - i0, fz = z / s - j0, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return false; return (stc[j * nx + i] & (fx - i + fz - j <= 1 ? 1 : 2)) !== 0; };
+    G.slopeAt = (x, z) => { const k = G.k(x, z); return k < 0 ? 0 : SLc[k]; };
     // rock is solid: a step that ends higher on a steep cell than it began is not taken (down is always allowed)
     G.wall = (nxp, nzp, ox, oz) => G.steepAt(nxp, nzp) && G.at(nxp, nzp) > G.at(ox, oz) + 1e-4;
     out.grid = G; return G;

@@ -1,8 +1,8 @@
 // update 104: the green mountains as the WORLD sees them - one copy of the shape (mountain_shape.js), switched ON once everything
 // that stood on the old ground has been carried up onto the new (highlands.js applyEdge104). The cells are the biome's from the
 // start: the forest's hill mesh never draws them.
-import { CFG } from "./config.js?v=105";
-import { mountainShape } from "./mountain_shape.js?v=105";
+import { CFG } from "./config.js?v=106";
+import { mountainShape } from "./mountain_shape.js?v=106";
 
 let S = null, G = null, ON = false, BX = -Infinity, BZ = -Infinity, ST = 5;
 const shape = () => { if (!S) { const M = CFG.highlands; S = mountainShape(M); ST = M.step; BX = S.bbox.x1 + ST; BZ = S.bbox.z1 + ST; } return S; };

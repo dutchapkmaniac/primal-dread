@@ -1,6 +1,6 @@
-import { STR } from "../strings.js?v=105";
-import { CFG } from "./config.js?v=105";
-import { iconUrl } from "./items.js?v=105";
+import { STR } from "../strings.js?v=106";
+import { CFG } from "./config.js?v=106";
+import { iconUrl } from "./items.js?v=106";
 
 const $ = (s) => document.querySelector(s);
 
@@ -831,7 +831,7 @@ export class UI {
   death(reason, onRespawn) {
     this.wantLock = false;
     document.exitPointerLock?.();
-    const flavor = { trex: STR.deadEaten, mother: STR.deadMother, werewolf: STR.deadWolf, hunger: STR.deadHunger, cow: STR.deadCow, elisia: STR.deadElisia, alio: STR.deadAlio, cactus: STR.deadCactus, baryonyx: STR.swamp && STR.swamp.deadBary, sarco: STR.swamp && STR.swamp.deadSarco, swspino: STR.swamp && STR.swamp.deadSpino, edmonto: STR.swamp && STR.swamp.deadEdmonto, quetz_l: STR.swamp && STR.swamp.deadQuetzL, quetz_n: STR.swamp && STR.swamp.deadQuetzN }[reason] || "";   /* update 99 */
+    const flavor = { deino: STR.high && STR.high.deadDeino, trex: STR.deadEaten, mother: STR.deadMother, werewolf: STR.deadWolf, hunger: STR.deadHunger, cow: STR.deadCow, elisia: STR.deadElisia, alio: STR.deadAlio, cactus: STR.deadCactus, baryonyx: STR.swamp && STR.swamp.deadBary, sarco: STR.swamp && STR.swamp.deadSarco, swspino: STR.swamp && STR.swamp.deadSpino, edmonto: STR.swamp && STR.swamp.deadEdmonto, quetz_l: STR.swamp && STR.swamp.deadQuetzL, quetz_n: STR.swamp && STR.swamp.deadQuetzN }[reason] || "";   /* update 99 */
     const s = this.screen(`
       <h1>${STR.dead}</h1><h2>${flavor}</h2>
       <p>${STR.deathHint}</p>

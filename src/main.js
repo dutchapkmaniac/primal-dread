@@ -1,34 +1,35 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=105";
-import { SaveSystem } from "./save.js?v=105";
-import { STR } from "../strings.js?v=105";
+import { CFG, ASSET_V } from "./config.js?v=106";
+import { SaveSystem } from "./save.js?v=106";
+import { STR } from "../strings.js?v=106";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=105";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=105";
-import { Forest } from "./forest.js?v=105";   // update 69
-import { Potions } from "./potions.js?v=105";   // update 73
-import { Volcano } from "./volcano.js?v=105";   // update 74
-import { HiddenForest } from "./hidden.js?v=105";
-import { SkullValley } from "./skull.js?v=105";   // update 81
-import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=105";   // update 99: the Tethys Swamp
-import { Swamp } from "./swamp.js?v=105";   // update 99
-import { Highlands } from "./highlands.js?v=105";   // update 104: the green mountains
-import { inHighland } from "./highland_zone.js?v=105";
-import { BoneTunnel } from "./bonetunnel.js?v=105";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=105";
-import { AudioMan } from "./audio.js?v=105";
-import { UI } from "./ui.js?v=105";
-import { World } from "./world.js?v=105";
-import { Player } from "./player.js?v=105";
-import { Creature, ItemDrop } from "./entities.js?v=105";
-import { GameMap } from "./map.js?v=105";
-import { FarmGame } from "./farmgame.js?v=105";
-import { ElisiaSystem } from "./elisia.js?v=105";   // update 35
-import { DesertSystem } from "./desert.js?v=105";
-import { PortalSystem } from "./portals.js?v=105";
-import { FixedItems } from "./fixed.js?v=105";   // update 101: the books and the terminal
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=105";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=106";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=106";
+import { Forest } from "./forest.js?v=106";   // update 69
+import { Potions } from "./potions.js?v=106";   // update 73
+import { Volcano } from "./volcano.js?v=106";   // update 74
+import { HiddenForest } from "./hidden.js?v=106";
+import { SkullValley } from "./skull.js?v=106";   // update 81
+import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=106";   // update 99: the Tethys Swamp
+import { Swamp } from "./swamp.js?v=106";   // update 99
+import { Highlands } from "./highlands.js?v=106";   // update 104: the green mountains
+import { HighLife } from "./highlands_life.js?v=106";   // update 106: their animals, the second camp, the rope bridge, the cave, the discs
+import { inHighland } from "./highland_zone.js?v=106";
+import { BoneTunnel } from "./bonetunnel.js?v=106";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=106";
+import { AudioMan } from "./audio.js?v=106";
+import { UI } from "./ui.js?v=106";
+import { World } from "./world.js?v=106";
+import { Player } from "./player.js?v=106";
+import { Creature, ItemDrop } from "./entities.js?v=106";
+import { GameMap } from "./map.js?v=106";
+import { FarmGame } from "./farmgame.js?v=106";
+import { ElisiaSystem } from "./elisia.js?v=106";   // update 35
+import { DesertSystem } from "./desert.js?v=106";
+import { PortalSystem } from "./portals.js?v=106";
+import { FixedItems } from "./fixed.js?v=106";   // update 101: the books and the terminal
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=106";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -80,7 +81,7 @@ const verbFor = (label) => {
   return STR.mobUse;
 };
 
-const GLB_IDS = ["quetz_l", "quetz_n", "quetz_l_fly", "quetz_n_fly", "baryonyx", "edmonto", "sarco", "ptera", "sw_cypress", "sw_araucaria", "sw_ginkgo", "sw_scaletree", "sw_treefern", "sw_cycad", "sw_horsetail",   // update 99: the Tethys Swamp
+const GLB_IDS = ["deino", "leaelly", "quetz_l", "quetz_n", "quetz_l_fly", "quetz_n_fly", "baryonyx", "edmonto", "sarco", "ptera", "sw_cypress", "sw_araucaria", "sw_ginkgo", "sw_scaletree", "sw_treefern", "sw_cycad", "sw_horsetail",   // update 99: the Tethys Swamp
   "lab_bed", "lab_chest", "lab_fridge", "lab_desk", "lab_tank", "sample_case", "generator",
   "majunga", "theri", "pachy", "hendrik", "sv_tent", "sv_chest", "sv_skull", "sv_ribcage", "sv_spine", "sv_skeleton",   // update 81: Skull Valley
   "bonementor", "prisoner_m1", "prisoner_m2", "prisoner_f1", "prisoner_f2", "sv_mouthcave", "sv_skullcliff", "sv_bonearch", "sv_amberlantern", "sv_bonespear", "sv_garlic", "sv_ribcage_lo", "sv_skullmouth", "sv_boneportal", "sv_skull_lo", "sv_spine_lo", "knightstatue", "koreano", "ricanda", "pinanga",   /* update 93 */   // update 82: the Bone Mentor's tunnel; update 85: the lo-poly ribs, the skull mouth
@@ -407,7 +408,7 @@ class Game {
     this.world.city = this.city;            // update 39: the city's floors, walls and mountain join the world's ground
     this.portals.build();                   // update 37: the portals stand once the ground exists
     this.swamp = new Swamp(this); this.swamp.build();   /* update 99: the Tethys Swamp - after everything that is placed on the old ground, before the renderer compiles */
-    this.highlands = new Highlands(this); this.highlands.build(); this.portals.build(["purple"]);   /* update 104: the green mountains, and the Purple Portal on their peak */
+    this.highlands = new Highlands(this); this.highlands.build(); this.portals.build(["purple"]); this.highLife = new HighLife(this); this.highLife.build();   /* update 104: the green mountains, and the Purple Portal on their peak */
     this.fixed = new FixedItems(this, { scrolls: Object.entries(SCROLL_SKILL) }); this.fixed.build();   /* update 101: the books and the terminal - what lies in the world is made here, before the renderer compiles */
     this.world.fogMult = presetFx.fog;      // preset draw distance, from boot
     this.world.updateEnv(0);
@@ -687,6 +688,7 @@ class Game {
       if (slot.id === "silver_bar") return `${name}: ${STR.hintSilverBar}`;
       if (slot.id === "branch") return `${useKey} light a campfire — needs a tinderbox`;
       if (slot.id === "pickaxe" || slot.id === "et_pickaxe") return `hold F (or ${useKey}) at silver ore, an emerald vein or a stone to mine it`;   // update 98: the hint named only the emerald vein, and only the mouse
+      if (slot.id === "sleeping_bag") return `${useKey} sleep - in any safe place, at night`;   /* update 106 */
       if (slot.id === "fishing_rod") return `${useKey} cast — at the lake shore`;
       if (slot.id === "rope") return `${name}: craft a fishing rod at the crafting table`;
       if (slot.id === "tinderbox") return `${name}: lights campfires, torches and the beacon`;
@@ -743,7 +745,9 @@ class Game {
     /* update 101: the animals of the valley's new ground, made with dice of their own, after every other one */
     if (this.skull && this.skull.spawn101) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x65a101) >>> 0); this.skull.spawn101((type, glb, x, z, o) => { const c = new Creature(type, glb, x, z, ctx, o); this.creatures.push(c); return c; }, ctx.rng); ctx.rng = keep; }
     if (this.swamp) this.swamp.applyEdge99();   /* update 99: the swamp's ground goes in; what lay on the old ground is set onto it (in height only) */
-    if (this.highlands) this.highlands.applyEdge104();   /* update 104: the same for the green mountains */
+    if (this.highlands) this.highlands.applyEdge104();
+    if (this.highLife) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x106d17) >>> 0); this.highLife.spawn(ctx); ctx.rng = keep; }   /* update 106: the mountains' animals, with dice of their own, once the mountains' ground is the ground */
+      /* update 104: the same for the green mountains */
     this.save = new SaveSystem(this); this.save.index();
     this.ui.saveApi = {
       info: () => SaveSystem.info(), fault: () => this.save.fault, cont: () => this.loadSave(), saveNow: () => this.save.now(), download: () => this.save.download(),
@@ -873,6 +877,7 @@ class Game {
       if (hf) { if (hf.active) hf.spawnPickups(); hf.pending = null; hf.k = -1; hf.updateLook(hf.active ? 1 : 0, true); }
     } catch (e) { /* the rest of the save stands */ }
     try { if (this.swamp) this.swamp.afterLoad(); } catch (e) { /* update 99: the lab's power and light, laid on again */ }
+    try { if (this.highLife) this.highLife.afterLoad(); } catch (e) { /* update 106 */ }
     try { if (this.highlands) this.highlands.afterLoad(); } catch (e) { /* update 104: the mined crystals, the apples on the mountain */ }
     try { if (this.fixed) this.fixed.afterLoad(); } catch (e) { /* update 101: the books and the terminal, shown or gone as the save says */ }
     try { if (this.city && this.city.afterLoad) this.city.afterLoad(); } catch (e) { /* update 102: the two doors that are opened once and stay so */ }
@@ -1350,6 +1355,7 @@ class Game {
     if (this.bone) this.bone.update(dt);   // update 82
     if (this.swamp) this.swamp.update(dt);   // update 99
     if (this.highlands) this.highlands.update(dt);   // update 104
+    if (this.highLife) this.highLife.update(dt);   // update 106
     if (this.fixed) this.fixed.update(dt);   // update 101
     // update 82: the grey cloak - carried at night, the hunters barely see you and only loud noise close by gives you away
     { const k = this.world.nightK || 0, p = this.player; this.cloakNight = k > 0.2 && p.inv.has("grey_cloak"); if (this.cloakNight) { p.sightMult *= CFG.greyCloak.sightMult; p.noiseMult *= CFG.greyCloak.noiseMult; } }
@@ -2923,6 +2929,7 @@ class Game {
     if (this.hidden) this.hidden.interact(consider, p);   // update 75: the Monial, the night's pickings, the beds
     if (this.swamp) this.swamp.interact(consider, p);   // update 99
     if (this.highlands) this.highlands.interact(consider, p);   // update 104
+    if (this.highLife) this.highLife.interact(consider, p);   // update 106
     if (this.fixed) this.fixed.interact(consider, p);   // update 101: the books, the terminal, the day's battery
     if (this.skull) this.skull.interact(consider, p);   // update 81: Hendrik, the dens, the stones, the mounds, the climb
     if (this.bone) this.bone.interact(consider, p);   // update 82: the prisoners, the amber, the great chest

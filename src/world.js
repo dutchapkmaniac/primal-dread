@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=105";   // update 40: the grass has a hole under the castle lake
+import { lakeOutline, cityWorld as etWorld } from "./eternius_frame.js?v=106";   // update 40: the grass has a hole under the castle lake
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CFG } from "./config.js?v=105";
-import { Desert } from "./desert.js?v=105";   // update 36
-import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=105";
+import { CFG } from "./config.js?v=106";
+import { Desert } from "./desert.js?v=106";   // update 36
+import { buildFarm, farmCands, farmSurface, inFarm } from "./farm.js?v=106";
 
 // World geometry, colliders, zones and day/night environment.
 // North = -Z. Three-floor roman ruin at the origin; a winding sandy path
@@ -14,11 +14,11 @@ const V = { x: 0, z: 0 };
 const _eA = new THREE.Color(), _eB = new THREE.Color();
 function mixEnv(out, a, b, t) { for (const k of ["sky", "fog", "hemiSky", "hemiGnd", "sun"]) (out[k] ||= new THREE.Color()).copy(_eA.set(a[k])).lerp(_eB.set(b[k]), t); for (const k of ["fogNear", "fogFar", "hemi", "sunI"]) out[k] = a[k] + (b[k] - a[k]) * t; return out; }
 
-import { makeHills } from "./forest.js?v=105";
-import { pointInPoly, hiddenPathDist } from "./hidden.js?v=105";   // update 75   // update 69: the forest's mild hills
-import { skullInside, skullH, skullCell, skullGround, skullDrawn, skullDrawn100, inSkullExt } from "./skull_shape.js?v=105";   // update 81: Skull Valley's floor and cliffs
-import { swampOn, swampCell, swampCellAt, swampGround, swampDepth, swampMud, inSwamp, inStillPond } from "./swamp_shape.js?v=105";   // update 99: the Tethys Swamp
-import { highOn, highCell, highCellAt, highGround, inHighland } from "./highland_zone.js?v=105";   // update 104: the green mountains
+import { makeHills } from "./forest.js?v=106";
+import { pointInPoly, hiddenPathDist } from "./hidden.js?v=106";   // update 75   // update 69: the forest's mild hills
+import { skullInside, skullH, skullCell, skullGround, skullDrawn, skullDrawn100, inSkullExt } from "./skull_shape.js?v=106";   // update 81: Skull Valley's floor and cliffs
+import { swampOn, swampCell, swampCellAt, swampGround, swampDepth, swampMud, inSwamp, inStillPond } from "./swamp_shape.js?v=106";   // update 99: the Tethys Swamp
+import { highOn, highCell, highCellAt, highGround, inHighland } from "./highland_zone.js?v=106";   // update 104: the green mountains
 
 export class World {
   constructor(scene, assets, rng) {
@@ -220,6 +220,7 @@ export class World {
     if (this.city) { const cm = this.city.mountainH(x, z); if (cm !== 0) cands.push(cm); }   // update 39: the city's mountain (update 70: its 0 outside is no floor either)
     if (this.city && this.city.summit) this.city.stairCands(x, z, y, cands);   // update 103: the summit stair and the crown deck
     this.desert.groundCand(x, z, cands);   // update 36: dunes, the oasis, the bridge decks
+    if (this.highDeck) { const hd = this.highDeck(x, z, y); if (hd !== null) cands.push(hd); }   // update 106: the rope bridge over the mountain lake, and its island
     { if (skullCell(Math.floor(x / this.hill.G), Math.floor(z / this.hill.G), this.hill.G)) { const sg = skullGround(x, z, this.hill.G, this.hill.at); if (sg > 0.02 || (sg > hh + 0.02 && (x > CFG.world.sq99 || z > CFG.world.sq99))) cands.push(sg); /* update 100: also at a mountain's foot in a hollow of the new ground - the drawn sand, not the hollow under it */ if (this.skullTop) { const tt = this.skullTop(x, z); if (tt !== null) cands.push(tt); } } if (this.skullFloor) { const sf = this.skullFloor(x, z, y); if (sf !== null && sf !== undefined) return sf; if (this.skullRoof) { const rf = this.skullRoof(x, z, y); if (rf !== null) cands.push(rf); } }   /* update 91: a dungeon floor overrides the mountain it lies under; update 94: the skull's own crown is ground (you sank 2 m into it) */ if (this.boneFloor) { const bf = this.boneFloor(x, z, y); if (bf !== null && bf !== undefined) return bf; } }   // update 81: the valley's cliffs, the way up to the eye; update 82: the Bone Mentor's tunnel; update 85: the tunnel's floor OVERRIDES the plain above it (as a candidate the plain's 0 won and held you at the roof)
     if (this.swampFloor && swampOn()) { const sf = this.swampFloor(x, z, y, cands); if (sf !== null && sf !== undefined) return sf; }   // update 99: the lab's floor overrides the hill over it; walkways and docks are candidates
     // the treetop perch (update 27): while climbing, the crown holds you

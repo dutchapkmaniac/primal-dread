@@ -1,15 +1,15 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=105";
-import { STR } from "../strings.js?v=105";
-import { Creature } from "./entities.js?v=105";
-import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=105";
+import { CFG } from "./config.js?v=106";
+import { STR } from "../strings.js?v=106";
+import { Creature } from "./entities.js?v=106";
+import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=106";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";   // update 58: the miner comes rigged and animated
-import { iconUrl } from "./items.js?v=105";
-import { E, D2R, smooth, cityLocal, cityWorld, cityFlatten, cityLakeDip, lakeNorm, inLake, lakeR, lakeOutline } from "./eternius_frame.js?v=105";
+import { iconUrl } from "./items.js?v=106";
+import { E, D2R, smooth, cityLocal, cityWorld, cityFlatten, cityLakeDip, lakeNorm, inLake, lakeR, lakeOutline } from "./eternius_frame.js?v=106";
 const MINER_FWD = 1;   // update 60: the miner rig's forward axis (+1 = the model faces +z, as the props do)
-import { buildCity } from "./eternius_build.js?v=105";
-import { lowerH, lowerInside, lowerCollide, lowerWater, lowerNpcs, lowerInteract, lowerUpdate, updateRide } from "./eternius_lower_logic.js?v=105";   // update 50
-import { buildDino, dinoInteract, dinoUpdate } from "./eternius_dino.js?v=105";   // update 63: the hadrosaurus line
+import { buildCity } from "./eternius_build.js?v=106";
+import { lowerH, lowerInside, lowerCollide, lowerWater, lowerNpcs, lowerInteract, lowerUpdate, updateRide } from "./eternius_lower_logic.js?v=106";   // update 50
+import { buildDino, dinoInteract, dinoUpdate } from "./eternius_dino.js?v=106";   // update 63: the hadrosaurus line
 export { cityLocal, cityWorld, cityFlatten, cityLakeDip };
 
 // ============================================================================

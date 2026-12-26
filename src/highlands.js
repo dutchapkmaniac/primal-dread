@@ -6,11 +6,11 @@
 // old ground is set onto the new ground in y only, in applyEdge104); every new thing is placed with the mountains' own dice;
 // machinery fields start with "_" so the save skips them.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=105";
-import { STR } from "../strings.js?v=105";
-import { mulberry32 } from "./rng.js?v=105";
-import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=105";
-import { along, fbm } from "./mountain_shape.js?v=105";
+import { CFG } from "./config.js?v=106";
+import { STR } from "../strings.js?v=106";
+import { mulberry32 } from "./rng.js?v=106";
+import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=106";
+import { along, fbm } from "./mountain_shape.js?v=106";
 
 const HL = () => CFG.highlands;
 const TAU = Math.PI * 2;
@@ -255,7 +255,8 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
   }
 
   // ---------------------------------------------------------------- the trees: the forest's own spots, drawn as pines. On rock, in the water, on a way or a set place, and above the tree line none stands.
-  buildTrees() {
+  buildTrees() { this._G.useOld(true); try { this._buildTrees(); } finally { this._G.useOld(false); } }   /* update 106: the dice read the ground as it was before the later set places were cut */
+  _buildTrees() {
     const w = this.w, G = this._G, M = HL(), S = this._S, all = [...(w.highTrees104 || [])], cut = new Set(), keep = [];
     for (const p of all) {
       const [x, z] = p, h = G.at(x, z), line = S.snowAt(x, z) * M.treeFrac + (fbm(x / 70, z / 70, 41) - 0.5) * 20;
@@ -283,7 +284,7 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
       for (const arr of cells.values()) {
         const inst = new THREE.InstancedMesh(geos[v], mat, arr.length);
         arr.forEach(([x, z, sc, rot], i) => { const hgt = 14 * sc * (0.85 + hash(x + 5, z) * 0.4), wd = hgt * (0.92 + hash(x, z + 9) * 0.3);
-          dummy.position.set(x, G.at(x, z) - 0.15, z); dummy.rotation.set(0, rot, 0); dummy.scale.set(wd, hgt, wd); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(x, G.now(x, z) - 0.15, z); dummy.rotation.set(0, rot, 0); dummy.scale.set(wd, hgt, wd); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
           const q = 0.82 + hash(x + 1, z + 2) * 0.36; inst.setColorAt(i, col.setRGB(q, q * (0.96 + hash(x + 3, z) * 0.1), q * 0.94)); });
         inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
         inst.castShadow = true; inst.computeBoundingSphere(); this.scene.add(inst); (w.treeChunks ||= []).push(inst);
@@ -293,7 +294,8 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
   }
 
   // ---------------------------------------------------------------- flower meadows (for the eye only), with the mountains' own dice
-  buildMeadow() {
+  buildMeadow() { this._G.useOld(true); try { this._buildMeadow(); } finally { this._G.useOld(false); } }
+  _buildMeadow() {
     const G = this._G, S = this._S, rng = this._rng, B = S.bbox, spots = [];
     let guard = 0;
     while (spots.length < 1500 && guard++ < 60000) {
@@ -319,11 +321,12 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
         list.forEach(([x, z, h, sc, yaw], i) => { dummy.position.set(x, h - 0.02, z); dummy.rotation.set(0, yaw, 0); dummy.scale.setScalar(sc); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
         inst.instanceMatrix.needsUpdate = true; inst.computeBoundingSphere(); this.scene.add(inst); (this.w.treeChunks ||= []).push(inst); }
     }
-    this._flowers = spots.length;
+    this._flowers = spots.length; this._flowerSpots = spots;
   }
 
   // ---------------------------------------------------------------- loose rock: under the faces and on the high ground (the big ones are solid)
-  buildRocks() {
+  buildRocks() { this._G.useOld(true); try { this._buildRocks(); } finally { this._G.useOld(false); } }
+  _buildRocks() {
     const w = this.w, G = this._G, S = this._S, rng = this._rng, B = S.bbox, M = HL(), list = [];
     let guard = 0;
     while (list.length < 230 && guard++ < 40000) {
@@ -339,11 +342,11 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
     for (let k = 0; k < 3; k++) {
       const arr = list.filter((q) => q[6] === k); if (!arr.length) continue;
       const inst = new THREE.InstancedMesh(rockGeo(k * 13 + 1), mat, arr.length);
-      arr.forEach(([x, z, h, r, yaw, tilt], i) => { dummy.position.set(x, h + r * 0.12, z); dummy.rotation.set(tilt, yaw, tilt * 0.6); dummy.scale.set(r * 2, r * 1.7, r * 2.1); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
+      arr.forEach(([x, z, h, r, yaw, tilt], i) => { dummy.position.set(x, G.now(x, z) + r * 0.12, z); dummy.rotation.set(tilt, yaw, tilt * 0.6); dummy.scale.set(r * 2, r * 1.7, r * 2.1); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
       inst.instanceMatrix.needsUpdate = true; inst.castShadow = true; inst.receiveShadow = true; inst.computeBoundingSphere(); this.scene.add(inst); (w.treeChunks ||= []).push(inst);
     }
-    for (const [x, z, h, r] of list) if (r > 1.1) w.addTree(x, z, r * 0.82, "rock", h - 1, h + r * 1.6);
-    this._rocks = list.length;
+    for (const [x, z, h0, r] of list) if (r > 1.1) { const h = this._G.now(x, z); w.addTree(x, z, r * 0.82, "rock", h - 1, h + r * 1.6); }   /* solid where it lies now (a rock on re-cut ground came down with it) */
+    this._rocks = list.length; this._rockSpots = list;
   }
 
   // one model, set on the mountains' ground
@@ -611,3 +614,4 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
     return cv;
   }
 }
+export { pineGeo, rockGeo, crystalGeo };   /* update 106: highlands_life.js builds with the same pines, boulders and crystals */

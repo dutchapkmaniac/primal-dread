@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=105";
-import { E, D2R, cityWorld, lakeNorm, lakeOutline } from "./eternius_frame.js?v=105";
+import { CFG } from "./config.js?v=106";
+import { E, D2R, cityWorld, lakeNorm, lakeOutline } from "./eternius_frame.js?v=106";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";   // update 41
-import { buildLower } from "./eternius_lower.js?v=105";   // update 50: floor -1
-import { buildSummitStair } from "./eternius_stair.js?v=105";   // update 103: the summit stair
+import { buildLower } from "./eternius_lower.js?v=106";   // update 50: floor -1
+import { buildSummitStair } from "./eternius_stair.js?v=106";   // update 103: the summit stair
 
 // ============================================================================
 // update 40: everything that is BUILT in Eternius City — the mountain, the castle,

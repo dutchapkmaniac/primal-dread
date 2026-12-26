@@ -80,4 +80,15 @@ export const HIGHLANDS = {
     { id: "summit", x: -1507, z: -1487, r: 10, blend: 12, y: null },
     { id: "ledge",  x: -1140, z: -1470, r: 9, blend: 8, y: null },
   ],
+  // update 106: set places cut into the baked ground AFTER the dice have planted everything (mountain_shape.js bake): nothing that stands moves
+  flats106: [{ id: "camp2", x: -1545, z: -1672, r: 9, blend: 8, y: 125 }],
+  // update 106: what lives and lies in the green mountains (highlands_life.js)
+  life: {
+    camp2: { x: -1545, z: -1672, yaw: 2.2, safeR: 11 },                         /* Sanne's second camp, on the high shelf past the last pines */
+    island: { ang: 0.45, dist: 17, r: 5.5, deck: 2.3 },                          /* on the lake: the angle from its middle, how far out, how wide, how high over the water */
+    bridge: { rope: 3, branch: 6, w: 1.3, sag: 0.35, inland: 3.5, stub: 4.5 },   /* what the repair costs; the deck's width and sag; where it starts on the shore; how much of a broken one still holds */
+    cave: { x: -1076, z: -1444, yaw: Math.PI / 4, len: 7.5, w: 6.4, h: 3.7 },   /* a rock shelter at the foot of a rise, on a spot where no pine, rock or flower stood; yaw: the way its mouth looks */
+    den: { x: -1040, z: -960 },                                                   /* where the Deinonychus pack sleeps, in the pine wood */
+    leaHome: { x: -1015, z: -1250 },                                              /* where the Leaellynasaura graze, by the first camp */
+  },
 };
