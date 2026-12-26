@@ -11,13 +11,13 @@
 // sampled once on a grid (floor and roof heights too); the walls are the field's zero line, traced cell by cell, and every
 // stretch of wall gets its colliders. floorAt reads the same grid, so what is drawn is what you stand on.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=102";
-import { STR } from "../strings.js?v=102";
-import { skullToLocal, skullToWorld } from "./skull_shape.js?v=102";
-import { pickWeighted } from "./rng.js?v=102";
-import { mergeAt } from "./bones.js?v=102";
-import { riggedCreature, driveCreature, ClipAnimator } from "./skeletal.js?v=102";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=102";
+import { CFG } from "./config.js?v=103";
+import { STR } from "../strings.js?v=103";
+import { skullToLocal, skullToWorld } from "./skull_shape.js?v=103";
+import { pickWeighted } from "./rng.js?v=103";
+import { mergeAt } from "./bones.js?v=103";
+import { riggedCreature, driveCreature, ClipAnimator } from "./skeletal.js?v=103";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=103";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const V = () => CFG.skull.cave;
@@ -289,6 +289,7 @@ export class SkullCave {
     const g = this.g, p = g.player, S = STR.cave, K = CFG.skull, bt = g.bone, dests = [];
     if (g.discovered.has("hendrik")) dests.push(["ricoCamp", S.rideCamp, K.camp.x + (K.camp.r || 8) + 3, K.camp.z]);
     if (g.discovered.has("bonetunnel") && bt) dests.push(["ricoTunnel", S.rideTunnel, bt.pts[0].x - bt.tan[0].x * 10, bt.pts[0].z - bt.tan[0].z * 10]);
+    if (g.discovered.has("portal_chartreuse") && g.portals && g.portals.byId("chartreuse")) { const a = g.portals.arrival("portal_chartreuse"); dests.push(["ricoPortal", S.ridePortal, a.x, a.z]); }   /* update 103: the chartreuse portal - found is enough, it need not be awake */
     if (!dests.length) { g.ui.toast(S.rideNone); return; }
     const s = g.npcPanel(S.ricoTitle, [S.ricoLine], dests.map(([id, label]) => [id, label]));
     for (const [id, , x, z] of dests) { const b = s.querySelector("#" + id); if (b) b.addEventListener("click", async () => { if (!p.inv.has(food)) return; p.inv.removeOne(food); g.ui.renderHotbar(p.inv); g.ui.closeScreen(); g.resume(); g.menuOpen = true; if (this.rico) this.rico.lick(p); await g.ui.fade(true, 700); p.pos.set(x, this.w.groundHeight(x, z, 60) + 0.2, z); p.vel.set(0, 0, 0); g.ui.toast(S.rideDone); await g.ui.fade(false, 600); g.menuOpen = false; }); }

@@ -13,11 +13,12 @@
 // and the day's chests reset. An awake portal carries you to any named place
 // you have discovered, and to any portal you have found. One-way.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=102";
-import { STR } from "../strings.js?v=102";
+import { CFG } from "./config.js?v=103";
+import { STR } from "../strings.js?v=103";
+import { FOSSILS } from "./skull.js?v=103";   // update 103: the chartreuse portal counts the kinds of fossil
 
 const P = () => CFG.portals;
-export const PORTAL_IDS = ["red", "green", "yellow", "blue", "white"];
+export const PORTAL_IDS = ["red", "green", "yellow", "blue", "white", "chartreuse", "turquoise", "orange"];   /* update 103: three more (the white one still wakes on the first four) */
 
 // ---------- procedural art: the emblem, the coloured flame, the swirl ----------
 function hexCss(hex, a = 1) { const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255; return `rgba(${r},${g},${b},${a})`; }
@@ -48,6 +49,15 @@ export function emblemCanvas(id, hex, lit) {
       x.arc(m + 6, m, 74, 0.55, Math.PI * 2 - 0.55); x.stroke();
       x.beginPath(); x.arc(m + 26, m, 52, 0.9, Math.PI * 2 - 0.9, true); x.stroke();
       x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 7 : 16; x.lineTo(m + 78 + Math.cos(a) * r, m - 60 + Math.sin(a) * r); } x.closePath(); x.fill(); break;
+    case "chartreuse":   // update 103: a fossil - an ammonite's coil
+      for (let t = 0; t <= 1.0001; t += 0.02) { const a = -0.6 + t * Math.PI * 4.6, r = 10 + t * 78, px = m + Math.cos(a) * r, py = m + 6 + Math.sin(a) * r; if (t === 0) x.moveTo(px, py); else x.lineTo(px, py); } x.stroke(); break;
+    case "turquoise":    // update 103: a cut gem
+      x.moveTo(m - 44, 70); x.lineTo(m + 44, 70); x.lineTo(m + 80, 112); x.lineTo(m, 204); x.lineTo(m - 80, 112); x.closePath(); x.stroke();
+      x.beginPath(); x.moveTo(m - 80, 112); x.lineTo(m + 80, 112); x.moveTo(m - 24, 112); x.lineTo(m, 204); x.lineTo(m + 24, 112); x.stroke(); break;
+    case "orange":       // update 103: the swamp - three reeds over a ripple of water
+      for (const [dx, h] of [[-36, 92], [0, 124], [36, 80]]) { x.moveTo(m + dx, 178); x.lineTo(m + dx, 178 - h); } x.stroke();
+      for (const [dx, h] of [[-36, 92], [0, 124], [36, 80]]) { x.beginPath(); x.ellipse(m + dx, 176 - h, 9, 21, 0, 0, Math.PI * 2); x.fill(); }
+      x.beginPath(); x.moveTo(m - 86, 198); x.quadraticCurveTo(m - 43, 182, m, 198); x.quadraticCurveTo(m + 43, 214, m + 86, 198); x.stroke(); break;
     default:         // white: a five-pointed star
       for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 36 : 88; x.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r); } x.closePath(); x.stroke();
   }
@@ -93,7 +103,8 @@ export class PortalSystem {
   constructor(game) {
     this.g = game;
     this.list = [];
-    this.on = { red: false, green: false, yellow: false, blue: false, white: false };
+    this.on = { red: false, green: false, yellow: false, blue: false, white: false, chartreuse: false, turquoise: false, orange: false };
+    this.fossils = new Set(); this.rares = new Set(); this._poll = 0;   // update 103: the kinds of fossil you have held, the rare things Sethra has bought from you
     this.apples = [];                 // tree indices, oldest first
     this.hungerDays = 0; this.starvedToday = false;
     this.chestsToday = new Set();
@@ -101,8 +112,9 @@ export class PortalSystem {
     this.t = 0;
     // named places for the map and the teleport list — appended once
     if (!CFG.locations.some((l) => l.id === "portal_red")) {
-      for (const id of PORTAL_IDS) {
-        const s = this.spot(id);
+      for (const id of PORTAL_IDS.slice(0, 5)) {
+        /* update 103: listed where the four STOOD - the desert's dice ask about every place on this list, and must hear what they always heard. build() sets them where the portals stand now and adds the new ones. */
+        const s = id === "white" ? this.spot(id) : { x: P().spots0[id][0], z: P().spots0[id][1] };
         // the white one sits under the temple floor: never found from above (r 0), portals.update discovers it
         CFG.locations.push({ id: "portal_" + id, x: s.x, z: s.z, r: id === "white" ? 0 : 12 });
       }
@@ -110,17 +122,24 @@ export class PortalSystem {
   }
   spot(id) {
     if (id === "white") { const B = P().basement; return { x: B.portal[0], z: B.portal[1], y: B.y, yaw: B.portalYaw }; }
+    if (id === "turquoise") { const c = this.g.city && this.g.city.summitPortal; return c ? { x: c.x, z: c.z, y: c.y, yaw: c.yaw, high: true } : null; }   /* update 103: on the crown of the Eternius mountain */
     const [x, z] = P().spots[id];
     return { x, z, y: null, yaw: Math.atan2(-x, -z) };   // its face turned toward the temple
   }
   byId(id) { return this.list.find((p) => p.id === id); }
 
   // ---------- build ----------
-  build() {
+  build(ids = PORTAL_IDS) {   /* update 103: called a second time, for the summit's portal, once the city stands */
     const g = this.g, w = g.world, A = g.assets, scene = g.scene, G = P().geo;
     const asset = A.glb.portal;
-    for (const id of PORTAL_IDS) {
+    /* update 103: the places on the map follow the portals (the four moved, three are new; the summit's is found only up there) */
+    for (const id of ids) { const s = this.spot(id); if (!s) continue; let L = CFG.locations.find((l) => l.id === "portal_" + id);
+      if (!L) { L = { id: "portal_" + id, x: s.x, z: s.z, r: 12, late: true }; CFG.locations.push(L); }
+      else if (id !== "white" && (L.x !== s.x || L.z !== s.z)) { L.x0 = L.x; L.z0 = L.z; L.x = s.x; L.z = s.z; }
+      if (s.high) L.yMin = s.y - 4; }
+    for (const id of ids) {
       const s = this.spot(id), hex = P().colors[id];
+      if (!s || this.byId(id)) continue;
       const y = s.y ?? w.groundHeight(s.x, s.z, 50);
       const sc = id === "white" ? P().whiteScale : 1;
       const grp = new THREE.Group();
@@ -170,8 +189,9 @@ export class PortalSystem {
       // what you cannot walk through: the two pillars and the ring's feet
       const cs = Math.cos(s.yaw), sn = Math.sin(s.yaw);
       const loc = (lx, lz) => [s.x + (lx * cs + lz * sn) * sc, s.z + (-lx * sn + lz * cs) * sc];
-      for (const sx of [-1, 1]) { const [px, pz] = loc(sx * G.bowlX, G.bowlZ); w.addTree(px, pz, 0.45 * sc); }
-      for (const sx of [-1, 1]) { const [px, pz] = loc(sx * (G.ringR + 0.25), 0); w.addTree(px, pz, 0.5 * sc); }
+      const hi = s.high ? ["city", y - 2, y + 9] : [];   /* update 103: on the summit they count only up there (the city lies under them) */
+      for (const sx of [-1, 1]) { const [px, pz] = loc(sx * G.bowlX, G.bowlZ); w.addTree(px, pz, 0.45 * sc, ...hi); }
+      for (const sx of [-1, 1]) { const [px, pz] = loc(sx * (G.ringR + 0.25), 0); w.addTree(px, pz, 0.5 * sc, ...hi); }
       this.list.push({ id, x: s.x, z: s.z, y, yaw: s.yaw, grp, emb, dim, lit, ring, swirl, flames, light });
     }
     this.refresh();
@@ -189,6 +209,7 @@ export class PortalSystem {
     const g = this.g, p = g.player;
     this.t += dt;
     if (p.hu <= 0 && !p.dead) this.hungerZero();
+    this._poll -= dt; if (this._poll <= 0) { this._poll = 0.5; this.pollNew(); }   // update 103
     for (const pt of this.list) {
       if (!this.on[pt.id]) continue;
       // only animate what is near enough to be seen
@@ -214,6 +235,25 @@ export class PortalSystem {
     if (this.apples.length >= P().apples) this.activate("red");
   }
   hungerZero() { if (!this.starvedToday) { this.starvedToday = true; this.hungerDays = 0; } }
+  /* update 103: the three new portals. Their counts run from the first day; each wakes once its count is full AND the two portals it leans on are awake. */
+  pollNew() {
+    const g = this.g, p = g.player, sk = g.skull;
+    if (this.fossils.size < FOSSILS.length) {
+      const held = (id) => { try { return p.inv.has(id) || (g.storage && g.storage.has(id)) || (sk && sk.storage && sk.storage.has(id)) || (sk && sk.eyeStorage && sk.eyeStorage.has(id)); } catch (e) { return false; } };
+      FOSSILS.forEach((id, i) => { if (!this.fossils.has(id) && (held(id) || (sk && sk.boxFill && sk.boxFill[i]))) this.fossils.add(id); });
+    }
+    for (const id of Object.keys(P().need)) if (!this.on[id] && this.byId(id) && this.ready(id)) { const [a, b] = this.count(id); if (b > 0 && a >= b) this.activate(id); }
+  }
+  ready(id) { return (P().need[id] || []).every((k) => this.on[k]); }
+  count(id) {   // [done, of]
+    const N = P();
+    if (id === "chartreuse") return [Math.min(this.fossils.size, N.fossils), N.fossils];
+    if (id === "turquoise") return [Math.min(this.rares.size, N.rares), N.rares];
+    const sp = (CFG.swamp && CFG.swamp.spots) || []; return [sp.filter((s) => this.g.discovered.has(s.id)).length, sp.length];   // orange: every place in the swamp
+  }
+  rareSold(id) { this.rares.add(id); this._poll = 0; }
+  /* a save from before update 103 holds no word about the new portals; and the look follows what the save says (the rings stand elsewhere now) */
+  afterLoad() { for (const id of PORTAL_IDS) this.on[id] = !!this.on[id]; if (!(this.fossils instanceof Set)) this.fossils = new Set(this.fossils || []); if (!(this.rares instanceof Set)) this.rares = new Set(this.rares || []); this._poll = 0; this.refresh(); }
   chestOpened(c) {
     if (this.on.green) return;
     this.chestsToday.add(c);
@@ -257,6 +297,8 @@ export class PortalSystem {
       case "yellow": return S.yellow.replace("%n", this.hungerDays).replace("%m", N.hungerDays);
       case "green": return S.green.replace("%n", this.chestsToday.size).replace("%m", N.chests);
       case "blue": return S.blue.replace("%n", this.beds.size).replace("%m", N.beds);
+      case "chartreuse": case "turquoise": case "orange": { const [a, b] = this.count(id), miss = (N.need[id] || []).filter((k) => !this.on[k]);   /* update 103 */
+        return S[id].replace("%n", a).replace("%m", b) + (miss.length ? " " + S.needFirst.replace("%p", miss.map((k) => "the " + STR.locations["portal_" + k]).join(S.and)) : ""); }
       default: return S.white.replace("%n", PORTAL_IDS.slice(0, 4).filter((k) => this.on[k]).length).replace("%m", 4);
     }
   }

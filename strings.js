@@ -580,6 +580,7 @@ export const STR = {
     oasis: "The Oasis",
     portal_red: "Red Portal", portal_green: "Green Portal", portal_yellow: "Yellow Portal",   // update 37
     portal_blue: "Blue Portal", portal_white: "White Portal",
+    portal_chartreuse: "Chartreuse Portal", portal_turquoise: "Turquoise Portal", portal_orange: "Orange Portal",   // update 103
     eternius: "Eternius City",   // update 39
     skullvalley: "Skull Valley", hendrik: "Hendrik's Camp", skullcave: "The Great Skull", eyeshelter: "Eye-Socket Shelter",   // update 81
     bonetunnel: "The Bone Mentor's Tunnel",   // update 82
@@ -653,7 +654,7 @@ export const STR = {
     koroGift: "It licks your hand and noses something out of the dust: %i",
     feedRico: "Feed Rico", ricoHint: "Rico. Hold food that is not meat and he may carry you somewhere", ricoLick: "Rico licks your hand. He likes you.",
     ricoTitle: "Rico", ricoLine: "Rico takes the food, chews, and lowers his back to you. He knows the ways out of here. Where to?",
-    rideCamp: "Ride to Hendrik's camp", rideTunnel: "Ride to the Bone Mentor's door", rideNone: "Rico would carry you - but you know no place in the valley to name yet", rideDone: "Rico sets you down and is gone before you turn round.",
+    rideCamp: "Ride to Hendrik's camp", ridePortal: "Ride to the Chartreuse Portal", rideTunnel: "Ride to the Bone Mentor's door", rideNone: "Rico would carry you - but you know no place in the valley to name yet", rideDone: "Rico sets you down and is gone before you turn round.",
     ricName: "Ricanda",
     ricIntro: ["A shape the size of a tree unfolds beside the fire. Purple skin, hide wraps, and eyes that are still entirely human.", "\"Do not run. I am Ricanda. I do not hurt people. I used to be one.\""],
     ricAsk: { mentor: "Ask about the Bone Mentor", large: "Ask why the bones are so large", escape: "Ask how she got away", plan: "Ask what he wants", life: "Ask who she was", love: "Ask if someone waits for her" },
@@ -804,6 +805,8 @@ export const STR = {
     green: "Different chests opened today: %n of %m. A snake's bite, or the dawn, starts you over.",
     blue: "Different beds slept in: %n of %m.",
     white: "Portals awakened: %n of %m.",
+    chartreuse: "Different fossils found: %n of %m.", turquoise: "Different rare things sold to Sethra: %n of %m.", orange: "Swamp places found: %n of %m.",   // update 103
+    needFirst: "It will not wake before you have awakened %p.", and: " and ",
     awake: "The ring hums. It will carry you anywhere you have already been.",
     activated: "%p awakens!",
     whereTo: "Where to?",
@@ -983,7 +986,10 @@ export const STR = {
       yellow: "Wakes when you have lived %m days in a row without starving: your hunger may never reach zero, and you may not die.",
       green: "Wakes when you open %m different chests in one day. A beetle in a chest, or the dawn, starts the count over.",
       blue: "Wakes when you have slept in %m different beds.",
-      white: "Wakes by itself once the other four portals are awake.",
+      white: "Wakes by itself once the Red, Green, Yellow and Blue Portals are awake.",
+      chartreuse: "Wakes when you have found %m different fossils - but only after the Green Portal and the Yellow Portal are awake.",
+      turquoise: "Wakes when you have sold %m different rare things to Sethra's rarities in Eternius - but only after the Blue Portal and the Green Portal are awake.",
+      orange: "Wakes when you have found every place in the Tethys Swamp (%m of them) - but only after the Red Portal and the Yellow Portal are awake.",
     },
     portalAwake: "Awake.", portalOnTag: "Awake", portalOffTag: "Asleep",
     weaponsNote: "Every weapon of this land: what it does, and how it comes into your hands.",

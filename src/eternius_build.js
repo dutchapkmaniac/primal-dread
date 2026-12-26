@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=102";
-import { E, D2R, cityWorld, lakeNorm, lakeOutline } from "./eternius_frame.js?v=102";
+import { CFG } from "./config.js?v=103";
+import { E, D2R, cityWorld, lakeNorm, lakeOutline } from "./eternius_frame.js?v=103";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";   // update 41
-import { buildLower } from "./eternius_lower.js?v=102";   // update 50: floor -1
+import { buildLower } from "./eternius_lower.js?v=103";   // update 50: floor -1
+import { buildSummitStair } from "./eternius_stair.js?v=103";   // update 103: the summit stair
 
 // ============================================================================
 // update 40: everything that is BUILT in Eternius City — the mountain, the castle,
@@ -247,6 +248,7 @@ export function buildCity(city) {
   buildCastle(city, grp, box, sand, rock, gold, goldPlain, goldBright, gem, dark, wallSeg, obst, archFrame, archFill, archWall, latticeM, prop, waterMat, pillar);
   buildCavern(city, grp, box, sector, cyl, sand, rock, gold, goldPlain, goldBright, gem, dark, wallSeg, obst, pillar, archFrame, archWall, carpetM, waterMat, prop, glowM, greenGlowM, latticeM);
   mergeStatic(city, grp);   // update 41: 2000 boxes and cylinders become ~150 draw calls
+  try { buildSummitStair(city, grp); } catch (e) { console.error("summit stair", e); }   /* update 103: after the merge - its own meshes, in the city's group */
   // the map place, the safe spot the portals land you on
   if (!CFG.locations.some((l) => l.id === "eternius")) {
     CFG.locations.push({ id: "eternius", x: C.cx, z: C.cz, r: C.castle.a1 - 4 });
@@ -309,7 +311,7 @@ function buildMountain(city, grp, mountainM, dark, rock) {
   }
   geo.setAttribute("color", new THREE.BufferAttribute(cc, 3));
   const mesh = new THREE.Mesh(geo, mountainM(1, 1)); mesh.receiveShadow = true; mesh.castShadow = true; grp.add(mesh);
-  city.mountainMesh = mesh;
+  city.mountainMesh = mesh; city.mountainGrid = { NR, NT };   /* update 103: the summit stair reads the drawn rock */
   // the shaft: a ragged rock tube from the cavern's ceiling up through the peak
   const N = 168, rows = 10, sp = [], si = [], su = [];   // update 47: the mountain's 168 columns — rim and tube share every vertex   // update 45: the same 96 spokes as the dome's lathe — the two rims used to cross and leak sky
   for (let i = 0; i <= rows; i++) {

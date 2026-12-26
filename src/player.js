@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=102";
-import { STR } from "../strings.js?v=102";
-import { Inventory } from "./items.js?v=102";
+import { CFG } from "./config.js?v=103";
+import { STR } from "../strings.js?v=103";
+import { Inventory } from "./items.js?v=103";
 
 export class Player {
   constructor(camera, ctx) {

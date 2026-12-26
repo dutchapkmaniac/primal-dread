@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=102";
-import { inFarm, inPasture } from "./farm.js?v=102";
-import { STR } from "../strings.js?v=102";
-import { icons } from "./items.js?v=102";
-import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=102";
+import { CFG } from "./config.js?v=103";
+import { inFarm, inPasture } from "./farm.js?v=103";
+import { STR } from "../strings.js?v=103";
+import { icons } from "./items.js?v=103";
+import { ClipAnimator, riggedCreature, driveCreature } from "./skeletal.js?v=103";
 
 // Creatures. Rigged GLBs (T-Rex, werewolf, chicken) play real walk/run clips;
 // the pig gets a procedural quadruped gait. The T-Rex cannot be killed.
@@ -16,9 +16,9 @@ function normalizeYaw(a) {
 }
 
 // update 80: the beasts the safe rooms keep out (Elisia alone walks where she likes)
-import { skullInside, skullH } from "./skull_shape.js?v=102";   // update 81
-import { cityFlatten } from "./eternius_frame.js?v=102";   /* update 101: the desert's hunters keep out of the city's ground when they wander */
-import { inSwamp, swampOn, swampEdgeDist } from "./swamp_shape.js?v=102";   // update 99: the Tethys Swamp
+import { skullInside, skullH } from "./skull_shape.js?v=103";   // update 81
+import { cityFlatten } from "./eternius_frame.js?v=103";   /* update 101: the desert's hunters keep out of the city's ground when they wander */
+import { inSwamp, swampOn, swampEdgeDist } from "./swamp_shape.js?v=103";   // update 99: the Tethys Swamp
 const HOSTILE = new Set(["werewolf", "trex", "mother", "spino", "spinobaby", "trike", "remotus", "altai", "croc", "meganeura", "alio", "pachy", "theri",
   "swspino", "baryonyx", "sarco", "edmonto"]);   // update 99: the swamp's beasts keep out of every safe room too
 export class Creature {
@@ -166,6 +166,7 @@ export class Creature {
     if (this.type === "trex" && !this.chain && w.inMountain(x, z) && !w.inMountain(this.pos.x, this.pos.z) && (this.imperator || this.state !== "chase")) return { x: this.pos.x, z: this.pos.z };
     // update 98: no werewolf sets foot in ANY safe zone (the temple, huts, tents, the farm, a fed den...) - day or night
     if (this.type === "werewolf" && !this.caveWolf && !this.raid) { const gy = this.group.position.y; if (w.isSafe(x, z, gy) && !w.isSafe(this.pos.x, this.pos.z, gy)) return { x: this.pos.x, z: this.pos.z }; }
+    if (!this.chain && w.city && w.city.summit && w.city.onStair(x, z) && !w.city.onStair(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };   // update 103: no beast sets foot on the summit stair
     // update 42: the werewolves never set foot in Eternius — the mountain, the castle, the bridge
     if (this.type === "werewolf" && !this.caveWolf && w.city && w.city.inZone(x, z) && !w.city.inZone(this.pos.x, this.pos.z)) return { x: this.pos.x, z: this.pos.z };
     // update 44: the desert's hunters (and any wandering T-Rex) stop at the castle's sill — the bridge is as far as they come
@@ -243,7 +244,7 @@ export class Creature {
         x = rc.x; z = rc.z;
         if (this.type === "remotus" || this.type === "altai") {
           if (!des.inDesert(x, z) || des.bridgeAt(x, z)) { x = this.pos.x; z = this.pos.z; }
-        } else if (this.type === "trex" && des.inDesert(x, z)) { x = this.pos.x; z = this.pos.z; }
+        } else if (this.type === "trex" && !this.chain && des.inDesert(x, z)) { x = this.pos.x; z = this.pos.z; }   /* update 103: the city's chained beast stands ON the desert - this rule froze its feet, and it slid out to the end of its chain half a metre at a time */
       }
     }
     // Jabb's hut is SOLID to every NPC — wall boxes are filtered by a y-range
@@ -330,7 +331,7 @@ export class Creature {
 
   pickWanderTarget() {
     const rng = this.ctx.rng;
-    if (this.chain) { const a = rng() * Math.PI * 2, d = (0.3 + rng() * 0.65) * this.chain.r; return [this.chain.x + Math.cos(a) * d, this.chain.z + Math.sin(a) * d]; }   // update 43: it uses the whole circle
+    if (this.chain) { const a = rng() * Math.PI * 2, d = this.chain.roam ? (0.25 + rng() * 0.75) * this.chain.roam : (0.3 + rng() * 0.65) * this.chain.r; return [this.chain.x + Math.cos(a) * d, this.chain.z + Math.sin(a) * d]; }   // update 43: it uses the whole circle
     // update 29: cows graze their own pasture, nothing else aims INTO the farm
     if (this.type === "cow") {
       const P = CFG.farm.pasture, SH = CFG.farm.shed;
@@ -736,7 +737,8 @@ export class Creature {
     // update 39: the chain holds — a step past its length is pulled back
     if (this.chain) {
       const dx = this.pos.x - this.chain.x, dz = this.pos.z - this.chain.z, d = Math.hypot(dx, dz);
-      if (d > this.chain.r) { this.pos.x = this.chain.x + dx / d * this.chain.r; this.pos.z = this.chain.z + dz / d * this.chain.r; }
+      const lim = this.chain.roam ? this.chain.roam + 1 : this.chain.r;   /* update 103: the chain is short again - the beast stays by its pillar, also when it lunges at you */
+      if (d > lim) { this.pos.x = this.chain.x + dx / d * lim; this.pos.z = this.chain.z + dz / d * lim; }
     }
     /* update 91: rock is solid. Whatever moved a valley beast this frame (a step, a charge, a shove out of a bone's collider), if it ended further up a mountain than it began it is put back - it had climbed 4 m into a hillside while chasing */
     if (CFG.skull && (this.majunga || this.type === "pachy" || this.type === "theri")) { if (this._px !== undefined) { const hr = skullH(this.pos.x, this.pos.z); if (hr > 1.6 && hr > skullH(this._px, this._pz) + 0.02) { this.pos.x = this._px; this.pos.z = this._pz; } } this._px = this.pos.x; this._pz = this.pos.z; }

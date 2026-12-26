@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=102";
+import { CFG } from "./config.js?v=103";
 const VEIN_BURY = { et_vein1: 0.5, et_vein3: 0.3, et_vein2: 0.8 };   // update 60: how much of each vein model's height sits inside the rock (its grey base); vein1 = the double crystal, vein3 = a single spike with a tall base, vein2 = a slab with crystals along its edges (not used on the walls - its grey face shows whichever way it is turned)
-import { E, D2R, cityWorld } from "./eternius_frame.js?v=102";
+import { E, D2R, cityWorld } from "./eternius_frame.js?v=103";
 
 // ============================================================================
 // update 50: FLOOR -1 — the park under the city, 200 m down. The river leaves the ground floor through the
@@ -177,7 +177,7 @@ export function buildLower(city, grp) {
     const FR = LW.fountainR;
     cyl(FR, 0, 360, Y.park, Y.park + 0.9, gold, false, 48); cyl(FR - 0.6, 0, 360, Y.park + 0.5, Y.park + 0.95, goldPlain, true, 48);
     sector(FR - 0.6, FR, 0, 360, Y.park + 0.9, goldPlain, 48);
-    { const wm = waterMat(); wm.map && wm.map.repeat.set(3, 3); const wtr = sector(0, FR - 0.6, 0, 360, Y.park + 0.7, wm, 48); city.lowerFount = wtr; city.keepExtra.push(wtr); }
+    { const wm = waterMat(); wm.map && wm.map.repeat.set(3, 3); const wtr = sector(0, FR - 0.6, 0, 360, Y.park + 0.7, wm, 48); city.lowerFount = wtr; city._fountY = wtr.position.y; city.keepExtra.push(wtr); }
     const model = prop("et_fountain", 0, 0, Y.park + 0.3, 0, () => { const gg = new THREE.Group(); gg.position.set(0, Y.park + 0.3, 0); grp.add(gg); for (const [rr, yy, h] of [[4.6, 0.6, 1.2], [3.2, 3.4, 1.0], [1.9, 5.6, 0.8]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr * 0.8, h, 16), gold); b.position.y = yy; gg.add(b); } const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 7.5, 10), goldPlain); stem.position.y = 3.6; gg.add(stem); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.4, 3.0, 8), gold); sp.position.y = 8.6; gg.add(sp); const g2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.6), gem); g2.position.y = 10.4; gg.add(g2); return gg; });
     city.lowerFountModel = model;
     city.emit(grp, 0, Y.park + 9.5, 0, 0x8cffb0, 6, 40, {});

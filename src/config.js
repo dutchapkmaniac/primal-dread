@@ -3,7 +3,7 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=102";
+export const ASSET_V = "?v=103";
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -762,6 +762,10 @@ export const CFG = {
     wallR: 118, terraceR: 92, cavernH: 46, wallTop: 22, shaftR: 14,
     // update 40: the mountain is a craggy ridge cluster now (see eternius_build.js), the shaft mouth is ragged
     peaks: [[0, 0, 150], [-48, 30, 118], [38, -52, 108], [62, 40, 92], [-70, -44, 96], [12, 78, 84]],   // [a, b, height]
+    /* update 103: the mountain stair on the back of the mountain and the ledge the turquoise portal stands on (eternius_stairplan.js lays it out, eternius_stair.js draws it):
+       along the cliff's foot from bearing th0 to th1 (off m outside the edge), then the inland points [radius, bearing], to the ledge */
+    summit: { th0: 138, th1: 165, off: 1.7, inland: [[199, 167.2], [190, 169], [176, 170.5], [162, 169.5], [148, 167.5], [134.5, 168]], hw: 2.6, hwVar: 0.35, inExt: 3.5,
+      slope: 0.55, rise: 0.3, lift: 0.2, ds: 0.5, ledge: { r: 128, th: 168, R: 8.5 }, ledgeSink: 1.2, kerbDrop: -100, batter: 0.3, ledgeBatter: 0.95 },   // kerbDrop: a rough kerb of stones wherever the ground beside the stair lies this much lower (-100: everywhere - the stair and its ledge are the only way on the mountain's skin)
     entryA: 68, entryRampA: 56, entryTh: 60,
     // update 40: real staircases — 0.3 m risers, the floor is quantized to the treads
     stairRise: 0.3,
@@ -803,7 +807,7 @@ export const CFG = {
     bridge: { a0: 250, a1: 344, hw: 3, arch: 1.2 },      // update 40: the deck starts ON the castle sill
     flatA: 280, flatR: 140,                              // the dunes go flat this far around the castle
     statue: { a: 226, b: 0 },
-    chainRex: { a: 227, b: -34, reach: 25.5, collarTilt: 0, collarPitch: 40 },   // update 44: the cuff's axis runs up the neck, 40 degrees off the facing   // update 43: the collar leans back along the neck
+    chainRex: { a: 227, b: -34, reach: 25.5, roam: 8, collarTilt: 0, collarPitch: 40 },   // update 44: the cuff's axis runs up the neck, 40 degrees off the facing   // update 43: the collar leans back along the neck
     altar: { r: 10 },
     throne: { a0: -152, a1: -116, hw: 20, doorHw: 4 },
     vault: { b0: 118, b1: 142, hw: 18, doorHw: 2.2 },
@@ -857,8 +861,11 @@ export const CFG = {
   // named places: labeled on the map only after you have STOOD there
   // ---- update 37: THE PORTALS — see portals.js for the rules ----
   portals: {
-    spots: { red: [15, -640], green: [-625, -5], yellow: [626, -10], blue: [5, 680] },   // the user's four squares
-    colors: { red: 0xff3b2a, green: 0x6cff3a, yellow: 0xffd23a, blue: 0x3a8cff, white: 0xf4f6ff },
+    spots: { red: [12, -834], green: [1, 795], yellow: [820, -20], blue: [-781, -5], chartreuse: [1465, 1496], orange: [1372, -1456] },   // update 103: the user's stars - the four a little further out (green and blue changed sides), two new ones; the turquoise one stands on the Eternius summit (eternius_stair.js)
+    spots0: { red: [15, -640], green: [-625, -5], yellow: [626, -10], blue: [5, 680] },   // where the four stood until update 103: the forest's and the desert's dice still ask about THESE, so no tree, cactus or chest stands anywhere else
+    need: { chartreuse: ["green", "yellow"], turquoise: ["blue", "green"], orange: ["red", "yellow"] },   // update 103: these three wake only after two of the first four
+    fossils: 5, rares: 3,                        // chartreuse: different fossils found; turquoise: different rare things sold to Sethra
+    colors: { red: 0xff3b2a, green: 0x6cff3a, yellow: 0xffd23a, blue: 0x3a8cff, white: 0xf4f6ff, chartreuse: 0xc8f000, turquoise: 0x1fe0c8, orange: 0xff8a1e },
     clearR: 9,                                   // no trees this close to one
     apples: 30, appleDecay: 5, hungerDays: 5, chests: 5, beds: 5,
     useR: 4,                                     // stand this close to investigate / use one

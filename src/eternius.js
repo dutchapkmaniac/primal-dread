@@ -1,15 +1,15 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=102";
-import { STR } from "../strings.js?v=102";
-import { Creature } from "./entities.js?v=102";
-import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=102";
+import { CFG } from "./config.js?v=103";
+import { STR } from "../strings.js?v=103";
+import { Creature } from "./entities.js?v=103";
+import { riggedHumanoid, driveHumanoid } from "./humanoid.js?v=103";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";   // update 58: the miner comes rigged and animated
-import { iconUrl } from "./items.js?v=102";
-import { E, D2R, smooth, cityLocal, cityWorld, cityFlatten, cityLakeDip, lakeNorm, inLake, lakeR, lakeOutline } from "./eternius_frame.js?v=102";
+import { iconUrl } from "./items.js?v=103";
+import { E, D2R, smooth, cityLocal, cityWorld, cityFlatten, cityLakeDip, lakeNorm, inLake, lakeR, lakeOutline } from "./eternius_frame.js?v=103";
 const MINER_FWD = 1;   // update 60: the miner rig's forward axis (+1 = the model faces +z, as the props do)
-import { buildCity } from "./eternius_build.js?v=102";
-import { lowerH, lowerInside, lowerCollide, lowerWater, lowerNpcs, lowerInteract, lowerUpdate, updateRide } from "./eternius_lower_logic.js?v=102";   // update 50
-import { buildDino, dinoInteract, dinoUpdate } from "./eternius_dino.js?v=102";   // update 63: the hadrosaurus line
+import { buildCity } from "./eternius_build.js?v=103";
+import { lowerH, lowerInside, lowerCollide, lowerWater, lowerNpcs, lowerInteract, lowerUpdate, updateRide } from "./eternius_lower_logic.js?v=103";   // update 50
+import { buildDino, dinoInteract, dinoUpdate } from "./eternius_dino.js?v=103";   // update 63: the hadrosaurus line
 export { cityLocal, cityWorld, cityFlatten, cityLakeDip };
 
 // ============================================================================
@@ -259,14 +259,22 @@ export class EterniusCity {
   // ---------------- collision ----------------
   /* update 102: the vault door and the door of the house you bought are opened once and stay so; their wall segment follows
      their own flag after a save is laid on (the wall list itself is no longer in a save) */
-  afterLoad() { if (this.vaultDoorSeg) this.vaultDoorSeg.off = !!this.vaultOpen; if (this.lowerHouse && this.lowerHouse.seg) this.lowerHouse.seg.off = !!this.houseDoorOpen; }
+  afterLoad() { if (this.vaultDoorSeg) this.vaultDoorSeg.off = !!this.vaultOpen; if (this.lowerHouse && this.lowerHouse.seg) this.lowerHouse.seg.off = !!this.houseDoorOpen;
+    /* update 103: the fountain's water on floor -1 stands as it was built (an old save had hidden it), each floor's models are shown again for where you are, and the purse shows what you hold (it stayed hidden until your next sale) */
+    if (this.lowerFount) { this.lowerFount.visible = true; if (this._fountY !== undefined) this.lowerFount.position.y = this._fountY; }
+    this._propsLow = undefined; this.g.ui.coins(this.coins);
+    if (this.rex && this.rex.chain) { this.rex.chain.roam = E().chainRex.roam; this.rex.target = null; }   /* the save holds the chain as it was: without its new, shorter wander */
+  }
+  /* update 103: the summit stair and the crown deck (eternius_stair.js) - not while you are down in the city under them */
+  onStair(x, z) { const P = this.summit, { a, b } = cityLocal(x, z); if (a * a + b * b > P.maxR2) return false; const o = []; P.cands(a, b, o); return o.length > 0; }
+  stairCands(x, z, y, cands) { const P = this.summit; if (!P) return; const { a, b } = cityLocal(x, z), r2 = a * a + b * b; if (r2 > P.maxR2 || (y < 25 && r2 < 38000)) return; P.cands(a, b, cands); }
   collide(x, z, r, y) {
     const C = E(), P = this.polar(x, z);
     let { a, b } = P;
     let moved = false;
     for (const w of this.walls) {
       if (w.off) continue;
-      if (w.y0 !== undefined ? (y < w.y0 || y > w.y1) : y < -100) continue;   // update 51/54: a wall counts on its own floor only (no range = the ground floor; the court walls blocked floor -1's walkway)
+      if (w.y0 !== undefined ? (y < w.y0 || y > w.y1) : (y < -100 || y > 30)) continue;   // update 51/54: a wall counts on its own floor only (update 103: the ground floor's walls end under the mountain's skin - the summit stair runs over them) (no range = the ground floor; the court walls blocked floor -1's walkway)
       const ex = w.a1 - w.a0, ez = w.b1 - w.b0, L2 = ex * ex + ez * ez || 1e-6;
       let t = ((a - w.a0) * ex + (b - w.b0) * ez) / L2; t = Math.max(0, Math.min(1, t));
       const px = w.a0 + ex * t, pz = w.b0 + ez * t;
@@ -369,8 +377,8 @@ export class EterniusCity {
       o.material.emissive = new THREE.Color(0x061a06); o.material.emissiveIntensity = 0.5;
     });
     const [sx, sz] = cityWorld(R.a + 4, R.b);
-    const rex = new Creature("trex", asset, sx, sz, g.ctx, { chained: { x: px, z: pz, r: R.reach }, zone: "chained" });
-    rex.hp = rex.maxHp = Infinity; rex.chained = true; rex.chain = { x: px, z: pz, r: R.reach };
+    const rex = new Creature("trex", asset, sx, sz, g.ctx, { chained: { x: px, z: pz, r: R.reach, roam: R.roam }, zone: "chained" });
+    rex.hp = rex.maxHp = Infinity; rex.chained = true; rex.chain = { x: px, z: pz, r: R.reach, roam: R.roam };
     g.creatures.push(rex);
     this.rex = rex;
     this.armourRex(rex);
@@ -1101,6 +1109,7 @@ export class EterniusCity {
       p.inv.remove(id, lot);
       this.coins += val; g.ui.coins(this.coins); g.ui.renderHotbar(p.inv); g.audio.sPickup();
       g.ui.toast(S.sold.replace("%i", name(id)).replace("%n", val));
+      if (st.rare && g.portals) g.portals.rareSold(id);   /* update 103: the turquoise portal counts the different rare things Sethra has bought from you */
       refresh();
     }));
   }
@@ -1125,6 +1134,7 @@ export class EterniusCity {
       c.beginPath(); c.moveTo(px - 3, py + 3); c.lineTo(px, py - 4 * (ph / C.peakH) - 1); c.lineTo(px + 3, py + 3); c.closePath(); c.fillStyle = mini ? "rgba(70,52,36,.9)" : "#4a3828"; c.fill();
     }
     c.beginPath(); c.arc(mx, mz, Math.max(2, C.shaftR * s), 0, Math.PI * 2); c.fillStyle = "#2a2018"; c.fill();
+    if (this.summit) { const P = this.summit; c.beginPath(); for (let i = 0; i < P.n; i += 6) { const [wx, wz] = cityWorld(P.A[i], P.B[i]); if (i) c.lineTo(tx(wx), ty(wz)); else c.moveTo(tx(wx), ty(wz)); } c.strokeStyle = mini ? "rgba(214,196,170,.95)" : "#d6c4aa"; c.lineWidth = Math.max(mini ? 1.2 : 1.8, 5 * s); c.stroke(); }   /* update 103: the mountain stair */
     // the lake and the moat
     c.fillStyle = "rgba(94,132,142,.9)"; c.strokeStyle = "#3a5a6a"; c.lineWidth = 1;
     { const m = lakeOutline(0, 48).map(([a, b]) => cityWorld(a, b)); c.beginPath(); m.forEach(([x, z], i) => (i ? c.lineTo(tx(x), ty(z)) : c.moveTo(tx(x), ty(z)))); c.closePath(); c.fill(); c.stroke(); }

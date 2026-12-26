@@ -16,15 +16,15 @@
 // and the map painting. The two Alioramus live in entities.js and only ask
 // this module where the desert is.
 import * as THREE from "three";
-import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=102";   /* update 91: the bone bridge */
-import { CFG } from "./config.js?v=102";
-import { cityFlatten, cityLakeDip } from "./eternius.js?v=102";   // update 39
-import { cityFlatten0, cityMoved101 } from "./eternius_frame.js?v=102";   /* update 101 */
-import { skullBank101 } from "./skull_shape.js?v=102";   /* update 101: which bank is Skull Valley's */
-import { STR } from "../strings.js?v=102";
+import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=103";   /* update 91: the bone bridge */
+import { CFG } from "./config.js?v=103";
+import { cityFlatten, cityLakeDip } from "./eternius.js?v=103";   // update 39
+import { cityFlatten0, cityMoved101 } from "./eternius_frame.js?v=103";   /* update 101 */
+import { skullBank101 } from "./skull_shape.js?v=103";   /* update 101: which bank is Skull Valley's */
+import { STR } from "../strings.js?v=103";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { ClipAnimator } from "./skeletal.js?v=102";
+import { ClipAnimator } from "./skeletal.js?v=103";
 
 const D = () => CFG.desert;
 
@@ -574,7 +574,7 @@ export class Desert {
       if (!this.inDesert(x, z) || this.riverDist(x, z) < 34) continue;
       if (Math.hypot(x - this.tent.x, z - this.tent.z) < 60 || Math.hypot(x - this.oasis.x, z - this.oasis.z) < 40) continue;
       if (cityFlatten(x, z) < 1 || Math.hypot(x - ET.cx, z - ET.cz) < ET.mountainR + 90) continue;
-      if ((CFG.locations || []).some((L) => Math.hypot(x - L.x, z - L.z) < (L.r || 12) + 40)) continue;
+      if ((CFG.locations || []).some((L) => !L.late && Math.hypot(x - (L.x0 === undefined ? L.x : L.x0), z - (L.z0 === undefined ? L.z : L.z0)) < (L.r || 12) + 40)) continue;
       cand.push([x, z]);
     }
     if (cand.length < n) return cand;
@@ -598,7 +598,7 @@ export class Desert {
       if (kind === "remotus" ? (rd < 28 || rd > C.riverBand) : rd < C.riverMin) continue;
       if (Math.hypot(x - this.tent.x, z - this.tent.z) < 45 || Math.hypot(x - this.oasis.x, z - this.oasis.z) < 30) continue;
       if (cityFlatten(x, z) < 1) continue;
-      if ((CFG.locations || []).some((L) => Math.hypot(x - L.x, z - L.z) < (L.r || 12) + 40)) continue;
+      if ((CFG.locations || []).some((L) => !L.late && Math.hypot(x - (L.x0 === undefined ? L.x : L.x0), z - (L.z0 === undefined ? L.z : L.z0)) < (L.r || 12) + 40)) continue;
       cand.push([x, z]);
     }
     const out = [], all = taken.slice();

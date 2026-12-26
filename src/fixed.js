@@ -13,10 +13,10 @@
 // The progress is plain data (two Sets and a few numbers), so the save takes it as it is. The meshes are machinery (fields
 // that start with _) and are set from the progress, also after a load.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=102";
-import { STR } from "../strings.js?v=102";
-import { iconUrl } from "./items.js?v=102";
-import { PORTAL_IDS, emblemCanvas } from "./portals.js?v=102";
+import { CFG } from "./config.js?v=103";
+import { STR } from "../strings.js?v=103";
+import { iconUrl } from "./items.js?v=103";
+import { PORTAL_IDS, emblemCanvas } from "./portals.js?v=103";
 
 const F = () => CFG.fixed;
 const TABS = [
@@ -379,6 +379,7 @@ export class FixedItems {
       if (id === "yellow") return [P.hungerDays, N.hungerDays];
       if (id === "green") return [P.chestsToday.size, N.chests];
       if (id === "blue") return [P.beds.size, N.beds];
+      if (N.need[id]) return P.count(id);   /* update 103: the three new ones */
       return [PORTAL_IDS.slice(0, 4).filter((k) => P.on[k]).length, 4];
     };
     const awake = PORTAL_IDS.filter((id) => P.on[id]).length;
