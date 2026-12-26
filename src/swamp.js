@@ -7,14 +7,14 @@
 // set onto the new ground in y only, in applyEdge99); every new thing is placed with the swamp's own dice; machinery fields
 // start with "_" so the save skips them.
 import * as THREE from "three";
-import { CFG, ASSET_V } from "./config.js?v=104";
-import { STR } from "../strings.js?v=104";
-import { mulberry32 } from "./rng.js?v=104";
-import { setSwampOn, swampOn, inSwamp, swampBounds, swampEdgeDist, swampNoise, swampHash, swampCell, swampCellAt, swampGridInfo, initSwamp, swampNode, swampGround, swampDepth, swampMud, swampK, inLabRect, inLabTrench, inStillPond, stillPondQ } from "./swamp_shape.js?v=104";
-import { SwampLife } from "./swamp_life.js?v=104";
-import { SwampLab } from "./swamp_lab.js?v=104";
-import { SwampProps } from "./swamp_props.js?v=104";
-import { SwampQuetz } from "./swamp_quetz.js?v=104";
+import { CFG, ASSET_V } from "./config.js?v=105";
+import { STR } from "../strings.js?v=105";
+import { mulberry32 } from "./rng.js?v=105";
+import { setSwampOn, swampOn, inSwamp, swampBounds, swampEdgeDist, swampNoise, swampHash, swampCell, swampCellAt, swampGridInfo, initSwamp, swampNode, swampGround, swampDepth, swampMud, swampK, inLabRect, inLabTrench, inStillPond, stillPondQ } from "./swamp_shape.js?v=105";
+import { SwampLife } from "./swamp_life.js?v=105";
+import { SwampLab } from "./swamp_lab.js?v=105";
+import { SwampProps } from "./swamp_props.js?v=105";
+import { SwampQuetz } from "./swamp_quetz.js?v=105";
 
 const SW = () => CFG.swamp;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));

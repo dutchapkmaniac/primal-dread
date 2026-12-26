@@ -5,9 +5,9 @@
 // is placed with its own dice (sw.dice); machinery fields start with "_" (the save skips them); the one saved field is casesTaken.
 // Static pieces are merged per site (and per 128 m block for the fence) into a few meshes; the poles are one InstancedMesh.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=104";
-import { STR } from "../strings.js?v=104";
-import { inSwamp, swampBounds, swampEdgeDist, inLabRect, inLabTrench, inStillPond } from "./swamp_shape.js?v=104";
+import { CFG } from "./config.js?v=105";
+import { STR } from "../strings.js?v=105";
+import { inSwamp, swampBounds, swampEdgeDist, inLabRect, inLabTrench, inStillPond } from "./swamp_shape.js?v=105";
 
 const TAG = "swprop";     // the colliders this module adds (posts, poles, rails): never a tree
 const FB = 16;            // the walkable decks are looked up in 16 m buckets

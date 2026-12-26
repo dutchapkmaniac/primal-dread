@@ -4,8 +4,8 @@
 // stones where the drop is deep. eternius_stairplan.js lays the route out; this file draws it (two meshes: the worn
 // treads, the rock under and beside them) and sets what you cannot walk through.
 import * as THREE from "three";
-import { E, cityWorld } from "./eternius_frame.js?v=104";
-import { planSummitStair } from "./eternius_stairplan.js?v=104";
+import { E, cityWorld } from "./eternius_frame.js?v=105";
+import { planSummitStair } from "./eternius_stairplan.js?v=105";
 
 export function buildSummitStair(city, grp) {
   const C = E(), S = C.summit, g = city.g, w = g.world, A = g.assets;

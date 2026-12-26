@@ -5,10 +5,10 @@
 // every tree, box and pickup that stood before; machinery fields start with "_" (the save skips them); the progress fields
 // (power, doorOpen, wineDay, drives, drawer, chestA, chestB) are plain data and exist from the start.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=104";
-import { STR } from "../strings.js?v=104";
-import { Inventory } from "./items.js?v=104";
-import { swampGround } from "./swamp_shape.js?v=104";
+import { CFG } from "./config.js?v=105";
+import { STR } from "../strings.js?v=105";
+import { Inventory } from "./items.js?v=105";
+import { swampGround } from "./swamp_shape.js?v=105";
 
 const LB = () => CFG.swamp.lab;
 const WT = 0.3;            // the rooms' outer walls

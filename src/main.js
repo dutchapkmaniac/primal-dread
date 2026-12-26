@@ -1,34 +1,34 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=104";
-import { SaveSystem } from "./save.js?v=104";
-import { STR } from "../strings.js?v=104";
+import { CFG, ASSET_V } from "./config.js?v=105";
+import { SaveSystem } from "./save.js?v=105";
+import { STR } from "../strings.js?v=105";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=104";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=104";
-import { Forest } from "./forest.js?v=104";   // update 69
-import { Potions } from "./potions.js?v=104";   // update 73
-import { Volcano } from "./volcano.js?v=104";   // update 74
-import { HiddenForest } from "./hidden.js?v=104";
-import { SkullValley } from "./skull.js?v=104";   // update 81
-import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=104";   // update 99: the Tethys Swamp
-import { Swamp } from "./swamp.js?v=104";   // update 99
-import { Highlands } from "./highlands.js?v=104";   // update 104: the green mountains
-import { inHighland } from "./highland_zone.js?v=104";
-import { BoneTunnel } from "./bonetunnel.js?v=104";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=104";
-import { AudioMan } from "./audio.js?v=104";
-import { UI } from "./ui.js?v=104";
-import { World } from "./world.js?v=104";
-import { Player } from "./player.js?v=104";
-import { Creature, ItemDrop } from "./entities.js?v=104";
-import { GameMap } from "./map.js?v=104";
-import { FarmGame } from "./farmgame.js?v=104";
-import { ElisiaSystem } from "./elisia.js?v=104";   // update 35
-import { DesertSystem } from "./desert.js?v=104";
-import { PortalSystem } from "./portals.js?v=104";
-import { FixedItems } from "./fixed.js?v=104";   // update 101: the books and the terminal
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=104";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=105";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=105";
+import { Forest } from "./forest.js?v=105";   // update 69
+import { Potions } from "./potions.js?v=105";   // update 73
+import { Volcano } from "./volcano.js?v=105";   // update 74
+import { HiddenForest } from "./hidden.js?v=105";
+import { SkullValley } from "./skull.js?v=105";   // update 81
+import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=105";   // update 99: the Tethys Swamp
+import { Swamp } from "./swamp.js?v=105";   // update 99
+import { Highlands } from "./highlands.js?v=105";   // update 104: the green mountains
+import { inHighland } from "./highland_zone.js?v=105";
+import { BoneTunnel } from "./bonetunnel.js?v=105";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=105";
+import { AudioMan } from "./audio.js?v=105";
+import { UI } from "./ui.js?v=105";
+import { World } from "./world.js?v=105";
+import { Player } from "./player.js?v=105";
+import { Creature, ItemDrop } from "./entities.js?v=105";
+import { GameMap } from "./map.js?v=105";
+import { FarmGame } from "./farmgame.js?v=105";
+import { ElisiaSystem } from "./elisia.js?v=105";   // update 35
+import { DesertSystem } from "./desert.js?v=105";
+import { PortalSystem } from "./portals.js?v=105";
+import { FixedItems } from "./fixed.js?v=105";   // update 101: the books and the terminal
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=105";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",

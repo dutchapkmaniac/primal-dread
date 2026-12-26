@@ -6,11 +6,11 @@
 // old ground is set onto the new ground in y only, in applyEdge104); every new thing is placed with the mountains' own dice;
 // machinery fields start with "_" so the save skips them.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=104";
-import { STR } from "../strings.js?v=104";
-import { mulberry32 } from "./rng.js?v=104";
-import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=104";
-import { along, fbm } from "./mountain_shape.js?v=104";
+import { CFG } from "./config.js?v=105";
+import { STR } from "../strings.js?v=105";
+import { mulberry32 } from "./rng.js?v=105";
+import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=105";
+import { along, fbm } from "./mountain_shape.js?v=105";
 
 const HL = () => CFG.highlands;
 const TAU = Math.PI * 2;
@@ -372,21 +372,21 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
 
   // ---------------------------------------------------------------- Sanne's first camp, on the grass where the stream leaves the mountains
   buildCamp() {
-    const w = this.w, C = this._camp, y = C.y, A = this.assets.glb, yaw = 0.6, rot = (lx, lz) => [C.x + lx * Math.cos(yaw) + lz * Math.sin(yaw), C.z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
-    const [tx, tz] = rot(-3.4, -2.2), tent = this.place("tent", tx, tz, yaw + 0.5, 1.25, y);
+    const w = this.w, C = this._camp, gyAt = (x, z) => this.gy(x, z), y = gyAt(C.x, C.z), A = this.assets.glb, yaw = 0.6, rot = (lx, lz) => [C.x + lx * Math.cos(yaw) + lz * Math.sin(yaw), C.z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+    const [tx, tz] = rot(-3.4, -2.2), tent = this.place("tent", tx, tz, yaw + 0.5, 1.25, gyAt(tx, tz) - 0.03);
     if (tent) w.addTree(tx, tz, 1.5, "camp", y - 1, y + 3);
-    const [bx, bz] = rot(1.6, -2.6);
-    if (A.bedroll) { const m = A.bedroll.model.clone(); m.position.set(bx, y + 0.02, bz); m.rotation.y = yaw + 1.2; m.scale.multiplyScalar(1.15); this.scene.add(m); }
-    else { const bag = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 2.0), new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 1 })); bag.position.set(bx, y + 0.11, bz); bag.rotation.y = yaw + 1.2; this.scene.add(bag); }
-    w.beds.push({ x: bx, z: bz, y: y + 0.1, label: "sanne1" });
+    const [bx, bz] = rot(1.6, -2.6), by = gyAt(bx, bz);
+    if (A.bedroll) { const m = A.bedroll.model.clone(); m.position.set(bx, by + 0.02, bz); m.rotation.y = yaw + 1.2; m.scale.multiplyScalar(1.15); this.scene.add(m); }
+    else { const bag = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 2.0), new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 1 })); bag.position.set(bx, by + 0.11, bz); bag.rotation.y = yaw + 1.2; this.scene.add(bag); }
+    w.beds.push({ x: bx, z: bz, y: by + 0.1, label: "sanne1" });
     this._campSafe = { x: (tx + bx) / 2, z: (tz + bz) / 2, r: 5.5, y };
-    const [fx, fz] = rot(0.4, 1.4); this.addFire(fx, fz, y);
+    const [fx, fz] = rot(0.4, 1.4); this.addFire(fx, fz, gyAt(fx, fz));
     const [nx, nz] = rot(-2.2, 2.6); this._campNote = this.noteCrate(nx, nz, yaw + 0.3);
-    { const [lx, lz] = rot(3.6, 0.8), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 6), w.mat("t_darkwood", 1, 3, 0x4a3320)); pole.position.set(lx, y + 1.3, lz); this.scene.add(pole);
+    { const [lx, lz] = rot(3.6, 0.8), y = gyAt(lx, lz), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 6), w.mat("t_darkwood", 1, 3, 0x4a3320)); pole.position.set(lx, y + 1.3, lz); this.scene.add(pole);
       const lan = A.lantern; if (lan) { const m = lan.model.clone(); m.position.set(lx + 0.25, y + 2.2, lz); m.scale.multiplyScalar(0.8); this.scene.add(m); }
       const l = new THREE.PointLight(0xffc070, 1.8, 14, 1.8); l.position.set(lx + 0.25, y + 2.1, lz); this.scene.add(l); }
     // her pack and a coil of rope by the tent
-    { const [px, pz] = rot(-1.6, -0.4), pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.3), new THREE.MeshStandardMaterial({ color: 0xa8502e, roughness: 1 })); pack.position.set(px, y + 0.3, pz); pack.rotation.set(0.12, yaw + 0.8, 0); this.scene.add(pack);
+    { const [px, pz] = rot(-1.6, -0.4), y = gyAt(px, pz), pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.3), new THREE.MeshStandardMaterial({ color: 0xa8502e, roughness: 1 })); pack.position.set(px, y + 0.3, pz); pack.rotation.set(0.12, yaw + 0.8, 0); this.scene.add(pack);
       const rope = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 6, 14), new THREE.MeshStandardMaterial({ color: 0xc9b98a, roughness: 1 })); rope.position.set(px + 0.6, y + 0.06, pz + 0.3); rope.rotation.x = Math.PI / 2; this.scene.add(rope); }
   }
 
@@ -410,8 +410,8 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
 
   // ---------------------------------------------------------------- the high mine: a boarded mouth in the grey rock, the cart, and the purple crystal
   buildMine() {
-    const w = this.w, F = this._mineF, y = F.y, pk = HL().peaks.find((p) => p.id === "mine"), face = Math.atan2(pk.x - F.x, pk.z - F.z);   /* the mouth looks out from the mountain's side of the ledge */
-    const ux = Math.sin(face), uz = Math.cos(face), rx = uz, rz = -ux, at = (f, r) => [F.x + ux * f + rx * r, F.z + uz * f + rz * r];
+    const w = this.w, F = this._mineF, pk = HL().peaks.find((p) => p.id === "mine"), face = Math.atan2(pk.x - F.x, pk.z - F.z);   /* the mouth looks out from the mountain's side of the ledge */
+    const ux = Math.sin(face), uz = Math.cos(face), rx = uz, rz = -ux, at = (f, r) => [F.x + ux * f + rx * r, F.z + uz * f + rz * r], y = this.gy(...at(F.r - 4, 0)) + 0.02;   /* the real ground by the mouth, not the cut's own height: the two differ by more than half a metre */
     const wood = w.mat("t_darkwood", 1, 2, 0x4a3320), dark = new THREE.MeshBasicMaterial({ color: 0x050506 });
     // the mouth: two posts and a lintel, the dark behind it, boards nailed across
     const [mx, mz] = at(F.r + 0.6, 0), yawM = face;

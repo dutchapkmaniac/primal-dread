@@ -3,8 +3,8 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=104";
-import { HIGHLANDS } from "./highlands_cfg.js?v=104";   // update 104: the green mountains
+export const ASSET_V = "?v=105";
+import { HIGHLANDS } from "./highlands_cfg.js?v=105";   // update 104: the green mountains
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 

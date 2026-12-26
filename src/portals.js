@@ -13,9 +13,9 @@
 // and the day's chests reset. An awake portal carries you to any named place
 // you have discovered, and to any portal you have found. One-way.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=104";
-import { STR } from "../strings.js?v=104";
-import { FOSSILS } from "./skull.js?v=104";   // update 103: the chartreuse portal counts the kinds of fossil
+import { CFG } from "./config.js?v=105";
+import { STR } from "../strings.js?v=105";
+import { FOSSILS } from "./skull.js?v=105";   // update 103: the chartreuse portal counts the kinds of fossil
 
 const P = () => CFG.portals;
 export const PORTAL_IDS = ["red", "green", "yellow", "blue", "white", "chartreuse", "turquoise", "orange", "purple"];   /* update 104: the purple one, on a peak of the green mountains */   /* update 103: three more (the white one still wakes on the first four) */
