@@ -8,10 +8,10 @@
 // behind the left eye socket, with one round window cut through the back of the socket (the user's example picture). From
 // outside the skull is a skull: a dark socket and the fire's light in it.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=107";
-import { STR } from "../strings.js?v=107";
-import { skullToLocal, skullToWorld } from "./skull_shape.js?v=107";
-import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=107";
+import { CFG } from "./config.js?v=108";
+import { STR } from "../strings.js?v=108";
+import { skullToLocal, skullToWorld } from "./skull_shape.js?v=108";
+import { boneHeap, boneGeo, mergeAt } from "./bones.js?v=108";
 
 const D = () => CFG.skull.dungeon;
 const V_REL = 4.2;   // head room over the stair to the deep

@@ -13,10 +13,10 @@
 // The progress is plain data (two Sets and a few numbers), so the save takes it as it is. The meshes are machinery (fields
 // that start with _) and are set from the progress, also after a load.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=107";
-import { STR } from "../strings.js?v=107";
-import { iconUrl } from "./items.js?v=107";
-import { PORTAL_IDS, emblemCanvas } from "./portals.js?v=107";
+import { CFG } from "./config.js?v=108";
+import { STR } from "../strings.js?v=108";
+import { iconUrl } from "./items.js?v=108";
+import { PORTAL_IDS, emblemCanvas } from "./portals.js?v=108";
 
 const F = () => CFG.fixed;
 const TABS = [

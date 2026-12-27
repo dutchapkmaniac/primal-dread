@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=107";
-import { STR } from "../strings.js?v=107";
-import { E, D2R, cityWorld } from "./eternius_frame.js?v=107";
+import { CFG } from "./config.js?v=108";
+import { STR } from "../strings.js?v=108";
+import { E, D2R, cityWorld } from "./eternius_frame.js?v=108";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";   // update 65: the hadrosaur comes rigged
 
 // ============================================================================

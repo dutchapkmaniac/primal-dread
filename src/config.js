@@ -3,8 +3,8 @@
 // desaturated mossy greens, cold grey stone, weak overcast light,
 // near-black moonless night, faded safety-orange accents.
 // bumped every update so returning players never load stale cached assets
-export const ASSET_V = "?v=107";
-import { HIGHLANDS } from "./highlands_cfg.js?v=107";   // update 104: the green mountains
+export const ASSET_V = "?v=108";
+import { HIGHLANDS } from "./highlands_cfg.js?v=108";   // update 104: the green mountains
 
 const DEG = Math.PI / 180;   // update 30: model yaws are written in degrees
 
@@ -651,6 +651,7 @@ export const CFG = {
     yuty: 3.4, cryo: 2.4,   /* update 107: the snow's two hunters */
     baryonyx: 3.4, edmonto: 4.2, sarco: 1.25, ptera: 0.95,   // update 99: the swamp's animals (heights: ~10 m, ~11 m, ~10 m long; a 6.5 m wingspan)
     sw_cypress: 13, sw_araucaria: 13, sw_ginkgo: 12, sw_scaletree: 13, sw_treefern: 4.0, sw_cycad: 1.6, sw_horsetail: 1.8,   // update 99: its trees at the forest tree's height (13 m x each spot's own scale)
+    hl_woman: 1.7, hl_man: 1.78,   /* update 108: Sanne, her father, the Frozen Ones */
     lab_bed: 0.75, lab_chest: 0.8, lab_fridge: 1.85, lab_desk: 1.3, lab_tank: 2.0, sample_case: 0.42, generator: 1.4,   // update 99: the lab
     et_door: 4.0, et_fence: 1.8, et_collar: 1.0, et_vaultdoor: 6.0, et_censer: 1.4, et_bench: 2.4, et_altar: 13.5,   // update 43: fences a third taller, the giants' bench, the altar   // update 42 (Higgsfield text-to-3D)
     et_bed: 2.0, et_lamppost: 4.6, et_torchbearer: 5.2, et_chainpost: 3.6, et_ceilinglamp: 1.8, et_throne: 4.2, et_gate: 10,   // update 40
@@ -704,7 +705,7 @@ export const CFG = {
     door: 0, table: 0, chair: 0, lantern: 0, croc: 0, dinoegg: 0,
     spino: Math.PI,    // the image_to_3d rebuild came out tail-first
     majunga: Math.PI,   /* update 93: back to the v90 value, so the walk rig grabs the same parts of the body it always did (at 0 the leg bones took the belly, which swelled and shrank with every step). The animal is turned to face its heading at run time instead (entities.js, majunga + PI) */ theri: Math.PI, pachy: Math.PI, hendrik: 0, sv_tent: 0, sv_chest: 0, sv_skull: 0, sv_skull_lo: 0, sv_spine_lo: 0, sv_ribcage: 0, sv_spine: 0, sv_skeleton: 0,   // update 81
-    knightstatue: 0, koreano: 0, ricanda: 0, pinanga: 0,   /* update 93 */ bonementor: 0, prisoner_m1: 0, prisoner_m2: 0, prisoner_f1: 0, prisoner_f2: 0, sv_mouthcave: 0, sv_skullcliff: 0, sv_ribcage_lo: 0, sv_skullmouth: 0, sv_boneportal: 0, sv_bonearch: 0, sv_amberlantern: 0, sv_bonespear: 0, sv_garlic: 0,   // update 82
+    hl_woman: 0, hl_man: 0, knightstatue: 0, koreano: 0, ricanda: 0, pinanga: 0,   /* update 93 */ bonementor: 0, prisoner_m1: 0, prisoner_m2: 0, prisoner_f1: 0, prisoner_f2: 0, sv_mouthcave: 0, sv_skullcliff: 0, sv_ribcage_lo: 0, sv_skullmouth: 0, sv_boneportal: 0, sv_bonearch: 0, sv_amberlantern: 0, sv_bonespear: 0, sv_garlic: 0,   // update 82
     goat: Math.PI,     // same flip, same cure
     trike: Math.PI,    // image_to_3d flips them all
     cow: 0, dog: 0, dirk: 0,    // update 29 (sam_3_3d lifts keep the photo's facing)
@@ -1067,6 +1068,15 @@ export const CFG = {
     walk: 1.7, stalk: 3.3, charge: 6.3,               /* m/s: at ease, on your tracks (you walk at 4, sneak at 2), the rush (you sprint at 7) */
     sightR: 46, sightSneak: 24, stormSight: 0.3, chargeR: 15, crumb: 3,   /* how far it sees you; in a storm that far times this; it rushes inside chargeR; a track mark every crumb metres */
     biteRange: 3.2, biteDmg: 30, biteCd: 1.6, fireR: 11, giveUp: 22, calm: 25,   /* it stays this far from fire; seconds without a track or a way to you before it turns back; seconds it then leaves you alone */
+  },
+  /* update 108: the Frozen Ones. Slow, they keep following; fire holds them back; their stare can freeze you */
+  frozen: {
+    walk: 1.25, walkIn: 1.15,                           /* m/s: on the snow, in the lab (your walk is far faster: they never catch a walker who keeps moving) */
+    see: 55, lose: 95,                                  /* m: they start to follow you this near, and give up this far */
+    torchR: 5.5, torchIn: 4, fireR: 7.5,                /* m: how far a burning torch in your hand (on the snow, in the lab) and a fire keep them off */
+    touchR: 1.5, touchDmg: 6, touchCold: 12, touchCd: 1.6,   /* a cold hand: this close, this much health and warmth, once per this many seconds */
+    stareT: 2, stareChance: 0.25, stareFreeze: 3, stareR: 16, stareCone: 0.075,   /* look one in the eyes this long (within this many metres, this many radians off its face): 25% that you cannot move for 3 s */
+    wakeR: 5.5,                                         /* the two in the test area turn to you when you come this close */
   },
   cryo: {
     height: 2.4, hp: 220, respawn: 900, drops: [],

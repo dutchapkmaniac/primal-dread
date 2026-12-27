@@ -7,11 +7,11 @@
 // mountain_shape.js flats106; the snow is only a look: iceK / snowLook); the two animals are placed with dice of their own (main.js);
 // machinery fields start with "_" (the save skips them); what a save holds is the three plain fields in the constructor.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=107";
-import { STR } from "../strings.js?v=107";
-import { Creature } from "./entities.js?v=107";
-import { driveCreature } from "./skeletal.js?v=107";
-import { rockGeo } from "./highlands.js?v=107";
+import { CFG } from "./config.js?v=108";
+import { STR } from "../strings.js?v=108";
+import { Creature } from "./entities.js?v=108";
+import { driveCreature } from "./skeletal.js?v=108";
+import { rockGeo } from "./highlands.js?v=108";
 
 const SN = () => CFG.highlands.snow;
 const T = () => STR.high.ice;
@@ -335,8 +335,9 @@ export class HighSnow {
   update(dt) {
     if (!this._ok) return; this._t += dt;
     const g = this.g, p = g.player, F = CFG.highlands.icefield, inM = (this.w.highK || 0) > 0;
-    this._k = inM ? this._S.iceK(p.pos.x, p.pos.z) : 0; this._in = this._k > 0.35;
-    this._near = inM && Math.abs(p.pos.x - F.x) < 330 && Math.abs(p.pos.z - F.z) < 290;
+    const lab = g.highLab, inLab = !!(lab && lab.inside); this._labCold = inLab && !!lab.coldRoom;   /* update 108: down in the Weather Lab there is no weather and no animal can find you; its cold room is as cold as the snow */
+    this._k = inM && !inLab ? this._S.iceK(p.pos.x, p.pos.z) : 0; this._in = this._k > 0.35;
+    this._near = inM && !inLab && Math.abs(p.pos.x - F.x) < 330 && Math.abs(p.pos.z - F.z) < 290;
     this._pSafe = this._near && this.w.isSafe(p.pos.x, p.pos.z, p.pos.y);
     this._cold(dt, p);
     if (!this._near) { if (this._fx.visible) this._fx.visible = false; this._fogK = 0; this._onIce = false; return; }
@@ -349,12 +350,12 @@ export class HighSnow {
   _cold(dt, p) {
     const g = this.g, C = SN().cold, F = SN().flask, S = T(), inv = p.inv;
     if (p.dead) { this.warmth = 100; this._soak = 0; g.ui.warmth(null); g.ui.frost(0); return; }
-    const fire = this._near && this._fireNear(p), has = this._near && inv.has("ember_flask");
+    const fire = this._near && this._fireNear(p), has = (this._near || this._labCold) && inv.has("ember_flask");
     if (this._soak > 0) this._soak = Math.max(0, this._soak - dt * (fire ? 6 : 1));
     if (fire) {
       this.warmth = Math.min(100, this.warmth + C.warmFire * dt);
       if (has && this.flaskHeat < F.time) { if (this.flaskHeat < F.time * 0.6) { g.ui.toast(S.flaskHot); g.audio.sPickup(); } this.flaskHeat = F.time; }
-    } else if (this._in) {
+    } else if (this._in || this._labCold) {
       const storm = this._storm.k > 0.5 && !this._pSafe;
       if (has && this.flaskHeat > 0) {
         this.flaskHeat = Math.max(0, this.flaskHeat - dt * (storm ? F.storm : 1) * (this._soak > 0 ? F.soaked : 1)); this.warmth = Math.min(100, this.warmth + C.warmFlask * dt);
@@ -369,8 +370,8 @@ export class HighSnow {
       if (this.warmth < 100) this.warmth = Math.min(100, this.warmth + C.warmOut * dt);
       if (this._k <= 0) { this._told.enter = false; this._told.lake = false; this._told.creak = false; }
     }
-    g.ui.warmth(this._in || this.warmth < 99.5 ? this.warmth : null);
-    g.ui.frost(clamp((45 - this.warmth) / 45, 0, 1));
+    g.ui.warmth(this._in || this._labCold || this.warmth < 99.5 ? this.warmth : null);
+    g.ui.frost(Math.max(this._frostAdd || 0, clamp((45 - this.warmth) / 45, 0, 1)));   /* update 108: the Frozen Ones' stare frosts the glass too */
   }
 
   // ---- the snowstorm: it comes and goes on its own clock while you are in these mountains

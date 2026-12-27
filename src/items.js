@@ -1,5 +1,5 @@
-import { CFG, ASSET_V } from "./config.js?v=107";
-import { STR } from "../strings.js?v=107";
+import { CFG, ASSET_V } from "./config.js?v=108";
+import { STR } from "../strings.js?v=108";
 
 // Icon sheet: 4x4 grid, 13 icons, generated on a blue key background.
 // Sliced + chroma-keyed at load time into per-item canvases.

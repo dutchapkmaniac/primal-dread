@@ -1,6 +1,6 @@
-import { STR } from "../strings.js?v=107";
-import { CFG } from "./config.js?v=107";
-import { iconUrl } from "./items.js?v=107";
+import { STR } from "../strings.js?v=108";
+import { CFG } from "./config.js?v=108";
+import { iconUrl } from "./items.js?v=108";
 
 const $ = (s) => document.querySelector(s);
 
@@ -840,7 +840,7 @@ export class UI {
     this.wantLock = false;
     document.exitPointerLock?.();
     const ICE = (STR.high && STR.high.ice) || {};   /* update 107 */
-    const flavor = { yuty: ICE.deadYuty, cryo: ICE.deadCryo, cold: ICE.deadCold, ice: ICE.deadIce, avalanche: ICE.deadAvalanche, deino: STR.high && STR.high.deadDeino, trex: STR.deadEaten, mother: STR.deadMother, werewolf: STR.deadWolf, hunger: STR.deadHunger, cow: STR.deadCow, elisia: STR.deadElisia, alio: STR.deadAlio, cactus: STR.deadCactus, baryonyx: STR.swamp && STR.swamp.deadBary, sarco: STR.swamp && STR.swamp.deadSarco, swspino: STR.swamp && STR.swamp.deadSpino, edmonto: STR.swamp && STR.swamp.deadEdmonto, quetz_l: STR.swamp && STR.swamp.deadQuetzL, quetz_n: STR.swamp && STR.swamp.deadQuetzN }[reason] || "";   /* update 99 */
+    const flavor = { yuty: ICE.deadYuty, cryo: ICE.deadCryo, cold: ICE.deadCold, frozen: STR.high && STR.high.lab && STR.high.lab.dead, ice: ICE.deadIce, avalanche: ICE.deadAvalanche, deino: STR.high && STR.high.deadDeino, trex: STR.deadEaten, mother: STR.deadMother, werewolf: STR.deadWolf, hunger: STR.deadHunger, cow: STR.deadCow, elisia: STR.deadElisia, alio: STR.deadAlio, cactus: STR.deadCactus, baryonyx: STR.swamp && STR.swamp.deadBary, sarco: STR.swamp && STR.swamp.deadSarco, swspino: STR.swamp && STR.swamp.deadSpino, edmonto: STR.swamp && STR.swamp.deadEdmonto, quetz_l: STR.swamp && STR.swamp.deadQuetzL, quetz_n: STR.swamp && STR.swamp.deadQuetzN }[reason] || "";   /* update 99 */
     const s = this.screen(`
       <h1>${STR.dead}</h1><h2>${flavor}</h2>
       <p>${STR.deathHint}</p>

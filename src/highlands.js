@@ -6,11 +6,11 @@
 // old ground is set onto the new ground in y only, in applyEdge104); every new thing is placed with the mountains' own dice;
 // machinery fields start with "_" so the save skips them.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=107";
-import { STR } from "../strings.js?v=107";
-import { mulberry32 } from "./rng.js?v=107";
-import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=107";
-import { along, fbm } from "./mountain_shape.js?v=107";
+import { CFG } from "./config.js?v=108";
+import { STR } from "../strings.js?v=108";
+import { mulberry32 } from "./rng.js?v=108";
+import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=108";
+import { along, fbm } from "./mountain_shape.js?v=108";
 
 const HL = () => CFG.highlands;
 const TAU = Math.PI * 2;

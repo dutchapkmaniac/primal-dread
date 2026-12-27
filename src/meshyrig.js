@@ -93,6 +93,8 @@ export function driveMeshy(body, dt, o = {}) {
     roll += Math.sin(t * 2.4 + Rg.phase) * 0.03;
     const tel = o.tel || 0; if (tel > 0) { const k = tel * tel; armL += 1.6 * k; armR += 1.6 * k; lean += 0.35 * k; headExtra -= 0.2 * k; }
   }
+  // ---- update 108: a pose held on top of it all (Sanne sitting on her bench, her father slumped against the wall): leg/knee/arm/lean/head are added, fore is set
+  if (o.pose) { const q = o.pose; legL += q.leg || 0; legR += q.leg || 0; kneeL += q.knee || 0; kneeR += q.knee || 0; armL += q.arm || 0; armR += q.arm || 0; lean += q.lean || 0; headExtra += q.head || 0; if (q.fore !== undefined) { foreL = q.fore; foreR = q.fore; } }
   // ---- the mentor's attacks (laid over the gait)
   const fx = o.fx; if (fx && fx.kind) {
     const k = clamp(fx.k || 0, 0, 1), e = k * k * (3 - 2 * k);
