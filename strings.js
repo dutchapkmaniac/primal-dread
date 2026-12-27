@@ -587,7 +587,7 @@ export const STR = {
     portal_red: "Red Portal", portal_green: "Green Portal", portal_yellow: "Yellow Portal",   // update 37
     portal_blue: "Blue Portal", portal_white: "White Portal",
     portal_chartreuse: "Chartreuse Portal", portal_turquoise: "Turquoise Portal", portal_orange: "Orange Portal",   // update 103
-    portal_purple: "Purple Portal", highlands: "The Mountains", sanne_camp1: "Sanne's First Camp", mountain_lake: "Mountain Lake", high_mine: "The High Mine", sanne_camp2: "Sanne's Second Camp", lake_island: "The Lake Island", sanne_camp3: "Sanne's Third Camp", frozen_lake: "The Frozen Lake", ice_shelf: "The Ice Shelf", hidden_cave: "The Hidden Cave",   // update 104
+    portal_purple: "Purple Portal", highlands: "The Mountains", sanne_camp1: "Sanne's First Camp", mountain_lake: "Mountain Lake", high_mine: "The High Mine", sanne_camp2: "Sanne's Second Camp", lake_island: "The Lake Island", snow_camp4: "North Snow Camp", snow_camp5: "Middle Snow Camp", snow_camp6: "West Snow Camp", frozen_lake2: "West Frozen Lake", frozen_lake3: "East Frozen Lake", frozen_lake4: "South Frozen Lake", sanne_camp3: "Sanne's Third Camp", frozen_lake: "The Frozen Lake", ice_shelf: "The Ice Shelf", hidden_cave: "The Hidden Cave",   // update 104
     eternius: "Eternius City",   // update 39
     skullvalley: "Skull Valley", hendrik: "Hendrik's Camp", skullcave: "The Great Skull", eyeshelter: "Eye-Socket Shelter",   // update 81
     bonetunnel: "The Bone Mentor's Tunnel",   // update 82

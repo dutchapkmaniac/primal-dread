@@ -6,11 +6,11 @@
 // old ground is set onto the new ground in y only, in applyEdge104); every new thing is placed with the mountains' own dice;
 // machinery fields start with "_" so the save skips them.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=109";
-import { STR } from "../strings.js?v=109";
-import { mulberry32 } from "./rng.js?v=109";
-import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=109";
-import { along, fbm } from "./mountain_shape.js?v=109";
+import { CFG } from "./config.js?v=110";
+import { STR } from "../strings.js?v=110";
+import { mulberry32 } from "./rng.js?v=110";
+import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=110";
+import { along, fbm } from "./mountain_shape.js?v=110";
 
 const HL = () => CFG.highlands;
 const TAU = Math.PI * 2;
@@ -305,6 +305,8 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
       if (fbm(x / 34, z / 34, 77) < 0.56) continue;   // in patches
       spots.push([x, z, h, sc, yaw, kind]);
     }
+    /* update 110: six new snowfields - the flowers that stood where it is white (or bare rock at the snow's rim) now are gone. After the dice: every other flower keeps its place */
+    { const n0 = spots.length; for (let i = spots.length - 1; i >= 0; i--) { const x = spots[i][0], z = spots[i][1], h = G.now(x, z); if (S.iceK(x, z) > 0 && h > S.snowLook(x, z, h) - 14) spots.splice(i, 1); } this._flowersSnowed = n0 - spots.length; }
     const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64; const c = cv.getContext("2d");
     const cols = [["#f4f2ea", "#e8c84a"], ["#f0c832", "#b8860b"], ["#c88ae0", "#f0e060"], ["#e86a8a", "#f6e27a"]];
     for (let k = 0; k < 4; k++) { const ox = k * 64; c.strokeStyle = "#3f6a2e"; c.lineWidth = 2;

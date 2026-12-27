@@ -11,10 +11,10 @@
 // with "_" (the save skips them); what a save holds is the plain fields at the top of the constructor.
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=109";
-import { STR } from "../strings.js?v=109";
-import { meshyRig, driveMeshy } from "./meshyrig.js?v=109";
-import { crystalGeo } from "./highlands.js?v=109";
+import { CFG } from "./config.js?v=110";
+import { STR } from "../strings.js?v=110";
+import { meshyRig, driveMeshy } from "./meshyrig.js?v=110";
+import { crystalGeo } from "./highlands.js?v=110";
 
 const T = () => STR.high.lab;
 const FZN = () => CFG.frozen;
@@ -480,7 +480,7 @@ export class HighLab {
   // (main.js: dice of their own) where the outdoor Frozen Ones stand: on the snow the Yutyrannus can walk, well apart
   spawn(ctx) {
     if (!this._ok) return;
-    const hs = this._hs, c3 = hs._camp3, rng = ctx.rng, cand = (hs._roam || []).filter(([x, z]) => Math.hypot(x - c3.x, z - c3.z) > 26 && !this._G.steepAt(x, z) && this._S.iceK(x, z) > 0.6 && !this._foot2(x, z) && Math.hypot(x - FX, z - FZ) > 22);
+    const hs = this._hs, c3 = hs._camp3, rng = ctx.rng, cand = (hs._roam || []).filter(([x, z]) => Math.hypot(x - c3.x, z - c3.z) > 26 && !this._G.steepAt(x, z) && this._S.iceField(x, z) > 0.6 && !this._foot2(x, z) && Math.hypot(x - FX, z - FZ) > 22);
     const pick = [];
     for (let n = 0; n < 400 && pick.length < 5 && cand.length; n++) { const q = cand[Math.floor(rng() * cand.length)]; if (pick.every((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) > 18)) pick.push(q); }
     this._out.forEach((a, i) => { const q = pick[i]; if (q) { a.hx = q[0]; a.hz = q[1]; } a.x = a.hx; a.z = a.hz; a.y = this._hl.gy(a.x, a.z); a.hyaw = rng() * TAU; a.yaw = a.hyaw; a.hold.position.set(a.x, a.y, a.z); });
@@ -548,7 +548,16 @@ export class HighLab {
     for (const d of DOORS) { if (!this._open(d)) continue; const h = DW / 2 - 0.3; if (d.ax === "z" ? (Math.abs(u - d.c) < h && v > d.p0 - 0.45 && v < d.p1 + 0.45) : (Math.abs(v - d.c) < h && u > d.p0 - 0.45 && u < d.p1 + 0.45)) return true; }
     return false;
   }
-  _freeOut(x, z) { const c3 = this._hs._camp3; return !this._G.steepAt(x, z) && this._S.iceK(x, z) > 0.12 && Math.hypot(x - c3.x, z - c3.z) > c3.r + 1.5 && !this._foot2(x, z); }
+  _freeOut(x, z) { return !this._G.steepAt(x, z) && this._S.iceK(x, z) > 0.12 && !this._hs._camps.some((c) => Math.abs(x - c.x) < c.r + 1.5 && Math.hypot(x - c.x, z - c.z) < c.r + 1.5) && !this._foot2(x, z); }
+  // update 110: the Frozen Ones are wherever the snow is. A spot some 40 m from you (behind you first) on snow one can walk, not beside another of them
+  _spotBy(p, i) {
+    const G = this._G;
+    for (let n = 0; n < 14; n++) { const a = p.yaw + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.42 + i * 0.9, d = 36 + ((i * 7 + n * 5) % 14), x = p.pos.x + Math.sin(a) * d, z = p.pos.z + Math.cos(a) * d;
+      if (!this._freeOut(x, z) || Math.abs(G.now(x, z) - p.pos.y) > 16 || G.steepAt((x + p.pos.x) / 2, (z + p.pos.z) / 2)) continue;
+      if (this._out.some((o) => o.st !== "gone" && Math.hypot(o.x - x, o.z - z) < 12)) continue;
+      return [x, z]; }
+    return null;
+  }
   _foot2(x, z) { return Math.abs(x - FX) < 5.6 && z < FZ + 1.9 && z > FZ - 7; }
   _nextDoor(ra, rb) {
     const key = ra + ">" + rb; if (this._nav.has(key)) return this._nav.get(key);
@@ -655,7 +664,12 @@ export class HighLab {
     const keep = Math.max(torch ? F.torchR : 0, can && hs._fireNear(p) ? F.fireR : 0), freeO = (x, z) => this._freeOut(x, z);
     for (const a of this._out) {
       const dP = Math.hypot(p.pos.x - a.x, p.pos.z - a.z); if (a.cd > 0) a.cd -= dt;
-      if (a.st === "gone") { if (active && (!a.sanne || this.sanne === 2) && Math.hypot(p.pos.x - a.hx, p.pos.z - a.hz) > 18) { a.st = "stand"; a.x = a.hx; a.z = a.hz; a.yaw = a.hyaw; a.hold.visible = true; if (!this._told.out) { this._told.out = true; g.ui.toast(S.out); } } continue; }
+      if (a.st === "gone") { if (active && (!a.sanne || this.sanne === 2)) { const dH = Math.hypot(p.pos.x - a.hx, p.pos.z - a.hz);
+          if (dH > 18 && dH < 150) { a.st = "stand"; a.x = a.hx; a.z = a.hz; a.yaw = a.hyaw; a.hold.visible = true; if (!this._told.out) { this._told.out = true; g.ui.toast(S.out); } }
+          else if (dH >= 150 && can && !a.sanne) { const i = this._out.indexOf(a); a.wT = (a.wT === undefined ? 4 + i * 6 : a.wT) - dt;   /* update 110: far from the lab they come out of the white near you, one after another */
+            if (a.wT <= 0) { a.wT = 12; const q = this._spotBy(p, i); if (q) { a.st = "stand"; a.x = q[0]; a.z = q[1]; a.yaw = Math.atan2(p.pos.x - a.x, p.pos.z - a.z); a.hold.visible = true; if (!this._told.out) { this._told.out = true; g.ui.toast(S.out); } } } } }
+        continue; }
+      if (active && dP > 150) { a.st = "gone"; a.hold.visible = false; a.wT = 10 + this._out.indexOf(a) * 5; continue; }   /* update 110: left far behind, it is gone - and comes again where you are */
       if (!active || (a.sanne && this.sanne !== 2)) { if (this.inside || !hs._near || dP > 30) { a.st = "gone"; a.hold.visible = false; this._told.out = false; continue; }
         const aw = Math.atan2(a.x - p.pos.x, a.z - p.pos.z); this._walk(a, a.x + Math.sin(aw) * 6, a.z + Math.cos(aw) * 6, F.walk, dt, freeO); a.y = this._hl.gy(a.x, a.z); this._show(a, dt, { state: a.speed > 0 ? "walk" : "idle", speed: a.speed, h: 1.72 }); continue; }
       if (a.st === "stand" && can && dP < F.see) { a.st = "follow"; if (!this._told.seen) { this._told.seen = true; g.ui.toast(S.seen); } }

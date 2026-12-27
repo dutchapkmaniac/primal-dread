@@ -1,37 +1,37 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { CFG, ASSET_V } from "./config.js?v=109";
-import { SaveSystem } from "./save.js?v=109";
-import { STR } from "../strings.js?v=109";
+import { CFG, ASSET_V } from "./config.js?v=110";
+import { SaveSystem } from "./save.js?v=110";
+import { STR } from "../strings.js?v=110";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { mulberry32, pickWeighted } from "./rng.js?v=109";
-import { loadIcons, iconUrl, Inventory } from "./items.js?v=109";
-import { Forest } from "./forest.js?v=109";   // update 69
-import { Potions } from "./potions.js?v=109";   // update 73
-import { Volcano } from "./volcano.js?v=109";   // update 74
-import { HiddenForest } from "./hidden.js?v=109";
-import { SkullValley } from "./skull.js?v=109";   // update 81
-import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=109";   // update 99: the Tethys Swamp
-import { Swamp } from "./swamp.js?v=109";   // update 99
-import { Highlands } from "./highlands.js?v=109";   // update 104: the green mountains
-import { HighSnow } from "./highlands_snow.js?v=109";   // update 107: the Ice Shelf - the third camp, the cold, thin ice, storms, avalanches, two hunters
-import { HighLab } from "./highlands_lab.js?v=109";   /* update 108: the Weather Lab, Sanne and her father, the Frozen Ones */
-import { HighLife } from "./highlands_life.js?v=109";   // update 106: their animals, the second camp, the rope bridge, the cave, the discs
-import { inHighland } from "./highland_zone.js?v=109";
-import { BoneTunnel } from "./bonetunnel.js?v=109";   // update 82   // update 75
-import { ClipAnimator } from "./skeletal.js?v=109";
-import { AudioMan } from "./audio.js?v=109";
-import { UI } from "./ui.js?v=109";
-import { World } from "./world.js?v=109";
-import { Player } from "./player.js?v=109";
-import { Creature, ItemDrop } from "./entities.js?v=109";
-import { GameMap } from "./map.js?v=109";
-import { FarmGame } from "./farmgame.js?v=109";
-import { ElisiaSystem } from "./elisia.js?v=109";   // update 35
-import { DesertSystem } from "./desert.js?v=109";
-import { PortalSystem } from "./portals.js?v=109";
-import { FixedItems } from "./fixed.js?v=109";   // update 101: the books and the terminal
-import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=109";   // update 39   // update 37: the five portals   // update 36
+import { mulberry32, pickWeighted } from "./rng.js?v=110";
+import { loadIcons, iconUrl, Inventory } from "./items.js?v=110";
+import { Forest } from "./forest.js?v=110";   // update 69
+import { Potions } from "./potions.js?v=110";   // update 73
+import { Volcano } from "./volcano.js?v=110";   // update 74
+import { HiddenForest } from "./hidden.js?v=110";
+import { SkullValley } from "./skull.js?v=110";   // update 81
+import { inSwamp, setSwampOn, swampOn, swampK, swampGround, swampCellAt } from "./swamp_shape.js?v=110";   // update 99: the Tethys Swamp
+import { Swamp } from "./swamp.js?v=110";   // update 99
+import { Highlands } from "./highlands.js?v=110";   // update 104: the green mountains
+import { HighSnow } from "./highlands_snow.js?v=110";   // update 107: the Ice Shelf - the third camp, the cold, thin ice, storms, avalanches, two hunters
+import { HighLab } from "./highlands_lab.js?v=110";   /* update 108: the Weather Lab, Sanne and her father, the Frozen Ones */
+import { HighLife } from "./highlands_life.js?v=110";   // update 106: their animals, the second camp, the rope bridge, the cave, the discs
+import { inHighland } from "./highland_zone.js?v=110";
+import { BoneTunnel } from "./bonetunnel.js?v=110";   // update 82   // update 75
+import { ClipAnimator } from "./skeletal.js?v=110";
+import { AudioMan } from "./audio.js?v=110";
+import { UI } from "./ui.js?v=110";
+import { World } from "./world.js?v=110";
+import { Player } from "./player.js?v=110";
+import { Creature, ItemDrop } from "./entities.js?v=110";
+import { GameMap } from "./map.js?v=110";
+import { FarmGame } from "./farmgame.js?v=110";
+import { ElisiaSystem } from "./elisia.js?v=110";   // update 35
+import { DesertSystem } from "./desert.js?v=110";
+import { PortalSystem } from "./portals.js?v=110";
+import { FixedItems } from "./fixed.js?v=110";   // update 101: the books and the terminal
+import { EterniusCity, buildEternialWeapons } from "./eternius.js?v=110";   // update 39   // update 37: the five portals   // update 36
 
 const TEX_IDS = ["t_grass", "t_forestfloor", "t_sandpath", "t_romanstone", "t_intfloor", "t_woodplank", "t_darkwood", "t_bark",
   "t_lhwhite", "t_lhred", "t_beach", "t_water", "t_container", "t_metalfloor", "t_trapdoor", "t_campdirt", "t_cobble", "t_ruinbrick", "t_rock",
@@ -749,7 +749,7 @@ class Game {
     if (this.skull && this.skull.spawn101) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x65a101) >>> 0); this.skull.spawn101((type, glb, x, z, o) => { const c = new Creature(type, glb, x, z, ctx, o); this.creatures.push(c); return c; }, ctx.rng); ctx.rng = keep; }
     if (this.swamp) this.swamp.applyEdge99();   /* update 99: the swamp's ground goes in; what lay on the old ground is set onto it (in height only) */
     if (this.highlands) this.highlands.applyEdge104();
-    if (this.highLife) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x106d17) >>> 0); this.highLife.spawn(ctx); ctx.rng = keep; } if (this.highSnow) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x107d17) >>> 0); this.highSnow.spawn(ctx); ctx.rng = keep; } if (this.highLab) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x108d17) >>> 0); this.highLab.spawn(ctx); ctx.rng = keep; }   /* update 106: the mountains' animals, with dice of their own, once the mountains' ground is the ground */
+    if (this.highLife) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x106d17) >>> 0); this.highLife.spawn(ctx); ctx.rng = keep; } if (this.highSnow) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x107d17) >>> 0); this.highSnow.spawn(ctx); ctx.rng = keep; } if (this.highLab) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x108d17) >>> 0); this.highLab.spawn(ctx); ctx.rng = keep; } if (this.highSnow) { const keep = ctx.rng; ctx.rng = mulberry32((CFG.seed ^ 0x110d17) >>> 0); this.highSnow.spawn110(ctx); ctx.rng = keep; }   /* update 106: the mountains' animals, with dice of their own, once the mountains' ground is the ground */
       /* update 104: the same for the green mountains */
     this.save = new SaveSystem(this); this.save.index();
     this.ui.saveApi = {

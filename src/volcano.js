@@ -5,9 +5,9 @@
 // turns it into the silver dagger (holy water) or the EVIL DAGGER (unholy water) that makes every werewolf a friend to talk
 // to and feed.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=109";
-import { ItemDrop } from "./entities.js?v=109";
-import { STR } from "../strings.js?v=109";
+import { CFG } from "./config.js?v=110";
+import { ItemDrop } from "./entities.js?v=110";
+import { STR } from "../strings.js?v=110";
 
 const V = () => CFG.volcano;
 

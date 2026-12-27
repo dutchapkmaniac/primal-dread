@@ -16,15 +16,15 @@
 // and the map painting. The two Alioramus live in entities.js and only ask
 // this module where the desert is.
 import * as THREE from "three";
-import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=109";   /* update 91: the bone bridge */
-import { CFG } from "./config.js?v=109";
-import { cityFlatten, cityLakeDip } from "./eternius.js?v=109";   // update 39
-import { cityFlatten0, cityMoved101 } from "./eternius_frame.js?v=109";   /* update 101 */
-import { skullBank101 } from "./skull_shape.js?v=109";   /* update 101: which bank is Skull Valley's */
-import { STR } from "../strings.js?v=109";
+import { boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=110";   /* update 91: the bone bridge */
+import { CFG } from "./config.js?v=110";
+import { cityFlatten, cityLakeDip } from "./eternius.js?v=110";   // update 39
+import { cityFlatten0, cityMoved101 } from "./eternius_frame.js?v=110";   /* update 101 */
+import { skullBank101 } from "./skull_shape.js?v=110";   /* update 101: which bank is Skull Valley's */
+import { STR } from "../strings.js?v=110";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { ClipAnimator } from "./skeletal.js?v=109";
+import { ClipAnimator } from "./skeletal.js?v=110";
 
 const D = () => CFG.desert;
 

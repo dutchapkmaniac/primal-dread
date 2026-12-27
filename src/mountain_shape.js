@@ -64,8 +64,12 @@ export function mountainShape(M) {
   // update 107: the Ice Shelf. iceK: 1 well inside the field, 0 outside, a ragged edge between. snowLook: the snow line the GROUND
   // IS PAINTED BY - inside the field it lies below the ground, so the saddle is white; everything that was planted reads snowAt
   const IF = M.icefield || null;
-  const iceK = (x, z) => { if (!IF) return 0; const ex = (x - IF.x) / IF.rx, ez = (z - IF.z) / IF.rz; if (ex * ex + ez * ez > 1.7) return 0;
-    const e = Math.hypot(ex, ez) + (fbm(x / 38, z / 38, 71) - 0.5) * IF.wobble; return 1 - st(1 - IF.soft, 1, e); };
+  const fieldK = (F, x, z) => { const ex = (x - F.x) / F.rx, ez = (z - F.z) / F.rz; if (ex * ex + ez * ez > 1.7) return 0;
+    const e = Math.hypot(ex, ez) + (fbm(x / 38, z / 38, 71) - 0.5) * F.wobble; return 1 - st(1 - F.soft, 1, e); };
+  const iceK0 = (x, z) => (IF ? fieldK(IF, x, z) : 0);   /* the Ice Shelf alone (what was placed by it stays placed by it) */
+  /* update 110: six more snowfields, one around each new camp and frozen lake (M.icefields110) - the mountains stay green with white tops, the snow you can walk is spread over them */
+  const IFS = (IF ? [IF] : []).concat(M.icefields110 || []);
+  const iceK = (x, z) => { let k = 0; for (const F of IFS) { if (Math.abs(x - F.x) > F.rx * 1.31 || Math.abs(z - F.z) > F.rz * 1.31) continue; const v = fieldK(F, x, z); if (v > k) k = v; } return k; };
   const snowLook = (x, z, h) => { const sa = snowAt(x, z), k = iceK(x, z); return k <= 0 ? sa : sa + (Math.min(sa, h - IF.under) - sa) * k; };
   const terrace = (h, x, z) => { if (!B || !B.at || B.at.length < 2) return h; const hw = h + (fbm(x / 60, z / 60, 31) - 0.5) * B.wobble; if (hw <= B.at[0] || hw >= B.at[B.at.length - 1]) return h; let k = 0; while (hw > B.at[k + 1]) k++;
     const a = B.at[k], b = B.at[k + 1], t = (hw - a) / (b - a), e = 2.5, sl = Math.hypot(raw(x + e, z) - raw(x - e, z), raw(x, z + e) - raw(x, z - e)) / (2 * e);
@@ -100,7 +104,7 @@ export function mountainShape(M) {
     for (const p of flats) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + p.blend) h += (p.y - h) * st(p.r + p.blend, p.r, d); }
     return Math.max(0, h);
   };
-  const out = { inside, lineDist, rise, raw, land, poly, lakeD, lakeF, snowAt, iceK, snowLook, trails, trailDist: (x, z) => trailAt(x, z)[0], flats, flat: (id) => flats.find((p) => p.id === id), bbox: { x0, x1, z0, z1 } };
+  const out = { inside, lineDist, rise, raw, land, poly, lakeD, lakeF, snowAt, iceK, iceField: iceK0, snowLook, trails, trailDist: (x, z) => trailAt(x, z)[0], flats, flat: (id) => flats.find((p) => p.id === id), bbox: { x0, x1, z0, z1 } };
   // ---- the grid: nodes at multiples of `step`, the cells the biome owns (any corner inside the line) ----
   const s = M.step, i0 = Math.floor(x0 / s) - 1, j0 = Math.floor(z0 / s) - 1, nx = Math.ceil(x1 / s) + 2 - i0, nz = Math.ceil(z1 / s) + 2 - j0;
   let IN = null, CELL = null;

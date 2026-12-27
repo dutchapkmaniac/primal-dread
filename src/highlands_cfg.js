@@ -86,18 +86,28 @@ export const HIGHLANDS = {
   // update 106: set places cut into the baked ground AFTER the dice have planted everything (mountain_shape.js bake): nothing that stands moves
   flats106: [{ id: "camp2", x: -1545, z: -1672, r: 9, blend: 8, y: 125 },
     /* update 107: the Ice Shelf's three level places, each on a spot where no pine, rock or flower stood */
-    { id: "ice_lab", x: -1745, z: -1596, r: 15, blend: 9, y: 141.5 }, { id: "ice_lake", x: -1704, z: -1594, r: 18, blend: 10, y: 144 }, { id: "camp3", x: -1646, z: -1560, r: 8, blend: 8, y: 127 }],
+    { id: "ice_lab", x: -1745, z: -1596, r: 15, blend: 9, y: 141.5 }, { id: "ice_lake", x: -1704, z: -1594, r: 18, blend: 10, y: 144 }, { id: "camp3", x: -1646, z: -1560, r: 8, blend: 8, y: 127 },
+    /* update 110: three snow camps and three frozen lakes on other mountains - small shelves cut into the slope, each on a spot where no pine, rock or flower stands inside r + blend */
+    { id: "camp4", x: -1706, z: -1430, r: 7, blend: 6.5, y: 105.1 }, { id: "camp5", x: -1490, z: -1026, r: 6.5, blend: 6, y: 69.1 }, { id: "camp6", x: -1586, z: -1202, r: 7, blend: 5.9, y: 102.6 },
+    { id: "lake2", x: -1682, z: -1066, r: 15, blend: 9.5, y: 88.2 }, { id: "lake3", x: -1158, z: -1034, r: 18, blend: 10, y: 86.2 }, { id: "lake4", x: -1598, z: -694, r: 16, blend: 10.5, y: 77.3 }],
   /* update 107: the pass from Sanne's third camp up to the frozen lake - a way cut through the ridge, 9 m wide, climbing evenly */
   ways106: [{ id: "ice_pass", w: 9, blend: 8, pts: [[-1654, -1560, 127], [-1665, -1565, 131.7], [-1680, -1577, 139.1], [-1689, -1586, 144]] }],
   // update 107: the Ice Shelf - the saddle between the two highest mountains lies under snow (only the LOOK of the ground changes:
   // the snow line the dice planted by stays where it was). under: how far below the ground the snow line is pulled inside it
   icefield: { x: -1695, z: -1586, rx: 105, rz: 50, soft: 0.36, wobble: 0.3, under: 30 },
+  /* update 110: six more snowfields (white for about 75 m around), each laid where the most ground can be walked near its camp or lake, none nearer than 100 m to a place that was green */
+  icefields110: [{ x: -1678, z: -1434, rx: 88, rz: 88, soft: 0.36, wobble: 0.3 }, { x: -1498, z: -994, rx: 88, rz: 88, soft: 0.36, wobble: 0.3 }, { x: -1610, z: -1226, rx: 88, rz: 88, soft: 0.36, wobble: 0.3 },
+    { x: -1690, z: -1098, rx: 88, rz: 88, soft: 0.36, wobble: 0.3 }, { x: -1126, z: -1026, rx: 88, rz: 88, soft: 0.36, wobble: 0.3 }, { x: -1626, z: -710, rx: 88, rz: 88, soft: 0.36, wobble: 0.3 }],
   // update 106: what lives and lies in the green mountains (highlands_life.js)
   // update 107: the Ice Shelf (highlands_snow.js). Every spot named here was searched first: no pine, rock or flower stands on it
   snow: {
     camp3: { x: -1646, z: -1560, yaw: 0.6, safeR: 8 },
     lake: { x: -1704, z: -1594, r: 14.5, rimW: 3, crackWalk: 1.5, crackRun: 0.4, dmg: 15, chill: 45, soak: 60, holeR: 1.7, chest: [1.5, -1.0] },   /* rimW: the thick white ice along the shore; seconds of walking / running before the thin ice breaks; soak: seconds you stay wet */
     lab: { x: -1745, z: -1596 }, cache: { x: -1755, z: -1595 }, yutyHome: { x: -1682, z: -1548 },
+    /* update 110: six more snowfields on other mountains. Three more camps (safe, a fire, a bed) and three more frozen lakes (thin in the middle, a chest frozen in), each on its own shelf (flats106); and where the eight new animals live (each settles on the nearest ground with room to walk) */
+    camps110: [{ id: "snow_camp4", x: -1706, z: -1430, yaw: 2.1, safeR: 6.5 }, { id: "snow_camp5", x: -1490, z: -1026, yaw: 4.2, safeR: 6 }, { id: "snow_camp6", x: -1586, z: -1202, yaw: 0.9, safeR: 6.5 }],
+    lakes110: [{ id: "frozen_lake2", x: -1682, z: -1066, r: 11.5, chest: [1.2, -0.8, 0.7] }, { id: "frozen_lake3", x: -1158, z: -1034, r: 14.5, chest: [-1.4, 1.0, 2.2] }, { id: "frozen_lake4", x: -1598, z: -694, r: 12.5, chest: [0.9, 1.3, 4.0] }],
+    beasts110: [["yuty", -1661, -1436], ["yuty", -1520, -975], ["cryo", -1476, -990], ["yuty", -1640, -1222], ["cryo", -1606, -1256], ["cryo", -1695, -1125], ["cryo", -1100, -1020], ["cryo", -1650, -722]],   /* a tracker on each camp's field, a crested hunter on each lake's, and one more of those on the two widest camp fields */
     markers: [[-1660.7, -1558.4], [-1672.1, -1565.3], [-1674.4, -1577.9], [-1689.7, -1580.8]],
     boulders: [[-1733, -1602, 1.9], [-1738, -1588, 1.7], [-1746, -1606, 2.2], [-1752, -1590, 1.8], [-1757, -1600, 2.0], [-1724, -1601, 1.6]],   /* x, z, size */
     cold: { day: 170, night: 110, storm: 2.2, soaked: 2.5, torch: 0.55, warmFire: 22, warmSafe: 8, warmFlask: 5, warmOut: 7, freezeDmg: 3, fireR: 6.5, lowAt: 30 },   /* day/night: seconds from warm to freezing; the storm, wet clothes and a torch in hand multiply the loss; warm*: what a fire, the camp, the flask and leaving the snow give back per second */

@@ -7,11 +7,11 @@
 // mountain_shape.js flats106; the snow is only a look: iceK / snowLook); the two animals are placed with dice of their own (main.js);
 // machinery fields start with "_" (the save skips them); what a save holds is the three plain fields in the constructor.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=109";
-import { STR } from "../strings.js?v=109";
-import { Creature } from "./entities.js?v=109";
-import { driveCreature } from "./skeletal.js?v=109";
-import { rockGeo } from "./highlands.js?v=109";
+import { CFG } from "./config.js?v=110";
+import { STR } from "../strings.js?v=110";
+import { Creature } from "./entities.js?v=110";
+import { driveCreature } from "./skeletal.js?v=110";
+import { rockGeo } from "./highlands.js?v=110";
 
 const SN = () => CFG.highlands.snow;
 const T = () => STR.high.ice;
@@ -38,7 +38,7 @@ export class HighSnow {
     this._avT = 0; this._avS = 0; this._avCool = 0; this._av = null;
     this._yu = { st: "rest", t: 4, look: 0, rx: 0, rz: 0, lost: 0, wait: 0, out: 0, calm: 0, bury: 0, lx: 0, lz: 0, trail: [], fireTold: false };
     this._cr = { st: "patrol", t: 0, a: 0, pause: 0, look: 0, lost: 0, lx: 0, lz: 0, tired: 0 };
-    this._beasts = []; this._boulders = []; this._roam = []; this._off = new THREE.Vector3();
+    this._beasts = []; this._boulders = []; this._roam = []; this._lakes = []; this._camps = []; this._off = new THREE.Vector3();
   }
 
   // ---------------------------------------------------------------- the build (before the renderer compiles)
@@ -46,7 +46,7 @@ export class HighSnow {
     const hl = this.g.highlands, C = SN(); if (!hl || !hl._G || !C || !hl._S.iceK) return;
     this._hl = hl; this._S = hl._S; this._G = hl._G; this.flaskHeat = C.flask.time; this._storm.t = C.storm.first;
     this._wood = this.w.mat("t_darkwood", 1, 3, 0x4a3320);
-    this.buildCamp3(); this.buildLake(); this.buildBoulders(); this.buildFx(); this.addPlaces();
+    this.buildCamp3(); this.buildLake(); this.buildBoulders(); this.buildFx(); this.build110(); this.addPlaces();
     const safe0 = hl.isSafe.bind(hl);
     hl.isSafe = (x, z, y) => safe0(x, z, y) || this.isSafe(x, z, y);
     this._ok = true;
@@ -69,7 +69,7 @@ export class HighSnow {
     if (A.bedroll) { const m = A.bedroll.model.clone(); m.position.set(bx, by + 0.02, bz); m.rotation.y = yaw + 1.2; m.scale.multiplyScalar(1.15); this.scene.add(m); }
     else { const bag = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 2.0), new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 1 })); bag.position.set(bx, by + 0.11, bz); bag.rotation.y = yaw + 1.2; this.scene.add(bag); }
     w.beds.push({ x: bx, z: bz, y: by + 0.1, label: "sanne3" });
-    this._camp3 = { x: C.x, z: C.z, y, r: C.safeR };
+    this._camp3 = { x: C.x, z: C.z, y, r: C.safeR }; this._camps.push(this._camp3);
     const [fx, fz] = rot(0.4, 1.3); hl.addFire(fx, fz, gy(fx, fz));
     const [nx, nz] = rot(-2.3, 2.6); this._note3 = hl.noteCrate(nx, nz, yaw + 0.3);
     { const [lx, lz] = rot(3.3, 0.4), ly = gy(lx, lz), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 6), this._wood); pole.position.set(lx, ly + 1.3, lz); this.scene.add(pole);
@@ -94,28 +94,68 @@ export class HighSnow {
   }
 
   // ---- the frozen lake: pale thick ice at the rim, dark thin ice in the middle, a chest frozen in
-  _iceR(a) { const L = SN().lake; return L.r * (0.9 + 0.06 * Math.sin(a * 3 + 1.3) + 0.05 * Math.sin(a * 7 + 0.4)); }
-  buildLake() {
-    const L = SN().lake, y = this._hl.gy(L.x, L.z), seg = 56, pos = [0, 0, 0], uv = [0.5, 0.5], nor = [0, 1, 0], idx = [];
-    for (let i = 0; i < seg; i++) { const a = i / seg * TAU, r = this._iceR(a), x = Math.cos(a) * r, z = Math.sin(a) * r; pos.push(x, 0, z); nor.push(0, 1, 0); uv.push(0.5 + x / (L.r * 2.1), 0.5 + z / (L.r * 2.1)); idx.push(0, 1 + (i + 1) % seg, 1 + i); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeBoundingSphere();
+  _iceR(a, r) { return (r || SN().lake.r) * (0.9 + 0.06 * Math.sin(a * 3 + 1.3) + 0.05 * Math.sin(a * 7 + 0.4)); }
+  // the ice's own picture, one per size of lake (update 110: there are four lakes now)
+  _iceMat(R) {
+    const L = SN().lake, key = Math.round(R * 10); this._iceMats = this._iceMats || {}; if (this._iceMats[key]) return this._iceMats[key];
     const cv = document.createElement("canvas"); cv.width = cv.height = 512; const c = cv.getContext("2d");
     c.fillStyle = "#d6e8f1"; c.fillRect(0, 0, 512, 512);
-    { const thin = (L.r * 0.9 - L.rimW) / (L.r * 2.1) * 512, gr = c.createRadialGradient(256, 256, thin * 0.2, 256, 256, thin * 1.12); gr.addColorStop(0, "rgba(72,112,138,0.95)"); gr.addColorStop(0.78, "rgba(96,138,162,0.85)"); gr.addColorStop(1, "rgba(150,190,208,0)"); c.fillStyle = gr; c.fillRect(0, 0, 512, 512); }
+    { const thin = (R * 0.9 - L.rimW) / (R * 2.1) * 512, gr = c.createRadialGradient(256, 256, thin * 0.2, 256, 256, thin * 1.12); gr.addColorStop(0, "rgba(72,112,138,0.95)"); gr.addColorStop(0.78, "rgba(96,138,162,0.85)"); gr.addColorStop(1, "rgba(150,190,208,0)"); c.fillStyle = gr; c.fillRect(0, 0, 512, 512); }
     c.lineCap = "round";
     for (let i = 0; i < 34; i++) { let x = 256 + (hash(i, 1) - 0.5) * 380, z = 256 + (hash(i, 2) - 0.5) * 380, a = hash(i, 3) * TAU; c.strokeStyle = `rgba(255,255,255,${0.35 + hash(i, 4) * 0.4})`; c.lineWidth = 0.8 + hash(i, 5) * 1.6; c.beginPath(); c.moveTo(x, z);
       for (let s = 0; s < 6; s++) { a += (hash(i, 10 + s) - 0.5) * 1.1; x += Math.cos(a) * (14 + hash(i, 20 + s) * 26); z += Math.sin(a) * (14 + hash(i, 20 + s) * 26); c.lineTo(x, z); } c.stroke(); }
     for (let i = 0; i < 70; i++) { const a = hash(i, 31) * TAU, r = 175 + hash(i, 32) * 80, s = 10 + hash(i, 33) * 26; c.fillStyle = `rgba(255,255,255,${0.2 + hash(i, 34) * 0.35})`; c.beginPath(); c.ellipse(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, s, s * 0.6, a, 0, TAU); c.fill(); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const ice = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.2, metalness: 0.05 })); ice.position.set(L.x, y + 0.04, L.z); ice.receiveShadow = true; this.scene.add(ice);
-    this._lake = { x: L.x, z: L.z, y, r: L.r };
-    // the holes: black water and a ring of broken shards, shown where the ice gives way
+    return (this._iceMats[key] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.2, metalness: 0.05 }));
+  }
+  _lakeAt(lx, lz, R) {
+    const y = this._hl.gy(lx, lz), seg = 56, pos = [0, 0, 0], uv = [0.5, 0.5], nor = [0, 1, 0], idx = [];
+    for (let i = 0; i < seg; i++) { const a = i / seg * TAU, r = this._iceR(a, R), x = Math.cos(a) * r, z = Math.sin(a) * r; pos.push(x, 0, z); nor.push(0, 1, 0); uv.push(0.5 + x / (R * 2.1), 0.5 + z / (R * 2.1)); idx.push(0, 1 + (i + 1) % seg, 1 + i); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeBoundingSphere();
+    const ice = new THREE.Mesh(geo, this._iceMat(R)); ice.position.set(lx, y + 0.04, lz); ice.receiveShadow = true; this.scene.add(ice);
+    const lk = { x: lx, z: lz, y, r: R }; this._lakes.push(lk); return lk;
+  }
+  buildLake() {
+    const L = SN().lake; this._lake = this._lakeAt(L.x, L.z, L.r); const y = this._lake.y;
+    // the holes: black water and a ring of broken shards, shown where the ice gives way (one small store of them, for every lake)
     const water = new THREE.MeshBasicMaterial({ color: 0x0c1c26 }), shard = new THREE.MeshStandardMaterial({ color: 0xe6f1f6, roughness: 0.3, flatShading: true, side: THREE.DoubleSide });
     const hg = new THREE.CircleGeometry(L.holeR, 11).rotateX(-Math.PI / 2), sg = new THREE.ConeGeometry(0.34, 0.07, 3);
     for (let i = 0; i < 5; i++) { const grp = new THREE.Group(); grp.add(new THREE.Mesh(hg, water));
       for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + hash(i, k) * 0.5, m = new THREE.Mesh(sg, shard), r = L.holeR * (0.86 + hash(k, i) * 0.3); m.position.set(Math.cos(a) * r, 0.05 + hash(k, 7) * 0.07, Math.sin(a) * r); m.rotation.set((hash(k, 3) - 0.5) * 0.7, a, (hash(k, 5) - 0.5) * 0.9); m.scale.setScalar(0.8 + hash(k, 9) * 1.3); grp.add(m); }
-      grp.visible = false; grp.position.set(L.x, y + 0.07, L.z); this.scene.add(grp); this._holes.push({ grp, x: 0, z: 0, on: false }); }
+      grp.visible = false; grp.position.set(L.x, y + 0.07, L.z); this.scene.add(grp); this._holes.push({ grp, x: 0, z: 0, on: false, lk: null }); }
     this._chest(L.x + L.chest[0], L.z + L.chest[1], y - 0.1, 0.7);
+  }
+
+  // ---- update 110: six more snowfields (mountain_shape.js icefields110). Three more camps and three more frozen lakes, each on another mountain,
+  // each on a small shelf cut into the slope (mountain_shape.js flats106) on a spot where nothing stood
+  build110() {
+    const C = SN();
+    this._snowMat = new THREE.MeshStandardMaterial({ color: 0xe9eef2, roughness: 1, flatShading: true });
+    for (const K of C.camps110 || []) this._snowCamp(K);
+    for (const K of C.lakes110 || []) { const lk = this._lakeAt(K.x, K.z, K.r); this._chest(K.x + K.chest[0], K.z + K.chest[1], lk.y - 0.1, K.chest[2]); }
+  }
+  // a snow camp: a tent, a bedroll, a fire that burns, a lantern on a pole, a crate, and a low wall of snow blocks on the wind's side
+  _snowCamp(C) {
+    const hl = this._hl, w = this.w, A = this.assets.glb, yaw = C.yaw, gy = (x, z) => hl.gy(x, z), y = gy(C.x, C.z);
+    const rot = (lx, lz) => [C.x + lx * Math.cos(yaw) + lz * Math.sin(yaw), C.z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+    const [tx, tz] = rot(-2.5, -1.7); if (hl.place("tent", tx, tz, yaw + 0.5, 1.15, gy(tx, tz) - 0.03)) w.addTree(tx, tz, 1.4, "camp", y - 1, y + 3);
+    const [bx, bz] = rot(1.5, -2.1), by = gy(bx, bz);
+    if (A.bedroll) { const m = A.bedroll.model.clone(); m.position.set(bx, by + 0.02, bz); m.rotation.y = yaw + 1.2; m.scale.multiplyScalar(1.15); this.scene.add(m); }
+    else { const bag = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 2.0), new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 1 })); bag.position.set(bx, by + 0.11, bz); bag.rotation.y = yaw + 1.2; this.scene.add(bag); }
+    w.beds.push({ x: bx, z: bz, y: by + 0.1, label: "snowcamp" });
+    this._camps.push({ x: C.x, z: C.z, y, r: C.safeR });
+    const [fx, fz] = rot(0.4, 1.2); hl.addFire(fx, fz, gy(fx, fz));
+    { const [lx, lz] = rot(3.0, 0.3), ly = gy(lx, lz), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 6), this._wood); pole.position.set(lx, ly + 1.3, lz); this.scene.add(pole);
+      const lan = A.lantern; if (lan) { const m = lan.model.clone(); m.position.set(lx + 0.25, ly + 2.2, lz); m.scale.multiplyScalar(0.8); this.scene.add(m); }
+      const l = new THREE.PointLight(0xffc070, 1.8, 14, 1.8); l.position.set(lx + 0.25, ly + 2.1, lz); this.scene.add(l);
+      w.addTree(lx, lz, 0.12, "rock", ly - 1, ly + 2.6); }
+    { const [x, z] = rot(-3.7, 1.0); hl.place("a_crates", x, z, yaw - 0.4, 0.7, gy(x, z)); w.addTree(x, z, 0.6, "camp", y - 1, y + 2); }
+    { const geo = new THREE.BoxGeometry(1.05, 0.5, 0.55), n = 8, R = C.safeR - 0.9, inst = new THREE.InstancedMesh(geo, this._snowMat, n * 2), d = new THREE.Object3D(); let k = 0;
+      for (let i = 0; i < n; i++) { const a = yaw + Math.PI * 0.62 + (i - (n - 1) / 2) * 0.21, x = C.x + Math.cos(a) * R, z = C.z + Math.sin(a) * R, y0 = gy(x, z);
+        for (let row = 0; row < 2; row++) { if (row && (i === 0 || i === n - 1)) { d.position.set(0, -50, 0); d.scale.setScalar(0.001); d.updateMatrix(); inst.setMatrixAt(k++, d.matrix); continue; }
+          d.position.set(x + (hash(i, row + C.x) - 0.5) * 0.08, y0 + 0.24 + row * 0.47, z + (hash(i, row + 5 + C.z) - 0.5) * 0.08); d.rotation.set(0, -a + Math.PI / 2 + (hash(i, row + 9) - 0.5) * 0.12, 0); d.scale.set(1, 1 - row * 0.08, 1); d.updateMatrix(); inst.setMatrixAt(k++, d.matrix); }
+        w.addTree(x, z, 0.55, "camp", y0 - 1, y0 + 1.2); }
+      inst.instanceMatrix.needsUpdate = true; inst.computeBoundingSphere(); inst.castShadow = true; inst.receiveShadow = true; this.scene.add(inst); }
   }
 
   // ---- the boulders at the far end: the only cover from the Cryolophosaurus' eyes
@@ -149,14 +189,18 @@ export class HighSnow {
 
   addPlaces() {
     const C = SN().camp3, L = SN().lake;   /* each is a spot you can stand on: a portal may set you down there */
-    for (const P of [{ id: "sanne_camp3", x: C.x + 3.7, z: C.z + 0.8, r: 12 }, { id: "frozen_lake", x: L.x + 11.5, z: L.z, r: 17 }, { id: "ice_shelf", x: L.x + 16, z: L.z + 4, r: 55 }])
+    const list = [{ id: "sanne_camp3", x: C.x + 3.7, z: C.z + 0.8, r: 12 }, { id: "frozen_lake", x: L.x + 11.5, z: L.z, r: 17 }, { id: "ice_shelf", x: L.x + 16, z: L.z + 4, r: 55 }];
+    for (const K of SN().camps110 || []) list.push({ id: K.id, x: K.x + 0.6 * Math.cos(K.yaw) + 3.3 * Math.sin(K.yaw), z: K.z - 0.6 * Math.sin(K.yaw) + 3.3 * Math.cos(K.yaw), r: 12 });   /* update 110 */
+    for (const K of SN().lakes110 || []) list.push({ id: K.id, x: K.x + K.r + 2.2, z: K.z, r: K.r + 5 });
+    for (const P of list)
       if (!CFG.locations.some((l) => l.id === P.id)) CFG.locations.push(P);
   }
 
   // ---------------------------------------------------------------- the world asks
   isSafe(x, z, y) {
     if (!this._ok) return false;
-    const c = this._camp3; return Math.abs(x - c.x) < c.r && Math.abs(y - c.y) < 4 && Math.hypot(x - c.x, z - c.z) < c.r;
+    for (const c of this._camps) if (Math.abs(x - c.x) < c.r && Math.abs(y - c.y) < 4 && Math.hypot(x - c.x, z - c.z) < c.r) return true;
+    return false;
   }
   inField(x, z) { return this._ok && this._S.iceK(x, z) > 0.35; }
   flaskHint() { const S = T(); return this.flaskHeat > 0 ? S.flaskWarm.replace("%t", mmss(this.flaskHeat)) : S.flaskDead; }
@@ -177,18 +221,65 @@ export class HighSnow {
     const A = this.assets.glb, C = SN(), K = CFG.cryo;
     this._yuty = this._make("yuty", A.yuty, C.yutyHome.x, C.yutyHome.z, ctx, 1.9);
     this._cryo = this._make("cryo", A.cryo, C.lab.x + K.patrolR, C.lab.z, ctx, 0);
+    this._yu = this._yuty._U; this._cr = this._cryo._R;   /* (the Weather Lab reads the first crested hunter's state) */
+    this._cryo._ctr = { x: C.lab.x, z: C.lab.z }; this._cryo._ring = Array.from({ length: 7 }, (_, k) => [C.lab.x + Math.cos(k * TAU / 7) * K.patrolR, C.lab.z + Math.sin(k * TAU / 7) * K.patrolR]);
     // where the Yutyrannus can walk to from its place: a flood over a 3 m lattice of the white valley - never over steep ground,
     // so it can always walk back the way it came
     const st = 3, key = (i, j) => i * 4096 + j, hi = Math.round(C.yutyHome.x / st), hj = Math.round(C.yutyHome.z / st), seen = new Set([key(hi, hj)]), q = [[hi, hj]], G = this._G; let h = 0;
-    const free = (x0, z0, x1, z1) => { if (this._bar(x1, z1, 0.6)) return false; for (let n = 1; n <= 6; n++) if (G.steepAt(x0 + (x1 - x0) * n / 6, z0 + (z1 - z0) * n / 6)) return false; return true; };
+    const free = (x0, z0, x1, z1) => { if (this._bar0(x1, z1, 0.6)) return false; for (let n = 1; n <= 6; n++) if (G.steepAt(x0 + (x1 - x0) * n / 6, z0 + (z1 - z0) * n / 6)) return false; return true; };   /* _bar0: the valley as it was - the first two keep the ground they had */
     while (h < q.length && q.length < 3000) { const [i, j] = q[h++];
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const k = key(i + a, j + b); if (seen.has(k)) continue; if (!free(i * st, j * st, (i + a) * st, (j + b) * st)) continue; seen.add(k); q.push([i + a, j + b]); } }
     this._roam = q.map(([i, j]) => [i * st, j * st]).filter(([x, z]) => Math.hypot(x - C.camp3.x, z - C.camp3.z) > 16 && Math.hypot(x - C.lab.x, z - C.lab.z) > 24 && Math.hypot(x - C.yutyHome.x, z - C.yutyHome.z) < 80);
+    this._yuty._roam = this._roam;
+  }
+  // update 110 (main.js: dice of their own): eight more, on the six new snowfields - each on ground it can walk, with a territory of its own
+  spawn110(ctx) {
+    if (!this._ok) return;
+    const A = this.assets.glb; this._sites = [];
+    for (const [type, x, z] of SN().beasts110 || []) {
+      const s = this._site(x, z); if (!s) { this._sites.push({ type, x, z, ok: false }); continue; }
+      let hx = s.x, hz = s.z, ring = null;
+      if (type === "cryo") { ring = this._ringOf(s); hx = ring[0][0]; hz = ring[0][1]; }
+      const c = this._make(type, A[type], hx, hz, ctx, ctx.rng() * TAU);
+      c._ctr = { x: s.x, z: s.z }; c._roam = s.roam; c._ring = ring;
+      { const cov = []; for (const q of this._hl._rockSpots || []) if (q[3] > 1.1 && Math.hypot(q[0] - s.x, q[1] - s.z) < 110) cov.push({ x: q[0], z: q[1], r: q[3] * 0.8 }); c._cover = cov; }   /* the mountain's own big rocks hide you from it, as the boulders do at the lab */
+      this._sites.push({ type, x: s.x, z: s.z, hx, hz, ok: true, n: s.roam.length, ring: ring ? ring.length : 0, cover: c._cover.length });
+    }
+  }
+  // the ground an animal can walk from (hx, hz): a flood over a 3 m lattice, never over steep ground, never out of the snow, at most R metres out
+  _flood(hx, hz, R, cap) {
+    const st = 3, key = (i, j) => i * 4096 + j, hi = Math.round(hx / st), hj = Math.round(hz / st), seen = new Set([key(hi, hj)]), q = [[hi, hj]], G = this._G; let h = 0;
+    const free = (x0, z0, x1, z1) => { if (Math.hypot(x1 - hx, z1 - hz) > R || this._bar(x1, z1, 0.6)) return false; for (let n = 1; n <= 6; n++) if (G.steepAt(x0 + (x1 - x0) * n / 6, z0 + (z1 - z0) * n / 6)) return false; return true; };
+    while (h < q.length && q.length < cap) { const [i, j] = q[h++];
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const k = key(i + a, j + b); if (seen.has(k)) continue; if (!free(i * st, j * st, (i + a) * st, (j + b) * st)) continue; seen.add(k); q.push([i + a, j + b]); } }
+    return q.map(([i, j]) => [i * st, j * st]);
+  }
+  // the nearest spot to (x, z) with room to live: level snow, away from every camp and lake, with 800 square metres to walk if the field has it
+  _site(x, z) {
+    const st = 3, G = this._G, c0 = [], bx = Math.round(x / st) * st, bz = Math.round(z / st) * st;
+    for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) { const px = bx + i * st, pz = bz + j * st, d = Math.hypot(px - x, pz - z); if (d <= 36 && !G.steepAt(px, pz) && this._S.iceK(px, pz) > 0.5 && !this._bar(px, pz, 2)) c0.push([d, px, pz]); }
+    c0.sort((p, q) => p[0] - q[0]);
+    const tried = new Set(); let best = null;
+    for (const [, px, pz] of c0) { if (tried.has(px * 4096 + pz)) continue; const roam = this._flood(px, pz, 70, 1600); for (const q of roam) tried.add(q[0] * 4096 + q[1]); if (roam.length >= 90) return { x: px, z: pz, roam }; if (!best || roam.length > best.roam.length) best = { x: px, z: pz, roam }; }
+    return best && best.roam.length >= 40 ? best : null;   /* (a smaller piece of ground, if that is all the field has) */
+  }
+  // a crested hunter's round: up to seven spots of its own ground, about 8 m around its middle
+  _ringOf(s) {
+    const ring = [];
+    for (let k = 0; k < 7; k++) { const a = k * TAU / 7; let best = null, bd = 0.5;
+      for (const q of s.roam) { const dx = q[0] - s.x, dz = q[1] - s.z, d = Math.hypot(dx, dz); if (d < 5 || d > 13) continue; const da = Math.abs(normYaw(Math.atan2(dz, dx) - a)) + Math.abs(d - 8) * 0.03; if (da < bd) { bd = da; best = q; } }
+      if (best && !ring.includes(best)) ring.push(best); }
+    if (ring.length < 3) { ring.length = 0; for (const q of s.roam) { const d = Math.hypot(q[0] - s.x, q[1] - s.z); if (d > 2 && d < 16 && ring.length < 5) ring.push(q); } }
+    if (!ring.length) ring.push([s.x, s.z]);
+    return ring;
   }
   _make(type, asset, x, z, ctx, yaw) {
     const cfg = CFG[type], c = new Creature(type, asset || null, x, z, ctx, {});
     c.cfg = cfg; c.hp = cfg.hp || Infinity; c.maxHp = c.hp; c.highBeast = true; c.group.rotation.order = "YXZ";
     c._home = { x, z, yaw }; c.yaw = yaw; c._t = type === "cryo" ? 1.3 : 0; c._cool = 0; c._stuckT = 0; c._sx = x; c._sz = z; c._side = 0; c._sideT = 0; c._parked = false; c._fresh = false; c._nT = 0; c._nx = x; c._nz = z; c._blocked = false;
+    c._ctr = { x, z }; c._roam = []; c._ring = null; c._cover = null;   /* update 110: each has its own ground and its own mind */
+    c._U = { st: "rest", t: 4, look: 0, rx: 0, rz: 0, lost: 0, wait: 0, out: 0, calm: 0, bury: 0, lx: 0, lz: 0, trail: [], fireTold: false };
+    c._R = { st: "patrol", t: 0, a: 0, pause: 0, look: 0, lost: 0, lx: 0, lz: 0, tired: 0, pt: 0 };
     c._ai = (dt) => (type === "yuty" ? this._yutyAi(c, dt) : this._cryoAi(c, dt));
     c._onHit = (dmg) => this._hit(c, dmg);
     c._onSpear = () => this._hit(c, 45);
@@ -199,9 +290,18 @@ export class HighSnow {
   // may it stand there? only in the white valley, never on the lake's ice (it would not hold them), never in the camp
   _bar(x, z, pad = 0) {
     if (this._S.iceK(x, z) < 0.12) return true;
+    for (const L of this._lakes) if (Math.abs(x - L.x) < L.r + 3 && Math.hypot(x - L.x, z - L.z) < L.r + 1.2 + pad) return true;
+    for (const c of this._camps) if (Math.abs(x - c.x) < c.r + 3 && Math.hypot(x - c.x, z - c.z) < c.r + 1 + pad) return true;
+    return this._hl.isSafe(x, z, this._G.now(x, z));   /* update 110: nor into any other camp where you are safe */
+  }
+  // (the white valley as it was before update 110: what the first two animals' ground was measured by)
+  _bar0(x, z, pad = 0) {
+    if (this._S.iceField(x, z) < 0.12) return true;
     const L = this._lake; if (Math.abs(x - L.x) < L.r + 3 && Math.hypot(x - L.x, z - L.z) < L.r + 1.2 + pad) return true;
     const c = this._camp3; return Math.hypot(x - c.x, z - c.z) < c.r + 1 + pad;
   }
+  // is the player near enough to this animal's ground for it to be up and about?
+  _act(c, p) { return this._near && Math.abs(p.pos.x - c._ctr.x) < 240 && Math.abs(p.pos.z - c._ctr.z) < 240; }
   _go(c, tx, tz, spd, dt, face, pitch) {
     const ox = c.pos.x, oz = c.pos.z;
     if (spd > 0) {
@@ -233,18 +333,18 @@ export class HighSnow {
     return false;
   }
   // a boulder between two spots?
-  _hidden(ax, az, bx, bz) {
+  _hidden(ax, az, bx, bz, cover) {
     const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
-    for (const b of this._boulders) { const t = clamp(((b.x - ax) * dx + (b.z - az) * dz) / l2, 0, 1), px = ax + dx * t - b.x, pz = az + dz * t - b.z; if (px * px + pz * pz < b.r * b.r) return true; }
+    for (const b of cover || this._boulders) { const t = clamp(((b.x - ax) * dx + (b.z - az) * dz) / l2, 0, 1), px = ax + dx * t - b.x, pz = az + dz * t - b.z; if (px * px + pz * pz < b.r * b.r) return true; }
     return false;
   }
 
   // ---- the Yutyrannus: it follows your tracks. Walking keeps it behind you, sneaking does not; it will not come near fire, into
   // the camp or onto the lake's ice, and a snowstorm buries your tracks
   _yutyAi(c, dt) {
-    const g = this.g, p = g.player, Y = CFG.yuty, U = this._yu, S = T();
+    const g = this.g, p = g.player, Y = CFG.yuty, U = c._U, S = T();
     c._t += dt; if (c._cool > 0) c._cool -= dt;
-    if (!this._near) { if (!c._parked) { U.st = "rest"; U.t = 4; U.trail.length = 0; this._park(c); } return; }
+    if (!this._act(c, p)) { if (!c._parked) { U.st = "rest"; U.t = 4; U.trail.length = 0; this._park(c); } return; }
     c._parked = false;
     if (c._fresh) { c._fresh = false; U.st = "rest"; U.t = 4; U.trail.length = 0; U.calm = 0; c.pos.x = c._home.x; c.pos.z = c._home.z; }
     if (U.calm > 0) U.calm -= dt;
@@ -256,7 +356,7 @@ export class HighSnow {
     if (U.st === "rest" || U.st === "roam" || U.st === "back") {
       c._blocked = false;
       if (sees && !this._pSafe && U.calm <= 0) { U.st = "stalk"; U.t = 0; U.lost = 0; U.wait = 0; U.out = 0; U.fireTold = false; U.trail.length = 0; U.lx = p.pos.x; U.lz = p.pos.z; g.ui.toast(S.yutySees); if (g.audio.sGrowl) g.audio.sGrowl(); }
-      else if (U.st === "rest") { U.t -= dt; face = c._home.yaw + U.look; pitch = Math.sin(c._t * 0.5) * 0.1; if (U.t <= 0) { const R = this._roam; let q = null; for (let n = 0; n < 40 && !q && R.length; n++) { const s = R[Math.floor(Math.random() * R.length)], d = Math.hypot(s[0] - c.pos.x, s[1] - c.pos.z); if (d > 5 && d < 20 && this._clearWay(c.pos.x, c.pos.z, s[0], s[1])) q = s; }
+      else if (U.st === "rest") { U.t -= dt; face = c._home.yaw + U.look; pitch = Math.sin(c._t * 0.5) * 0.1; if (U.t <= 0) { const R = c._roam; let q = null; for (let n = 0; n < 40 && !q && R.length; n++) { const s = R[Math.floor(Math.random() * R.length)], d = Math.hypot(s[0] - c.pos.x, s[1] - c.pos.z); if (d > 5 && d < 20 && this._clearWay(c.pos.x, c.pos.z, s[0], s[1])) q = s; }
           if (q) { U.rx = q[0]; U.rz = q[1]; U.st = "roam"; U.t = 0; } else { U.t = 5; U.look = rr(-1.2, 1.2); } } }
       else { U.t += dt; tx = U.st === "back" ? c._home.x : U.rx; tz = U.st === "back" ? c._home.z : U.rz; spd = Y.walk * (U.st === "back" ? 1.5 : 1); if (Math.hypot(tx - c.pos.x, tz - c.pos.z) < 1.6 || U.t > 50) { U.st = "rest"; U.t = rr(4, 9); U.look = rr(-1.2, 1.2); c._home.yaw = c.yaw; spd = 0; } }
     } else {
@@ -290,15 +390,15 @@ export class HighSnow {
   // you are in front of it and nothing stands between; it hears only a runner close by. Seen, you cannot outrun it: get a boulder
   // between you and it, and stay there
   _cryoAi(c, dt) {
-    const g = this.g, p = g.player, K = CFG.cryo, R = this._cr, S = T(), lab = SN().lab;
+    const g = this.g, p = g.player, K = CFG.cryo, R = c._R, S = T(), lab = c._ctr;
     c._t += dt; if (c._cool > 0) c._cool -= dt;
-    if (!this._near) { if (!c._parked) { R.st = "patrol"; R.pause = 0; this._park(c); } return; }
+    if (!this._act(c, p)) { if (!c._parked) { R.st = "patrol"; R.pause = 0; this._park(c); } return; }
     c._parked = false;
     if (c._fresh) { c._fresh = false; R.st = "patrol"; R.pause = 0; R.a = 0; c.pos.x = c._home.x; c.pos.z = c._home.z; }
     const dx = p.pos.x - c.pos.x, dz = p.pos.z - c.pos.z, dp = Math.hypot(dx, dz), toP = Math.atan2(dx, dz);
     const storm = this._storm.k > 0.5, can = !p.dead && this._k > 0.1 && !this._pSafe;
     const range = K.sightR * (storm ? K.stormSight : 1) * (g.isNight && !this._torch(p) ? K.nightSight : 1);
-    const clear = can && dp < range && Math.abs(p.pos.y - c.group.position.y) < 12 && !this._hidden(c.pos.x, c.pos.z, p.pos.x, p.pos.z);
+    const clear = can && dp < range && Math.abs(p.pos.y - c.group.position.y) < 12 && !this._hidden(c.pos.x, c.pos.z, p.pos.x, p.pos.z, c._cover);
     const hunting = R.st === "chase" || R.st === "alert";
     if (R.tired > 0) R.tired -= dt;
     const sees = clear && !(R.tired > 0) && (hunting || Math.abs(normYaw(toP - c.yaw)) < K.cone);
@@ -310,8 +410,8 @@ export class HighSnow {
       if (sees || heard) { R.st = "alert"; R.t = 0; g.ui.toast(sees ? S.cryoSees : S.cryoHears); g.audio.blip(620, 0.5, "sawtooth", 0.3, 260); g.audio.noise(0.4, 1800, 0.25, "highpass"); }
       else if (R.st === "search") { R.t += dt; face = R.look + Math.sin(c._t * 1.3) * 1.3; pitch = 0.05; if (R.t > K.searchT) { R.st = "patrol"; R.pause = 0; g.ui.toast(S.cryoLost); } }
       else if (R.pause > 0) { R.pause -= dt; face = R.look + Math.sin(c._t * 0.9) * 1.0; pitch = 0.08; }
-      else { tx = lab.x + Math.cos(R.a) * K.patrolR; tz = lab.z + Math.sin(R.a) * K.patrolR; spd = dHome > K.patrolR + 8 ? K.walk * 2 : K.walk;
-        if (Math.hypot(tx - c.pos.x, tz - c.pos.z) < 1.3) { R.a += TAU / 7; R.pause = rr(K.lookT[0], K.lookT[1]); R.look = Math.atan2(c.pos.x - lab.x, c.pos.z - lab.z) + rr(-0.5, 0.5); spd = 0; } }
+      else { const q = c._ring[R.a % c._ring.length]; tx = q[0]; tz = q[1]; spd = dHome > K.patrolR + 8 ? K.walk * 2 : K.walk; R.pt = (R.pt || 0) + dt;   /* update 110: its round is a list of spots (the first one's: the same seven as before) */
+        if (Math.hypot(tx - c.pos.x, tz - c.pos.z) < 1.3 || R.pt > 30) { R.a++; R.pt = 0; R.pause = rr(K.lookT[0], K.lookT[1]); R.look = Math.atan2(c.pos.x - lab.x, c.pos.z - lab.z) + rr(-0.5, 0.5); spd = 0; } }
     } else if (R.st === "alert") { face = toP; pitch = -0.15; R.t += dt; if (R.t > K.alertT) { R.st = "chase"; R.lost = 0; R.lx = p.pos.x; R.lz = p.pos.z; } }
     else {
       if (sees) { R.lost = 0; R.lx = p.pos.x; R.lz = p.pos.z; } else R.lost += dt;
@@ -326,18 +426,18 @@ export class HighSnow {
   _hit(c, dmg) {
     const g = this.g, p = g.player; if (c.dead) return; g.audio.sHit();
     c.hp -= dmg || 10;
-    if (c.type === "yuty") { const U = this._yu; if (U.st !== "stalk" && U.st !== "charge") { U.st = "stalk"; U.t = 0; U.lost = 0; U.wait = 0; U.out = 0; U.calm = 0; U.lx = p.pos.x; U.lz = p.pos.z; } }
-    else { const R = this._cr; if (R.st !== "chase") { R.st = "chase"; R.lost = 0; R.lx = p.pos.x; R.lz = p.pos.z; } }
+    if (c.type === "yuty") { const U = c._U; if (U.st !== "stalk" && U.st !== "charge") { U.st = "stalk"; U.t = 0; U.lost = 0; U.wait = 0; U.out = 0; U.calm = 0; U.lx = p.pos.x; U.lz = p.pos.z; } }
+    else { const R = c._R; if (R.st !== "chase") { R.st = "chase"; R.lost = 0; R.lx = p.pos.x; R.lz = p.pos.z; } }
     if (c.hp <= 0) { c.group.scale.set(1, 1, 1); c.group.rotation.x = 0; c.die(g); c.respawnT = c.cfg.respawn || 900; c._fresh = true; g.ui.toast(c.type === "yuty" ? T().yutySlain : T().cryoSlain); }
   }
 
   // ---------------------------------------------------------------- every frame
   update(dt) {
     if (!this._ok) return; this._t += dt;
-    const g = this.g, p = g.player, F = CFG.highlands.icefield, inM = (this.w.highK || 0) > 0;
+    const g = this.g, p = g.player, inM = (this.w.highK || 0) > 0;
     const lab = g.highLab, inLab = !!(lab && lab.inside); this._labCold = inLab && !!lab.coldRoom;   /* update 108: down in the Weather Lab there is no weather and no animal can find you; its cold room is as cold as the snow */
     this._k = inM && !inLab ? this._S.iceK(p.pos.x, p.pos.z) : 0; this._in = this._k > 0.35;
-    this._near = inM && !inLab && Math.abs(p.pos.x - F.x) < 330 && Math.abs(p.pos.z - F.z) < 290;
+    this._near = inM && !inLab;   /* update 110: there are snowfields all over the mountains - this is "in the mountains" now */
     this._pSafe = this._near && this.w.isSafe(p.pos.x, p.pos.z, p.pos.y);
     this._cold(dt, p);
     if (!this._near) { if (this._fx.visible) this._fx.visible = false; this._fogK = 0; this._onIce = false; return; }
@@ -396,22 +496,23 @@ export class HighSnow {
 
   // ---- thin ice: in the dark middle of the lake a walker's weight cracks it, a runner's breaks it at once; a sneak passes
   _ice(dt, p) {
-    const L = SN().lake, lk = this._lake, g = this.g, S = T(), dx = p.pos.x - lk.x, dz = p.pos.z - lk.z, d = Math.hypot(dx, dz);
+    const L = SN().lake, g = this.g, S = T(); let lk = null, dx = 0, dz = 0, d = 0;
     if (this._plungeCd > 0) this._plungeCd -= dt; if (this._creakT > 0) this._creakT -= dt;
-    if (d > lk.r + 2 || Math.abs(p.pos.y - lk.y) > 1.3) { this._crack = Math.max(0, this._crack - dt); this._onIce = false; return; }
-    const rim = this._iceR(Math.atan2(dz, dx)), on = d < rim - 0.2 && p.onGround; this._onIce = d < rim - 0.2;
+    for (const q of this._lakes) { if (Math.abs(p.pos.x - q.x) > q.r + 2 || Math.abs(p.pos.z - q.z) > q.r + 2 || Math.abs(p.pos.y - q.y) > 1.3) continue; dx = p.pos.x - q.x; dz = p.pos.z - q.z; d = Math.hypot(dx, dz); if (d <= q.r + 2) { lk = q; break; } }   /* update 110: which lake are you on? */
+    if (!lk) { this._crack = Math.max(0, this._crack - dt); this._onIce = false; return; }
+    const rim = this._iceR(Math.atan2(dz, dx), lk.r), on = d < rim - 0.2 && p.onGround; this._onIce = d < rim - 0.2;
     if (!on) { this._crack = Math.max(0, this._crack - dt * 0.8); return; }
     if (!this._told.lake) { this._told.lake = true; g.ui.toast(S.iceOn); }
-    if (this._plungeCd <= 0) for (const h of this._holes) if (h.on && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) < L.holeR - 0.25) { this._plunge(p, h.x, h.z, true); return; }
+    if (this._plungeCd <= 0) for (const h of this._holes) if (h.on && h.lk === lk && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) < L.holeR - 0.25) { this._plunge(p, h.x, h.z, true, lk); return; }
     if (d < rim - L.rimW && !p.sneak && Math.hypot(p.vel.x, p.vel.z) > 1.2) {
       this._crack += dt / (p.sprinting ? L.crackRun : L.crackWalk);
       if (this._crack > 0.25 && this._creakT <= 0) { this._creakT = 0.5; g.audio.noise(0.22, 2600, 0.32, "highpass"); g.audio.blip(95, 0.28, "sawtooth", 0.12, -30); if (!this._told.creak) { this._told.creak = true; g.ui.toast(S.iceCreak); } }
-      if (this._crack >= 1) this._plunge(p, p.pos.x, p.pos.z, false);
+      if (this._crack >= 1) this._plunge(p, p.pos.x, p.pos.z, false, lk);
     } else this._crack = Math.max(0, this._crack - dt * 0.6);
   }
-  _plunge(p, x, z, again) {
-    const L = SN().lake, g = this.g, S = T();
-    if (!again) { const h = this._holes[this._holeK++ % this._holes.length]; h.x = x; h.z = z; h.on = true; h.grp.position.set(x, this._lake.y + 0.07, z); h.grp.rotation.y = Math.random() * TAU; h.grp.visible = true; }
+  _plunge(p, x, z, again, lk) {
+    const L = SN().lake, g = this.g, S = T(); lk = lk || this._lake;
+    if (!again) { const h = this._holes[this._holeK++ % this._holes.length]; h.x = x; h.z = z; h.on = true; h.lk = lk; h.grp.position.set(x, lk.y + 0.07, z); h.grp.rotation.y = Math.random() * TAU; h.grp.visible = true; }
     this._crack = 0; this._plungeCd = 3.5; this._soak = L.soak; this.warmth = Math.max(0, this.warmth - L.chill);
     p.vel.x = 0; p.vel.z = 0; p.damage(L.dmg, "ice"); g.ui.shake(0.9); g.audio.noise(0.5, 1400, 0.5, "highpass"); g.audio.blip(120, 0.35, "sine", 0.3, -60);
     g.ui.toast(again ? S.iceAgain : S.iceBreak);
