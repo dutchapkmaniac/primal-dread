@@ -923,10 +923,11 @@ export const STR = {
   cookChoose: "Different foods aboard — HOLD the one you want to cook.",
   cookedDropped: "no room, it lands at your feet.",
   hintWolfBag: "wear it — every slot holds 20",
-  hintAnchor: "hold 2, select them at the cliff — then you can climb",
+  hintAnchor: "hold 2 and select them: you can climb the iron rings and every steep green mountain side",
   hintSilverBar: "the den smells it — bring it down to Jabb",
   /* update 104: the green mountains */
   high: {
+    anchorSlope: "Your anchors bite into the slope. You climb, slowly.", steepNeedsAnchors: "Too steep to walk up. With two climbing anchors in hand you could climb it.",
     notesPrompt: "Read Sanne's notes", notesTitle: "Sanne's notes - first camp",
     notes: [
       "Day 1. I made camp where the stream leaves the mountains. Father's last message came from the weather station at the top. Nobody has heard from him since.",

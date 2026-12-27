@@ -140,7 +140,15 @@ export function mountainShape(M) {
         if (steep[k] && trailAt((i0 + i + 0.5) * s, (j0 + j + 0.5) * s)[0] < (M.trailW || 5) * 0.5 + s * 0.8) steep[k] = 0;
         if (steep[k] && onWay((i0 + i + 0.5) * s, (j0 + j + 0.5) * s)) steep[k] = 0; }
     }
-    const G = { s, i0, j0, nx, nz, H, R, IN, CELL, SL, steep };
+    /* update 109: the PLAYER's own walls. steepP = the steep ground with the way out of every pit opened (M.open109); steepA = what still
+       stops a climber with two anchors (a higher limit on the green sides). Only G.wall reads them (the player and the animals walk by it); steep itself is as it was. */
+    const steepP = steep.slice(), steepA = new Uint8Array(nx * nz), LA = M.steepAnchor || M.steep, LH = M.steepHigh || M.steep;
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const k = j * nx + i; if (!steep[k]) continue; const a = H[k], b = H[k + 1], c = H[k + nx], d = H[k + nx + 1];
+      const s1 = Math.hypot(b - a, c - a) / s, s2 = Math.hypot(d - c, d - b) / s, wy = snowAt((i0 + i + 0.5) * s, (j0 + j + 0.5) * s) - 4, lim = LA - (LA - LH) * st(wy - 10, wy + 8, (a + b + c + d) / 4);
+      steepA[k] = steep[k] & ((s1 > lim ? 1 : 0) | (s2 > lim ? 2 : 0)); }
+    { const O = M.open109 || {}, cut = (L, both) => { for (let n = 0; n + 2 < (L || []).length; n += 3) { const i = L[n] - i0, j = L[n + 1] - j0; if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) continue; const k = j * nx + i; steepA[k] &= ~L[n + 2]; if (both) steepP[k] &= ~L[n + 2]; } };
+      cut(O.walk, true); cut(O.anchor, false); }
+    const G = { s, i0, j0, nx, nz, H, R, IN, CELL, SL, steep, steepP, steepA };
     G.useOld = (v) => { Hc = v ? H0 : H; SLc = v ? SL0 : SL; stc = v ? steep0 : steep; };
     G.k = (x, z) => { const i = Math.floor(x / s) - i0, j = Math.floor(z / s) - j0; return i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1 ? -1 : j * nx + i; };
     // the ground under (x, z): the same two triangles per cell as the forest's hill mesh (diagonal from (i+1, j) to (i, j+1))
@@ -151,7 +159,8 @@ export function mountainShape(M) {
     G.steepAt = (x, z) => { const fx = x / s - i0, fz = z / s - j0, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return false; return (stc[j * nx + i] & (fx - i + fz - j <= 1 ? 1 : 2)) !== 0; };
     G.slopeAt = (x, z) => { const k = G.k(x, z); return k < 0 ? 0 : SLc[k]; };
     // rock is solid: a step that ends higher on a steep cell than it began is not taken (down is always allowed)
-    G.wall = (nxp, nzp, ox, oz) => G.steepAt(nxp, nzp) && G.at(nxp, nzp) > G.at(ox, oz) + 1e-4;
+    const bitAt = (A, x, z) => { const fx = x / s - i0, fz = z / s - j0, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) return false; return (A[j * nx + i] & (fx - i + fz - j <= 1 ? 1 : 2)) !== 0; };
+    G.wall = (nxp, nzp, ox, oz, anchors) => bitAt(anchors ? steepA : steepP, nxp, nzp) && G.now(nxp, nzp) > G.now(ox, oz) + 1e-4;   /* update 109: anchors = two climbing anchors in hand */
     out.grid = G; return G;
   };
   return out;

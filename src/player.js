@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { CFG } from "./config.js?v=108";
-import { STR } from "../strings.js?v=108";
-import { Inventory } from "./items.js?v=108";
+import { CFG } from "./config.js?v=109";
+import { STR } from "../strings.js?v=109";
+import { Inventory } from "./items.js?v=109";
 
 export class Player {
   constructor(camera, ctx) {
@@ -182,6 +182,8 @@ export class Player {
 
   heal(x) { this.hp = Math.min(100, this.hp + x); }
 
+  /* update 109: two climbing anchors, held and selected - what a steep green mountain side asks for */
+  anchorsReady() { const sel = this.inv.selected(); if (!sel || sel.id !== "climbing_anchor") return false; let n = 0; for (const s of this.inv.slots) if (s && s.id === "climbing_anchor") n += s.count; return n >= CFG.climbAnchorsNeeded; }
   update(dt, input, game) {
     if (this.dead) return;
     const P = CFG.player;
@@ -247,7 +249,11 @@ export class Player {
     /* update 94: the Great Skull's crown is a wall from the side (you walked into the skull from the mountain beside it) */
     if (w.skullWall && this.pos.y > 13 && w.skullWall(c.x, c.z, this.pos.y) && !w.skullWall(this.pos.x, this.pos.z, this.pos.y)) { c.x = this.pos.x; c.z = this.pos.z; this.vel.x = 0; this.vel.z = 0; }
     /* update 104: the green mountains' rock faces: nothing walks UP one (you slide along it; down is always allowed) */
-    if (w.highWall && w.highWall(c.x, c.z, this.pos.x, this.pos.z)) { if (!w.highWall(c.x, this.pos.z, this.pos.x, this.pos.z)) c.z = this.pos.z; else if (!w.highWall(this.pos.x, c.z, this.pos.x, this.pos.z)) c.x = this.pos.x; else { c.x = this.pos.x; c.z = this.pos.z; } }
+    /* update 109: with two climbing anchors in hand you climb the steep green sides too, at half speed (bare rock and the snow walls stop you as before) */
+    if (w.highWall) { const ox = this.pos.x, oz = this.pos.z, an = this.anchorsReady(); if (this._anchorT > 0) this._anchorT -= dt; if (this._steepT > 0) this._steepT -= dt;
+      if (an && w.highWall(c.x, c.z, ox, oz, false)) { c.x = ox + (c.x - ox) * 0.5; c.z = oz + (c.z - oz) * 0.5; if (!(this._anchorT > 0)) game.ui.toast(STR.high.anchorSlope); this._anchorT = 25; }
+      if (w.highWall(c.x, c.z, ox, oz, an)) { if (!w.highWall(c.x, oz, ox, oz, an)) c.z = oz; else if (!w.highWall(ox, c.z, ox, oz, an)) c.x = ox; else { const help = !an && !w.highWall(c.x, c.z, ox, oz, true); c.x = ox; c.z = oz;
+        if (help && !(this._steepT > 0)) { this._steepT = 40; game.ui.toast(STR.high.steepNeedsAnchors); } } } }
     this.pos.x = c.x; this.pos.z = c.z;
     // walking off the platform edge: fall, not teleport — groundHeight handles it next frame
 

@@ -11,10 +11,10 @@
 // with "_" (the save skips them); what a save holds is the plain fields at the top of the constructor.
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=108";
-import { STR } from "../strings.js?v=108";
-import { meshyRig, driveMeshy } from "./meshyrig.js?v=108";
-import { crystalGeo } from "./highlands.js?v=108";
+import { CFG } from "./config.js?v=109";
+import { STR } from "../strings.js?v=109";
+import { meshyRig, driveMeshy } from "./meshyrig.js?v=109";
+import { crystalGeo } from "./highlands.js?v=109";
 
 const T = () => STR.high.lab;
 const FZN = () => CFG.frozen;
@@ -152,7 +152,7 @@ export class HighLab {
     // the ground: the rooms' floor, for whoever asks from below their ceiling while you are inside (never for a probe from the sky: nothing may be born down here)
     const w = this.w;
     w.highFloor = (x, z, y) => (this.inside && y !== undefined && y < FY + 8 && this._foot(x, z) ? FY : null);
-    const hw = w.highWall; if (hw) w.highWall = (a, b, c, d) => (this.inside && this._foot(a, b) ? false : hw(a, b, c, d));   /* the steep rock over the rooms is no wall down here */
+    const hw = w.highWall; if (hw) w.highWall = (a, b, c, d, e) => (this.inside && this._foot(a, b) ? false : hw(a, b, c, d, e));   /* the steep rock over the rooms is no wall down here */
     this._lifted = w.liftSurfaceColliders((x, z) => (this._foot(x, z) ? FY : null));   /* pines and rocks on the mountain 25 m up must not stop you in the rooms */
     this._ok = true; this._placeSanne(); this._setDoors(true);
   }

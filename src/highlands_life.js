@@ -8,11 +8,11 @@
 // plain fields in the constructor.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CFG } from "./config.js?v=108";
-import { STR } from "../strings.js?v=108";
-import { Creature } from "./entities.js?v=108";
-import { driveCreature } from "./skeletal.js?v=108";
-import { pineGeo, rockGeo, crystalGeo } from "./highlands.js?v=108";
+import { CFG } from "./config.js?v=109";
+import { STR } from "../strings.js?v=109";
+import { Creature } from "./entities.js?v=109";
+import { driveCreature } from "./skeletal.js?v=109";
+import { pineGeo, rockGeo, crystalGeo } from "./highlands.js?v=109";
 
 const HL = () => CFG.highlands;
 const LF = () => CFG.highlands.life;

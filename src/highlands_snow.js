@@ -7,11 +7,11 @@
 // mountain_shape.js flats106; the snow is only a look: iceK / snowLook); the two animals are placed with dice of their own (main.js);
 // machinery fields start with "_" (the save skips them); what a save holds is the three plain fields in the constructor.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=108";
-import { STR } from "../strings.js?v=108";
-import { Creature } from "./entities.js?v=108";
-import { driveCreature } from "./skeletal.js?v=108";
-import { rockGeo } from "./highlands.js?v=108";
+import { CFG } from "./config.js?v=109";
+import { STR } from "../strings.js?v=109";
+import { Creature } from "./entities.js?v=109";
+import { driveCreature } from "./skeletal.js?v=109";
+import { rockGeo } from "./highlands.js?v=109";
 
 const SN = () => CFG.highlands.snow;
 const T = () => STR.high.ice;
