@@ -1,4 +1,4 @@
-import { inSwamp } from "./swamp_shape.js?v=110";   // update 99
+import { inSwamp } from "./swamp_shape.js?v=111";   // update 99
 // update 35: Elisia — the angel of the forest.
 //
 // Once per full day, while you walk the forest, she is put down 40-70 m away,
@@ -15,10 +15,10 @@ import { inSwamp } from "./swamp_shape.js?v=110";   // update 99
 // the dark form; this module holds everything that is hers alone: the daily
 // placement, her state machine, the mist, the kiss cinematic and the fireballs.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=110";
-import { STR } from "../strings.js?v=110";
-import { Creature } from "./entities.js?v=110";
-import { ClipAnimator } from "./skeletal.js?v=110";
+import { CFG } from "./config.js?v=111";
+import { STR } from "../strings.js?v=111";
+import { Creature } from "./entities.js?v=111";
+import { ClipAnimator } from "./skeletal.js?v=111";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 
 const E = () => CFG.elisia;

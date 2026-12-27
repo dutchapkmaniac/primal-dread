@@ -11,10 +11,10 @@
 // with "_" (the save skips them); what a save holds is the plain fields at the top of the constructor.
 import * as THREE from "three";
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
-import { CFG } from "./config.js?v=110";
-import { STR } from "../strings.js?v=110";
-import { meshyRig, driveMeshy } from "./meshyrig.js?v=110";
-import { crystalGeo } from "./highlands.js?v=110";
+import { CFG } from "./config.js?v=111";
+import { STR } from "../strings.js?v=111";
+import { meshyRig, driveMeshy } from "./meshyrig.js?v=111";
+import { crystalGeo } from "./highlands.js?v=111";
 
 const T = () => STR.high.lab;
 const FZN = () => CFG.frozen;

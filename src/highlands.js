@@ -6,11 +6,11 @@
 // old ground is set onto the new ground in y only, in applyEdge104); every new thing is placed with the mountains' own dice;
 // machinery fields start with "_" so the save skips them.
 import * as THREE from "three";
-import { CFG } from "./config.js?v=110";
-import { STR } from "../strings.js?v=110";
-import { mulberry32 } from "./rng.js?v=110";
-import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=110";
-import { along, fbm } from "./mountain_shape.js?v=110";
+import { CFG } from "./config.js?v=111";
+import { STR } from "../strings.js?v=111";
+import { mulberry32 } from "./rng.js?v=111";
+import { initHighland, setHighOn, highOn, highShape, inHighland, highWall } from "./highland_zone.js?v=111";
+import { along, fbm } from "./mountain_shape.js?v=111";
 
 const HL = () => CFG.highlands;
 const TAU = Math.PI * 2;
@@ -361,7 +361,7 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(hlF, hlCap));
     const logMat = w.mat("t_bark", 1.2, 0.5, 0x4a3b28), stoneMat = new THREE.MeshStandardMaterial({ color: 0x8a8c88, roughness: 1, flatShading: true });
     for (let i = 0; i < 3; i++) { const log = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.7, 6), logMat); log.rotation.z = Math.PI / 2.3; log.rotation.y = (i / 3) * TAU; log.position.y = 0.08; grp.add(log); }
     for (let i = 0; i < 8; i++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), stoneMat), a = i / 8 * TAU; st.position.set(Math.cos(a) * 0.52, 0.08, Math.sin(a) * 0.52); grp.add(st); }
-    const fm = this.assets.flame ? new THREE.MeshBasicMaterial({ map: this.assets.flame, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }) : new THREE.MeshBasicMaterial({ color: 0xff8a30, transparent: true, opacity: 0.8 });
+    const fm = this.assets.flame ? new THREE.MeshBasicMaterial({ map: this.assets.flame, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }) : new THREE.MeshBasicMaterial({ color: 0xff8a30, transparent: true, opacity: 0.8 });
     const flames = []; for (let i = 0; i < 2; i++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.9), fm); f.position.y = 0.5; f.rotation.y = i * Math.PI / 2; grp.add(f); flames.push(f); }
     const light = new THREE.PointLight(0xff8a30, 3.2, 10, 1.8); light.position.y = 0.9; grp.add(light);
     this.scene.add(grp); const fire = { x, z, y, grp, flames, light, lit: true, temp: false, s: 1 }; this._fires.push(fire); (w.extraFires = w.extraFires || []).push(fire); return fire;

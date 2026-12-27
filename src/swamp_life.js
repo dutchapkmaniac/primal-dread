@@ -6,11 +6,11 @@
 // "_" (the save skips them - "eggs" is the one thing kept); a beast far from you costs next to nothing.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CFG } from "./config.js?v=110";
-import { STR } from "../strings.js?v=110";
-import { Creature } from "./entities.js?v=110";
-import { driveCreature } from "./skeletal.js?v=110";
-import { swampOn, inSwamp, swampBounds, swampEdgeDist, swampDepth, swampGround, swampMud, waterField, inStillPond, inLabRect, inLabTrench } from "./swamp_shape.js?v=110";
+import { CFG } from "./config.js?v=111";
+import { STR } from "../strings.js?v=111";
+import { Creature } from "./entities.js?v=111";
+import { driveCreature } from "./skeletal.js?v=111";
+import { swampOn, inSwamp, swampBounds, swampEdgeDist, swampDepth, swampGround, swampMud, waterField, inStillPond, inLabRect, inLabTrench } from "./swamp_shape.js?v=111";
 
 const SW = () => CFG.swamp;
 const LC = () => CFG.swampLife;

@@ -11,18 +11,18 @@
 // hundred, one in fifty with the fossil pickaxe); sand mounds are dug with the spade (bones, a Majungasaurus tooth, the
 // same fossil roll).
 import * as THREE from "three";
-import { CFG } from "./config.js?v=110";
-import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=110";   /* update 91 */
-import { STR } from "../strings.js?v=110";
-import { pickWeighted } from "./rng.js?v=110";
-import { iconUrl } from "./items.js?v=110";
-import { Inventory } from "./items.js?v=110";
-import { riverProfileY } from "./desert.js?v=110";   /* update 101: the bank's sand strip lies on the river's own cross-section */
-import { skullBank101, skullInside, skullH, skullCell, skullNode, skullGround, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, skullToWorld, boneAt, pointInPoly, skullDrawn, skullGrow, skullPeaks100, setSkullEdge, setSkullPass, skullPassDrawn, skullDrawInside, skullNew101, skullHills101, skullLine101, north101 } from "./skull_shape.js?v=110";
-import { SkullDungeon } from "./skulldungeon.js?v=110";
-import { SkullCave } from "./skullcave.js?v=110";   /* update 93 */   /* update 91 */
-import { ClipAnimator } from "./skeletal.js?v=110";
-import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=110";   /* update 85 */
+import { CFG } from "./config.js?v=111";
+import { boneHeap, boneGeo, ribGeo, mergeAt, spineChain } from "./bones.js?v=111";   /* update 91 */
+import { STR } from "../strings.js?v=111";
+import { pickWeighted } from "./rng.js?v=111";
+import { iconUrl } from "./items.js?v=111";
+import { Inventory } from "./items.js?v=111";
+import { riverProfileY } from "./desert.js?v=111";   /* update 101: the bank's sand strip lies on the river's own cross-section */
+import { skullBank101, skullInside, skullH, skullCell, skullNode, skullGround, skullTunnels, skullHills, tunnelDist, segDist, skullToLocal, skullToWorld, boneAt, pointInPoly, skullDrawn, skullGrow, skullPeaks100, setSkullEdge, setSkullPass, skullPassDrawn, skullDrawInside, skullNew101, skullHills101, skullLine101, north101 } from "./skull_shape.js?v=111";
+import { SkullDungeon } from "./skulldungeon.js?v=111";
+import { SkullCave } from "./skullcave.js?v=111";   /* update 93 */   /* update 91 */
+import { ClipAnimator } from "./skeletal.js?v=111";
+import { meshyRig, driveMeshy, restOnly } from "./meshyrig.js?v=111";   /* update 85 */
 import { clone as skeletonClone } from "three/addons/utils/SkeletonUtils.js";
 let MAP_PAD = 60;   /* update 94: the map layer reaches the world's edge (the valley's mountains stand 53 m inside it) */
 
